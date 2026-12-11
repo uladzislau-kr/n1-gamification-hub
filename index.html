@@ -278,6 +278,17 @@
               </svg>
               <span>Витрина оффера</span>
             </button>
+
+            <button type="button" data-nav-module="advent" data-nav-sub="festive" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="2" x2="12" y2="22"></line>
+                <line x1="3.34" y1="7" x2="20.66" y2="17"></line>
+                <line x1="20.66" y1="7" x2="3.34" y2="17"></line>
+                <polyline points="9 4 12 7 15 4"></polyline>
+                <polyline points="9 20 12 17 15 20"></polyline>
+              </svg>
+              <span>Festive</span>
+            </button>
           </div>
         </div>
       </nav>
@@ -914,9 +925,45 @@
           </div>
         </div>
 
+        <!-- Row 3.5: Festive Subtype Exclusive Controls -->
+        <div id="advFestiveControls" class="hidden grid grid-cols-1 sm:grid-cols-12 gap-4 pt-4 border-t border-[#181A22]">
+          <div class="sm:col-span-5">
+            <div class="flex items-center gap-1.5 mb-1.5">
+              <span class="text-xs text-[#9CA0B0]">Верхний декор карточки</span>
+              <span class="tip" data-tip="Ненавязчивая праздничная шапка карточки со статичным лежащим снегом и мягким свечением (без эффекта падающего снега).">?</span>
+            </div>
+            <div class="grid grid-cols-3 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-adv-decor="lights" class="adv-festive-decor-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Гирлянда</button>
+              <button type="button" data-adv-decor="frost" class="adv-festive-decor-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Снег и иней</button>
+              <button type="button" data-adv-decor="cane" class="adv-festive-decor-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Кант</button>
+            </div>
+          </div>
+
+          <div class="sm:col-span-5">
+            <label class="block text-xs text-[#9CA0B0] mb-1.5">Праздничная иконка</label>
+            <div class="grid grid-cols-4 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-adv-icon="snowflake" class="adv-festive-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Снежинка</button>
+              <button type="button" data-adv-icon="gift" class="adv-festive-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Подарок</button>
+              <button type="button" data-adv-icon="tree" class="adv-festive-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Ёлочка</button>
+              <button type="button" data-adv-icon="bauble" class="adv-festive-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Шар</button>
+            </div>
+          </div>
+
+          <div class="sm:col-span-2">
+            <div class="flex items-center gap-1 mb-1.5">
+              <span class="text-xs text-[#9CA0B0]">Снег дат</span>
+              <span class="tip tip-right" data-tip="«Да» — снежная кромка на активной дате и морозные символы ❅. «Мин.» — сдержанные звёздные акценты ✦ на карточках дат.">?</span>
+            </div>
+            <div class="grid grid-cols-2 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-adv-snow="on" class="adv-festive-snow-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Да</button>
+              <button type="button" data-adv-snow="minimal" class="adv-festive-snow-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Мин.</button>
+            </div>
+          </div>
+        </div>
+
         <!-- Row 4: Animation Speed, Glow Style, Border Thickness & Bottom Padding -->
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 pt-4 border-t border-[#181A22]">
-          <div class="sm:col-span-4">
+          <div id="advSpeedCol" class="sm:col-span-4">
             <label class="block text-xs text-[#9CA0B0] mb-1.5">Скорость</label>
             <div class="grid grid-cols-3 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
               <button type="button" data-adv-speed-key="calm" class="adv-dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Спокойно</button>
@@ -925,7 +972,7 @@
             </div>
           </div>
 
-          <div class="sm:col-span-4">
+          <div id="advGlowStyleCol" class="sm:col-span-4">
             <label class="block text-xs text-[#9CA0B0] mb-1.5">Стиль свечения</label>
             <div class="grid grid-cols-2 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
               <button type="button" data-adv-style="conic" class="adv-style-btn rounded-[6px] text-xs font-medium transition cursor-pointer">Луч</button>
@@ -933,7 +980,7 @@
             </div>
           </div>
 
-          <div class="sm:col-span-2">
+          <div id="advThkCol" class="sm:col-span-2">
             <div class="flex items-center justify-between text-xs mb-1.5">
               <span class="text-[#9CA0B0]">Рамка</span>
               <span id="advThicknessLabel" class="mono text-[11px] text-[#6C7082]">2px</span>
@@ -945,7 +992,7 @@
             </div>
           </div>
 
-          <div class="sm:col-span-2">
+          <div id="advPadCol" class="sm:col-span-2">
             <div class="flex items-center justify-between text-xs mb-1.5">
               <span class="text-[#9CA0B0]">Отступ</span>
               <div class="flex items-center gap-0.5">
