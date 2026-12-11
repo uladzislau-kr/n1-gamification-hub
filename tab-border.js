@@ -1,17 +1,19 @@
 /**
- * tab-border.js — Модуль «Блок бонуса» (Email Studio)
- * Подтипы:
- *   1. Полная рамка (border-shimmer-200x200.gif, 30 кадров, вращающийся луч / диагональный блик, толщина 1–3px)
- *   2. Акцент на коде (promo-sparkle-36x36.gif с прозрачностью + promo-divider-480x2.gif, 30 кадров)
- * Экспорт: borderTab (контракт вкладки для index.html)
+ * tab-progress.js — Модуль «Прогресс-бар» (Email Studio)
+ * Подтипы (20 FPS, delayCs = 5):
+ *   1. wave   — «Бегущий импульс» (320×12 → 6px, мягкая волна + живой поток + микроспарклы)
+ *   2. tip    — «Свечение острия» (320×12 → 6px, дыхание острия + живой поток + микроспарклы)
+ *   3. plasma — «Энергопоток» (112×12 → 56×6px repeat-x, переплетённые плазменные нити + диагональный каскад + кометные искры)
+ * Экспорт: progressTab (контракт вкладки для index.html)
  */
 
 import {
   PureGifEncoder,
   hexToRgb,
+  rgbToCss,
   clamp01,
   lerpColor,
-  rgbaString,
+  deriveUnifiedBarColors,
   buildGradientPalette,
   createManagedGifAsset,
   clearManagedBlobs,
@@ -37,184 +39,277 @@ import {
 } from './core.js';
 
 import {
-  BONUS_PRESETS,
+  PROGRESS_PRESETS,
   SUBTYPE_TITLES,
   applyPresetCdnUrls,
   seedDefaultCdnUrls
 } from './presets.js';
 
-const BONUS_FRAMES = 30;
-const VALID_DELAYS = [20, 14, 9];
-const VALID_STYLES = ['conic', 'shimmer'];
-const VALID_THICKNESS = [1, 2, 3];
-const VALID_WRAPS = ['trtd', 'table'];
+const VALID_ANIM_STYLES = ['wave', 'tip', 'plasma'];
+const VALID_WRAPS = ['table', 'trtd'];
+const VALID_FRAMES = [84, 60, 42];
 
-const stateBonus = {
-  tab: 1,
-  wrapMode: 'trtd',
-  promoText: 'TOPVIP',
-  borderColor: '#FCB853',
-  shimmerColor: '#FFF7D6',
-  borderDarkColor: '#8C4A27',
-  promoColor: '#FCB853',
-  bonusTextColor: '#FCB853',
-  mainTextColor: '#FFFFFF',
-  cardBgColor: '#1A1A2E',
-  previewEmailBg: '#1B1B33',
-  bottomPadding: 20,
-  delayCs: 20,
+const PROGRESS_TITLES = {
+  wave: 'Бегущий импульс',
+  tip: 'Свечение острия',
+  plasma: 'Энергопоток'
+};
+
+const MICRO_SPARKS = [
+  { x0: 0.07, y0: 0.32, drift: 1.0, phase: 0.05, sizeX: 0.018 },
+  { x0: 0.16, y0: 0.66, drift: 1.0, phase: 0.22, sizeX: 0.015 },
+  { x0: 0.27, y0: 0.38, drift: 1.0, phase: 0.41, sizeX: 0.020 },
+  { x0: 0.36, y0: 0.72, drift: 1.0, phase: 0.58, sizeX: 0.016 },
+  { x0: 0.47, y0: 0.30, drift: 1.0, phase: 0.74, sizeX: 0.019 },
+  { x0: 0.56, y0: 0.62, drift: 1.0, phase: 0.13, sizeX: 0.015 },
+  { x0: 0.65, y0: 0.42, drift: 1.0, phase: 0.34, sizeX: 0.018 },
+  { x0: 0.75, y0: 0.70, drift: 1.0, phase: 0.67, sizeX: 0.016 },
+  { x0: 0.84, y0: 0.35, drift: 1.0, phase: 0.86, sizeX: 0.019 },
+  { x0: 0.93, y0: 0.58, drift: 1.0, phase: 0.49, sizeX: 0.015 }
+];
+
+const PLASMA_COMETS = [
+  { x0: 0.08, y0: 0.34, phase: 0.05 },
+  { x0: 0.34, y0: 0.66, phase: 0.37 },
+  { x0: 0.61, y0: 0.38, phase: 0.69 },
+  { x0: 0.85, y0: 0.62, phase: 0.21 }
+];
+
+const stateProgress = {
+  animStyle: 'wave',
+  wrapMode: 'table',
+  labelText: 'Mission',
+  currentMission: 2,
+  maxMissions: 7,
+  textColor: '#FF3324',
+  barColor: '#FF3324',
+  bottomPadding: 12,
+  includeDemoCopy: false,
+  frameCount: 84,
   speedName: 'Спокойно',
-  style: 'conic',
-  thickness: 2,
+  previewEmailBg: '#1A1A22',
   cdnUrls: {
-    v1Border: '',
-    v2Divider: '',
-    v2Sparkle: ''
+    wave: '',
+    tip: '',
+    plasma: ''
   },
   assets: {
-    v1: null,
-    v2Spk: null,
-    v2Div: null
+    bar: null
   }
 };
 
 let listenersBound = false;
 
 /* =========================================================================
-   1. GIF89a ГЕНЕРАТОРЫ БЛОКА БОНУСА (30 КАДРОВ)
+   1. GIF89a ГЕНЕРАТОРЫ ПРОГРЕСС-БАРА (20 FPS: WAVE, TIP, PLASMA)
    ========================================================================= */
 
-function generateBorder200Gif(colors, anim) {
-  const W = 200;
-  const H = 200;
-  const palette = buildGradientPalette([
-    { pos: 0.00, rgb: colors.borderDarkRgb },
-    { pos: 0.45, rgb: colors.borderRgb },
-    { pos: 0.78, rgb: lerpColor(colors.borderRgb, colors.shimmerRgb, 0.6) },
-    { pos: 1.00, rgb: colors.shimmerRgb }
-  ]);
-
-  const encoder = new PureGifEncoder(W, H, palette, {
-    delayCs: anim.delayCs,
-    transparent: false
-  });
-  const pixels = new Uint8Array(W * H);
-
-  const angles = new Float32Array(W * H);
-  const diagProj = new Float32Array(W * H);
-  for (let y = 0; y < H; y++) {
-    const ny = (y / H) - 0.5;
-    for (let x = 0; x < W; x++) {
-      const nx = (x / W) - 0.5;
-      const idx = y * W + x;
-      let ang = Math.atan2(ny, nx) / (2 * Math.PI);
-      if (ang < 0) ang += 1;
-      angles[idx] = ang;
-      diagProj[idx] = (x / W) * 0.65 + (y / H) * 0.35;
-    }
-  }
-
-  for (let f = 0; f < BONUS_FRAMES; f++) {
-    const phase = f / BONUS_FRAMES;
-    for (let i = 0; i < W * H; i++) {
-      let intensity = 0;
-      if (anim.style === 'conic') {
-        const a1 = (angles[i] - phase + 2) % 1;
-        const distA = Math.min(a1, 1 - a1);
-        const beamA = Math.exp(-(distA * distA) / 0.024);
-        const baseWave = 0.24 + 0.16 * Math.cos(a1 * Math.PI * 2);
-        intensity = clamp01(baseWave + beamA * 0.78);
-      } else {
-        const pos = (diagProj[i] - phase + 2) % 1;
-        const dist = Math.min(pos, 1 - pos);
-        const highlightPeak = Math.exp(-(dist * dist) / 0.022);
-        const subtleBase = 0.25 + 0.18 * Math.cos(pos * Math.PI * 2);
-        intensity = clamp01(subtleBase + highlightPeak * 0.78);
-      }
-      pixels[i] = 1 + Math.min(254, Math.max(0, Math.round(intensity * 254)));
-    }
-    encoder.addFrame(pixels);
-  }
-
-  return encoder.finish();
+function derivePlasmaBarColors(baseHex) {
+  const baseRgb = hexToRgb(baseHex);
+  const isWarm = baseRgb[0] >= baseRgb[2] && baseRgb[0] > 140;
+  const shadowTarget = isWarm ? [20, 9, 32] : [9, 13, 34];
+  const deepRgb = lerpColor(baseRgb, shadowTarget, 0.56);
+  const glowTarget = isWarm ? [255, 200, 92] : [130, 238, 255];
+  const glowRgb = lerpColor(baseRgb, glowTarget, 0.54);
+  const peakRgb = lerpColor(glowRgb, [255, 251, 242], 0.66);
+  return { deepRgb, baseRgb, glowRgb, peakRgb };
 }
 
-function generateDivider480x2Gif(colors, anim) {
-  const W = 480;
-  const H = 2;
-  const subtleLineRgb = lerpColor(colors.cardBgRgb, [255, 255, 255], 0.14);
-  const palette = buildGradientPalette([
-    { pos: 0.00, rgb: subtleLineRgb },
-    { pos: 0.50, rgb: colors.borderRgb },
-    { pos: 1.00, rgb: colors.shimmerRgb }
-  ]);
+function evalLivingBarEnergy(nx, ny, phase) {
+  const stream1 = 0.5 + 0.5 * Math.sin((nx * 2 - phase * 2) * Math.PI * 2 + ny * 1.1);
+  const stream2 = 0.5 + 0.5 * Math.sin((nx * 3 - phase * 4) * Math.PI * 2 - ny * 1.4);
+  const flow = stream1 * 0.09 + stream2 * 0.06;
 
-  const encoder = new PureGifEncoder(W, H, palette, {
-    delayCs: anim.delayCs,
-    transparent: false
-  });
-  const pixels = new Uint8Array(W * H);
-
-  for (let f = 0; f < BONUS_FRAMES; f++) {
-    const phase = f / BONUS_FRAMES;
-    const smoothEnv = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
-    const waveFront = phase * 0.48;
-
-    for (let x = 0; x < W; x++) {
-      const distFromCenter = Math.abs((x / W) - 0.5);
-      const diff = distFromCenter - waveFront;
-      const ring = Math.exp(-(diff * diff) / 0.010) * smoothEnv;
-      const centerCore = Math.exp(-(distFromCenter * distFromCenter) / 0.020) * (0.30 + 0.55 * smoothEnv);
-      const val = clamp01(ring * 0.70 + centerCore);
-      const pIdx = 1 + Math.min(254, Math.round(val * 254));
-      pixels[x] = pIdx;
-      pixels[W + x] = pIdx;
-    }
-    encoder.addFrame(pixels);
+  let sparkSum = 0;
+  for (let s = 0; s < MICRO_SPARKS.length; s++) {
+    const sp = MICRO_SPARKS[s];
+    const life = (phase + sp.phase) % 1;
+    const env = Math.sin(life * Math.PI);
+    if (env < 0.05) continue;
+    const sx = (sp.x0 + life * 0.16 * sp.drift) % 1;
+    let dx = Math.abs(nx - sx);
+    if (dx > 0.5) dx = 1 - dx;
+    if (dx > 0.055) continue;
+    const dy = ny - sp.y0;
+    const g = Math.exp(-(dx * dx) / (sp.sizeX * sp.sizeX) - (dy * dy) / 0.055);
+    sparkSum += g * env * env;
   }
 
-  return encoder.finish();
+  return { flow, spark: Math.min(0.45, sparkSum * 0.34) };
 }
 
-function generateSparkle36Gif(colors, anim) {
-  const W = 36;
-  const H = 36;
+function generateProgressWaveGif(unified, frameCount) {
+  const W = 320;
+  const H = 12;
   const palette = buildGradientPalette([
-    { pos: 0.00, rgb: colors.promoRgb },
-    { pos: 0.55, rgb: lerpColor(colors.promoRgb, colors.shimmerRgb, 0.55) },
-    { pos: 1.00, rgb: colors.shimmerRgb }
+    { pos: 0.00, rgb: unified.deepRgb },
+    { pos: 0.36, rgb: unified.baseRgb },
+    { pos: 0.74, rgb: unified.midGlowRgb },
+    { pos: 1.00, rgb: unified.softPeakRgb }
   ]);
 
-  const encoder = new PureGifEncoder(W, H, palette, {
-    delayCs: anim.delayCs,
-    transparent: true,
-    transparentIndex: 0
-  });
+  const encoder = new PureGifEncoder(W, H, palette, { delayCs: 5, transparent: false });
   const pixels = new Uint8Array(W * H);
 
-  for (let f = 0; f < BONUS_FRAMES; f++) {
-    const theta = (f / BONUS_FRAMES) * Math.PI * 2;
-    const pulse = 0.72 + 0.28 * (0.5 - 0.5 * Math.cos(theta));
-    const secondaryPulse = 0.68 + 0.32 * (0.5 - 0.5 * Math.cos(theta - 0.6));
+  for (let f = 0; f < frameCount; f++) {
+    const phase = f / frameCount;
+    const sweepCenter = -0.28 + phase * 1.56;
 
     for (let y = 0; y < H; y++) {
+      const ny = y / (H - 1);
+      const topGlass = y <= 2 ? (2 - y) * 0.045 : 0;
+      const bottomShade = y >= H - 2 ? 0.06 : 0;
+
       for (let x = 0; x < W; x++) {
-        const idx = y * W + x;
-        const dx1 = Math.abs(x - 16) / (12.5 * pulse);
-        const dy1 = Math.abs(y - 19) / (12.5 * pulse);
-        const star1 = 1 - (Math.pow(dx1, 0.56) + Math.pow(dy1, 0.56));
+        const nx = x / (W - 1);
+        const slantedX = nx - (ny - 0.5) * 0.04;
 
-        const dx2 = Math.abs(x - 27) / (6.5 * secondaryPulse);
-        const dy2 = Math.abs(y - 9) / (6.5 * secondaryPulse);
-        const star2 = 1 - (Math.pow(dx2, 0.58) + Math.pow(dy2, 0.58));
+        const baseProg = 0.24 + nx * 0.16;
+        const living = evalLivingBarEnergy(nx, ny, phase);
 
-        const d = Math.max(star1, star2);
-        if (d <= 0.0) {
-          pixels[idx] = 0;
-        } else {
-          const norm = Math.min(1, d / 0.52);
-          pixels[idx] = 1 + Math.min(254, Math.max(0, Math.round(norm * 254)));
+        const d = slantedX - sweepCenter;
+        const sigmaCore = 0.10;
+        const sigmaHalo = 0.23;
+        const waveCore = Math.exp(-(d * d) / (2 * sigmaCore * sigmaCore)) * 0.34;
+        const waveHalo = Math.exp(-(d * d) / (2 * sigmaHalo * sigmaHalo)) * 0.18;
+
+        const distTip = 1.0 - nx;
+        const tipAccent = Math.exp(-(distTip * distTip) / 0.004) * 0.18;
+
+        const intensity = clamp01(
+          baseProg + living.flow + living.spark + waveHalo + waveCore + tipAccent + topGlass - bottomShade
+        );
+        pixels[y * W + x] = 1 + Math.min(254, Math.round(intensity * 254));
+      }
+    }
+    encoder.addFrame(pixels);
+  }
+
+  return encoder.finish();
+}
+
+function generateProgressTipGif(unified, frameCount) {
+  const W = 320;
+  const H = 12;
+  const palette = buildGradientPalette([
+    { pos: 0.00, rgb: unified.deepRgb },
+    { pos: 0.36, rgb: unified.baseRgb },
+    { pos: 0.72, rgb: unified.midGlowRgb },
+    { pos: 1.00, rgb: unified.softPeakRgb }
+  ]);
+
+  const encoder = new PureGifEncoder(W, H, palette, { delayCs: 5, transparent: false });
+  const pixels = new Uint8Array(W * H);
+
+  for (let f = 0; f < frameCount; f++) {
+    const phase = f / frameCount;
+    const breath = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
+
+    for (let y = 0; y < H; y++) {
+      const ny = y / (H - 1);
+      const vy = ny - 0.5;
+      const vCore = Math.exp(-(vy * vy) / 0.20);
+      const topGlass = y <= 2 ? (2 - y) * 0.04 : 0;
+
+      for (let x = 0; x < W; x++) {
+        const nx = x / (W - 1);
+        const baseProg = 0.22 + nx * 0.20;
+        const living = evalLivingBarEnergy(nx, ny, phase);
+
+        const distTip = 1.0 - nx;
+        const tipSigma = 0.010 + breath * 0.022;
+        const tipCharge = Math.exp(-(distTip * distTip) / tipSigma)
+          * (0.38 + 0.36 * breath)
+          * (0.72 + 0.28 * vCore);
+
+        const intensity = clamp01(baseProg + living.flow + living.spark + tipCharge + topGlass);
+        pixels[y * W + x] = 1 + Math.min(254, Math.round(intensity * 254));
+      }
+    }
+    encoder.addFrame(pixels);
+  }
+
+  return encoder.finish();
+}
+
+/**
+ * Бесшовный Retina-тайл «Энергопоток» (112×12 → 56×6px через repeat-x):
+ * - Переплетённые плазменные нити внутри стеклянной 3D-трубки
+ * - Диагональный асимметричный каскад энергетических гребней
+ * - Ускоряющиеся кометные микроискры со светящимся шлейфом
+ * - Вес файла стабильно < 85 КБ даже на 84 кадрах (20 FPS) и 0% растяжения на любом проценте шкалы
+ */
+function generateProgressPlasmaGif(baseHex, frameCount) {
+  const W = 112;
+  const H = 12;
+  const tau = Math.PI * 2;
+  const quantSteps = 96;
+
+  const plasmaColors = derivePlasmaBarColors(baseHex);
+  const palette = buildGradientPalette([
+    { pos: 0.00, rgb: plasmaColors.deepRgb },
+    { pos: 0.34, rgb: plasmaColors.baseRgb },
+    { pos: 0.70, rgb: plasmaColors.glowRgb },
+    { pos: 1.00, rgb: plasmaColors.peakRgb }
+  ]);
+
+  const encoder = new PureGifEncoder(W, H, palette, { delayCs: 5, transparent: false });
+  const pixels = new Uint8Array(W * H);
+
+  for (let f = 0; f < frameCount; f++) {
+    const phase = f / frameCount;
+
+    for (let y = 0; y < H; y++) {
+      const ny = y / (H - 1);
+      const vy = (ny - 0.5) * 2.0;
+      const cyl = Math.sqrt(Math.max(0, 1 - Math.min(0.92, vy * vy * 0.88)));
+      const topRim = y <= 2 ? (2 - y) * 0.055 : 0;
+      const botShade = y >= H - 2 ? 0.075 : 0;
+
+      for (let x = 0; x < W; x++) {
+        // Периодическая координата [0, 1) гарантирует идеальный стык тайла x=W-1 → x=0 при repeat-x
+        const nx = x / W;
+
+        // 1. Две переплетённые плазменные нити в толще стеклянной трубки
+        const rib1Y = 0.5 + 0.25 * Math.sin((nx - phase) * tau);
+        const rib2Y = 0.5 - 0.21 * Math.sin((nx * 2 - phase * 2) * tau + 0.7);
+        const dy1 = (ny - rib1Y) / 0.24;
+        const dy2 = (ny - rib2Y) / 0.22;
+        const braid = Math.exp(-(dy1 * dy1)) * 0.28 + Math.exp(-(dy2 * dy2)) * 0.20;
+
+        // 2. Наклонный энергетический гребень с плавным асимметричным шлейфом
+        const rawSlant = (nx - phase - (ny - 0.5) * 0.26) % 1;
+        const slantU = rawSlant < 0 ? rawSlant + 1 : rawSlant;
+        const warped = slantU - 0.16 * Math.sin(slantU * tau);
+        const crest = Math.pow(0.5 + 0.5 * Math.sin(warped * tau), 2.3) * 0.28;
+
+        // 3. Кометные микроискры (яркое ядро спереди + мягкий хвост позади)
+        let cometGlow = 0;
+        for (let c = 0; c < PLASMA_COMETS.length; c++) {
+          const cm = PLASMA_COMETS[c];
+          const life = (phase + cm.phase) % 1;
+          const env = Math.sin(life * Math.PI);
+          if (env < 0.06) continue;
+
+          const cx = (cm.x0 + life) % 1;
+          let dx = nx - cx;
+          if (dx > 0.5) dx -= 1;
+          if (dx < -0.5) dx += 1;
+
+          if (dx > -0.18 && dx < 0.07) {
+            const sigmaX = dx >= 0 ? 0.026 : 0.082;
+            const dy = (ny - cm.y0) / 0.21;
+            cometGlow += Math.exp(-(dx * dx) / (2 * sigmaX * sigmaX) - 0.5 * dy * dy) * (env * env) * 0.28;
+          }
         }
+
+        const baseTube = 0.18 * (0.52 + 0.48 * cyl);
+        const intensity = clamp01(
+          baseTube + braid + crest + Math.min(0.36, cometGlow) + topRim - botShade
+        );
+
+        const q = Math.round(intensity * quantSteps);
+        pixels[y * W + x] = 1 + Math.min(254, Math.round((q / quantSteps) * 254));
       }
     }
     encoder.addFrame(pixels);
@@ -227,659 +322,634 @@ function generateSparkle36Gif(colors, anim) {
    2. СОХРАНЕНИЕ И САНИТИЗАЦИЯ СОСТОЯНИЯ (БЕЗОПАСНО ДЛЯ IFRAME GOOGLE SITES)
    ========================================================================= */
 
-function saveBonusState() {
-  writeSectionState('bonus', {
-    tab: stateBonus.tab,
-    wrapMode: stateBonus.wrapMode,
-    promoText: stateBonus.promoText,
-    borderColor: stateBonus.borderColor,
-    shimmerColor: stateBonus.shimmerColor,
-    borderDarkColor: stateBonus.borderDarkColor,
-    promoColor: stateBonus.promoColor,
-    bonusTextColor: stateBonus.bonusTextColor,
-    mainTextColor: stateBonus.mainTextColor,
-    cardBgColor: stateBonus.cardBgColor,
-    previewEmailBg: stateBonus.previewEmailBg,
-    bottomPadding: stateBonus.bottomPadding,
-    delayCs: stateBonus.delayCs,
-    speedName: stateBonus.speedName,
-    style: stateBonus.style,
-    thickness: stateBonus.thickness,
+function normalizeSubtypeKey(rawStyle) {
+  if (rawStyle === 'festive' || rawStyle === 'stripes') return 'plasma';
+  return sanitizeEnum(rawStyle, VALID_ANIM_STYLES, 'wave');
+}
+
+function saveProgressState() {
+  writeSectionState('progress', {
+    animStyle: stateProgress.animStyle,
+    wrapMode: stateProgress.wrapMode,
+    labelText: stateProgress.labelText,
+    currentMission: stateProgress.currentMission,
+    maxMissions: stateProgress.maxMissions,
+    textColor: stateProgress.textColor,
+    barColor: stateProgress.barColor,
+    bottomPadding: stateProgress.bottomPadding,
+    includeDemoCopy: stateProgress.includeDemoCopy,
+    frameCount: stateProgress.frameCount,
+    speedName: stateProgress.speedName,
+    previewEmailBg: stateProgress.previewEmailBg,
     cdnUrls: {
-      v1Border: stateBonus.cdnUrls.v1Border,
-      v2Divider: stateBonus.cdnUrls.v2Divider,
-      v2Sparkle: stateBonus.cdnUrls.v2Sparkle
+      wave: stateProgress.cdnUrls.wave,
+      tip: stateProgress.cdnUrls.tip,
+      plasma: stateProgress.cdnUrls.plasma
     }
   });
 }
 
-function loadBonusState() {
-  const saved = readSectionState('bonus', null);
+function loadProgressState() {
+  const saved = readSectionState('progress', null);
   if (saved && typeof saved === 'object') {
-    stateBonus.tab = saved.tab === 2 ? 2 : 1;
-    stateBonus.wrapMode = sanitizeEnum(saved.wrapMode, VALID_WRAPS, 'trtd');
-    stateBonus.promoText = sanitizeStr(saved.promoText, 24, 'TOPVIP').toUpperCase();
-    stateBonus.borderColor = sanitizeHex(saved.borderColor, '#FCB853');
-    stateBonus.shimmerColor = sanitizeHex(saved.shimmerColor, '#FFF7D6');
-    stateBonus.borderDarkColor = sanitizeHex(saved.borderDarkColor, '#8C4A27');
-    stateBonus.promoColor = sanitizeHex(saved.promoColor, '#FCB853');
-    stateBonus.bonusTextColor = sanitizeHex(saved.bonusTextColor, '#FCB853');
-    stateBonus.mainTextColor = sanitizeHex(saved.mainTextColor, '#FFFFFF');
-    stateBonus.cardBgColor = sanitizeHex(saved.cardBgColor, '#1A1A2E');
-    stateBonus.previewEmailBg = sanitizeHex(saved.previewEmailBg, '#1B1B33');
-    stateBonus.bottomPadding = sanitizeInt(saved.bottomPadding, 0, 48, 20);
-    stateBonus.delayCs = sanitizeEnum(parseInt(saved.delayCs, 10), VALID_DELAYS, 20);
-    stateBonus.speedName = sanitizeStr(saved.speedName, 24, 'Спокойно');
-    stateBonus.style = sanitizeEnum(saved.style, VALID_STYLES, 'conic');
-    stateBonus.thickness = sanitizeEnum(parseInt(saved.thickness, 10), VALID_THICKNESS, 2);
+    stateProgress.animStyle = normalizeSubtypeKey(saved.animStyle);
+    stateProgress.wrapMode = sanitizeEnum(saved.wrapMode, VALID_WRAPS, 'table');
+    stateProgress.labelText = sanitizeStr(saved.labelText, 32, 'Mission');
+    stateProgress.maxMissions = sanitizeInt(saved.maxMissions, 1, 30, 7);
+    stateProgress.currentMission = sanitizeInt(saved.currentMission, 0, stateProgress.maxMissions, 2);
+    stateProgress.textColor = sanitizeHex(saved.textColor, '#FF3324');
+    stateProgress.barColor = sanitizeHex(saved.barColor, '#FF3324');
+    stateProgress.bottomPadding = sanitizeInt(saved.bottomPadding, 0, 36, 12);
+    stateProgress.includeDemoCopy = Boolean(saved.includeDemoCopy);
+    stateProgress.frameCount = sanitizeEnum(parseInt(saved.frameCount, 10), VALID_FRAMES, 84);
+    stateProgress.speedName = sanitizeStr(saved.speedName, 24, 'Спокойно');
+    stateProgress.previewEmailBg = sanitizeHex(saved.previewEmailBg, '#1A1A22');
 
     if (saved.cdnUrls && typeof saved.cdnUrls === 'object') {
-      stateBonus.cdnUrls.v1Border = sanitizeUrl(saved.cdnUrls.v1Border);
-      stateBonus.cdnUrls.v2Divider = sanitizeUrl(saved.cdnUrls.v2Divider);
-      stateBonus.cdnUrls.v2Sparkle = sanitizeUrl(saved.cdnUrls.v2Sparkle);
+      stateProgress.cdnUrls.wave = sanitizeUrl(saved.cdnUrls.wave);
+      stateProgress.cdnUrls.tip = sanitizeUrl(saved.cdnUrls.tip);
+      stateProgress.cdnUrls.plasma = sanitizeUrl(saved.cdnUrls.plasma);
     }
   }
 
-  seedDefaultCdnUrls(stateBonus.cdnUrls, BONUS_PRESETS.spirit);
+  seedDefaultCdnUrls(stateProgress.cdnUrls, PROGRESS_PRESETS.n1);
 }
 
 /* =========================================================================
-   3. СБОРКА ТАБЛИЧНОГО EMAIL HTML (GMAIL DARK MODE SAFE + 2 РЕЖИМА ОБЁРТКИ)
+   3. СБОРКА ТАБЛИЧНОГО EMAIL HTML (GMAIL DARK MODE SAFE + ОБА РЕЖИМА ОБЁРТКИ)
    ========================================================================= */
 
-function getTiersTableHtml(bonusHex, mainHex, tintRgba10, bottomRadiusPx) {
-  return `            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%;">
-              <tr>
-                <td align="center" width="33%" style="padding: 12px 5px 0; font-family:'Roboto',sans-serif; font-size: 11px; color: #888899; text-transform: uppercase;">Deposit</td>
-                <td align="center" width="33%" style="padding: 12px 5px 0; font-family:'Roboto',sans-serif; font-size: 11px; color: #888899; text-transform: uppercase;">Bonus</td>
-                <td align="center" width="33%" style="padding: 12px 5px 0; font-family:'Roboto',sans-serif; font-size: 11px; color: #888899; text-transform: uppercase;">Up to</td>
-              </tr>
-              <tr>
-                <td class="tier-cell" align="center" style="padding: 12px 5px; border-right: 1px solid #383852; font-family:'Roboto',sans-serif; font-size: 16px; color: ${mainHex}; font-weight: 700;">$150</td>
-                <td class="tier-cell" align="center" style="padding: 12px 5px; border-right: 1px solid #383852; font-family:'Roboto',sans-serif; font-size: 16px; color: ${bonusHex}; font-weight: 700;">50%</td>
-                <td class="tier-cell" align="center" style="padding: 12px 5px; font-family:'Roboto',sans-serif; font-size: 16px; color: ${mainHex}; font-weight: 700;">$1,500</td>
-              </tr>
-              <tr>
-                <td class="tier-cell" align="center" style="padding: 12px 5px; border-right: 1px solid #383852; border-top: 1px solid #383852; font-family:'Roboto',sans-serif; font-size: 16px; color: ${mainHex}; font-weight: 700;">$300</td>
-                <td class="tier-cell" align="center" style="padding: 12px 5px; border-right: 1px solid #383852; border-top: 1px solid #383852; font-family:'Roboto',sans-serif; font-size: 16px; color: ${bonusHex}; font-weight: 700;">75%</td>
-                <td class="tier-cell" align="center" style="padding: 12px 5px; border-top: 1px solid #383852; font-family:'Roboto',sans-serif; font-size: 16px; color: ${mainHex}; font-weight: 700;">$2,250</td>
-              </tr>
-              <tr>
-                <td class="tier-cell" align="center" style="padding: 14px 5px; border-right: 1px solid #383852; border-top: 1px solid #383852; background-color: ${tintRgba10}; border-radius: 0 0 0 ${bottomRadiusPx}px; font-family:'Roboto',sans-serif; font-size: 16px; color: ${mainHex}; font-weight: 700;">$450</td>
-                <td class="tier-cell" align="center" style="padding: 14px 5px; border-right: 1px solid #383852; border-top: 1px solid #383852; background-color: ${tintRgba10}; font-family:'Roboto',sans-serif; font-size: 18px; color: ${bonusHex}; font-weight: 900;">100%</td>
-                <td class="tier-cell" align="center" style="padding: 14px 5px; border-top: 1px solid #383852; background-color: ${tintRgba10}; border-radius: 0 0 ${bottomRadiusPx}px 0; font-family:'Roboto',sans-serif; font-size: 16px; color: ${bonusHex}; font-weight: 700;">$3,000</td>
-              </tr>
-            </table>`;
+function computeMissionPercentage() {
+  const maxM = Math.max(1, parseInt(stateProgress.maxMissions, 10) || 7);
+  const curM = Math.min(maxM, Math.max(0, parseInt(stateProgress.currentMission, 10) || 0));
+  const pct = Math.round((curM / maxM) * 100);
+  return { curM, maxM, pct };
 }
 
-function buildBonusEmailHtml(forPreview = false) {
-  const bHex = stateBonus.borderColor.toUpperCase();
-  const promoHex = stateBonus.promoColor.toUpperCase();
-  const bonusHex = stateBonus.bonusTextColor.toUpperCase();
-  const mainHex = stateBonus.mainTextColor.toUpperCase();
-  const bgHex = stateBonus.cardBgColor.toUpperCase();
-  const bottomPad = Math.max(0, parseInt(stateBonus.bottomPadding, 10) || 0);
-  const safePromoCode = escapeHtmlText(stateBonus.promoText.trim() || 'TOPVIP');
+function buildProgressEmailHtml(forPreview = false) {
+  const { curM, maxM, pct } = computeMissionPercentage();
+  const rawLabel = stateProgress.labelText.trim() || 'Mission';
+  const safeLabel = escapeHtmlText(rawLabel);
+  const textHex = stateProgress.textColor.toUpperCase();
+  const barHex = stateProgress.barColor.toUpperCase();
+  const trackHex = '#282A34';
+  const bottomPad = Math.max(0, parseInt(stateProgress.bottomPadding, 10) || 0);
+  const animStyle = stateProgress.animStyle;
+  const isTiledPlasma = animStyle === 'plasma';
 
-  const effectiveWrap = forPreview ? 'table' : stateBonus.wrapMode;
+  const effectiveWrap = forPreview ? 'table' : stateProgress.wrapMode;
 
-  const borderRgb = hexToRgb(bHex);
-  const promoRgb = hexToRgb(promoHex);
-  const bonusRgb = hexToRgb(bonusHex);
+  const barGifUrl = forPreview
+    ? (stateProgress.assets.bar ? stateProgress.assets.bar.dataUrl : '')
+    : ((stateProgress.cdnUrls[animStyle] || '').trim() || 'URL_GIF_PROGRESS_BAR');
 
-  const glowShadow = rgbaString(borderRgb, 0.22);
-  const bonusRgba05 = rgbaString(bonusRgb, 0.05);
-  const bonusRgba10 = rgbaString(bonusRgb, 0.10);
-  const promoRgba10 = rgbaString(promoRgb, 0.10);
-  const promoRgba55 = rgbaString(promoRgb, 0.55);
+  let cells = '';
 
-  const transparentSpacerRow = (effectiveWrap === 'table' && bottomPad > 0)
-    ? `\n  <tr>\n    <td height="${bottomPad}" style="font-size: 0; line-height: 0; height: ${bottomPad}px;">&nbsp;</td>\n  </tr>`
-    : '';
-
-  let core480Table = '';
-  let headerComment = '';
-
-  if (stateBonus.tab === 1) {
-    const gifUrl = forPreview
-      ? (stateBonus.assets.v1 ? stateBonus.assets.v1.dataUrl : '')
-      : (stateBonus.cdnUrls.v1Border.trim() || 'URL_GIF_SHIMMER_200x200');
-    const pad = stateBonus.thickness;
-    const innerRadius = Math.max(10, 16 - pad);
-
-    headerComment = effectiveWrap === 'trtd'
-      ? '<!-- ПОЛНАЯ GIF-РАМКА (С <tr><td>) -->'
-      : '<!-- ПОЛНАЯ GIF-РАМКА (БЕЗ <tr><td>) -->';
-
-    core480Table = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; max-width: 480px; margin: 0 auto; border-collapse: separate;">
-  <tr>
-    <td bgcolor="${bHex}" background="${gifUrl}" style="padding: ${pad}px; border-radius: 16px; background-color: ${bHex}; background-image: url('${gifUrl}'); background-size: cover; background-position: center; box-shadow: 0 0 24px ${glowShadow};">
-      <div style="background-color: ${bgHex}; background-image: linear-gradient(${bgHex}, ${bgHex}); border-radius: ${innerRadius}px; overflow: hidden;">
-
-        <!-- НАЧАЛО КОНТЕНТА ПРОЕКТА -->
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${bgHex}" style="width: 100%; background-color: ${bgHex}; background-image: linear-gradient(${bgHex}, ${bgHex});">
-          <tr>
-            <td align="center" style="padding: 15px 5px; border-radius: ${innerRadius}px ${innerRadius}px 0 0;">
-              <div style="font-family:'Roboto',sans-serif; font-size: 11px; color: #888899; text-transform: uppercase; margin-bottom: 4px;">Deposit Code</div>
-              <div style="font-family:'Roboto',sans-serif; font-size: 20px; color: ${promoHex}; font-weight: 700; letter-spacing: 1px;">${safePromoCode}</div>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" style="background-color: ${bonusRgba05}; border-top: 1px solid #383852; padding: 0; border-radius: 0 0 ${innerRadius}px ${innerRadius}px;">
-${getTiersTableHtml(bonusHex, mainHex, bonusRgba10, innerRadius)}
-            </td>
-          </tr>
-        </table>
-        <!-- КОНЕЦ КОНТЕНТА ПРОЕКТА -->
-
-      </div>
-    </td>
-  </tr>${transparentSpacerRow}
-</table>`;
+  if (isTiledPlasma) {
+    if (pct <= 0) {
+      cells = `          <td width="100%" height="6" style="width: 100%; height: 6px; line-height: 6px; font-size: 1px;">&nbsp;</td>`;
+    } else if (pct >= 100) {
+      cells = `          <td width="100%" height="6" bgcolor="${barHex}" background="${barGifUrl}" style="width: 100%; height: 6px; line-height: 6px; font-size: 1px; background-color: ${barHex}; background-image: url('${barGifUrl}'); background-repeat: repeat-x; background-size: 56px 6px; background-position: left center; border-radius: 4px;">&nbsp;</td>`;
+    } else {
+      cells = `          <td width="${pct}%" height="6" bgcolor="${barHex}" background="${barGifUrl}" style="width: ${pct}%; height: 6px; line-height: 6px; font-size: 1px; background-color: ${barHex}; background-image: url('${barGifUrl}'); background-repeat: repeat-x; background-size: 56px 6px; background-position: left center; border-radius: 4px;">&nbsp;</td>
+          <td width="${100 - pct}%" height="6" style="width: ${100 - pct}%; height: 6px; line-height: 6px; font-size: 1px;">&nbsp;</td>`;
+    }
   } else {
-    const divUrl = forPreview
-      ? (stateBonus.assets.v2Div ? stateBonus.assets.v2Div.dataUrl : '')
-      : (stateBonus.cdnUrls.v2Divider.trim() || 'URL_GIF_DIVIDER_480x2');
-    const spkUrl = forPreview
-      ? (stateBonus.assets.v2Spk ? stateBonus.assets.v2Spk.dataUrl : '')
-      : (stateBonus.cdnUrls.v2Sparkle.trim() || 'URL_GIF_SPARKLE_36x36');
-
-    headerComment = effectiveWrap === 'trtd'
-      ? '<!-- АКЦЕНТ НА ШАПКЕ ПРОМОКОДА (С <tr><td>) -->'
-      : '<!-- АКЦЕНТ НА ШАПКЕ ПРОМОКОДА (БЕЗ <tr><td>) -->';
-
-    core480Table = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; max-width: 480px; margin: 0 auto; border-collapse: separate;">
-  <tr>
-    <td bgcolor="${bgHex}" style="padding: 0; background-color: ${bgHex}; background-image: linear-gradient(${bgHex}, ${bgHex}); border: 1px solid ${bHex}; border-radius: 16px; box-shadow: 0 0 24px ${glowShadow}; overflow: hidden;">
-      <div style="border-radius: 15px; overflow: hidden;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%;">
-
-          <!-- ПОРТАБЕЛЬНАЯ ШАПКА С ПРОМОКОДОМ -->
-          <tr>
-            <td align="center" style="padding: 16px 10px 14px 10px; border-radius: 15px 15px 0 0;">
-              <div style="font-family:'Roboto',sans-serif; font-size: 11px; color: #888899; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px;">Deposit Code</div>
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto; border-collapse: separate; background-color: ${promoRgba10}; border: 1px dashed ${promoRgba55}; border-radius: 8px;">
-                <tr>
-                  <td valign="middle" style="padding: 6px 6px 6px 14px; font-size: 0; line-height: 0;">
-                    <img src="${spkUrl}" width="18" height="18" alt="✨" style="display: block; width: 18px; min-width: 18px; max-width: 18px; height: 18px; border: 0;" />
-                  </td>
-                  <td valign="middle" style="padding: 6px 16px 6px 4px; font-family:'Roboto',sans-serif; font-size: 20px; line-height: 1.1; color: ${promoHex}; font-weight: 800; letter-spacing: 1.5px;">
-                    ${safePromoCode}
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-
-          <!-- Анимированный световой разделитель -->
-          <tr>
-            <td bgcolor="#383852" height="2" style="font-size: 0; line-height: 0; background-color: #383852;">
-              <img src="${divUrl}" width="480" height="2" alt="" style="display: block; width: 100%; max-width: 480px; height: 2px; border: 0;" />
-            </td>
-          </tr>
-          <!-- КОНЕЦ ПОРТАБЕЛЬНОЙ ШАПКИ -->
-
-          <!-- НАЧАЛО КОНТЕНТА ПРОЕКТА -->
-          <tr>
-            <td align="center" style="background-color: ${bonusRgba05}; padding: 0; border-radius: 0 0 15px 15px;">
-${getTiersTableHtml(bonusHex, mainHex, bonusRgba10, 15)}
-            </td>
-          </tr>
-          <!-- КОНЕЦ КОНТЕНТА ПРОЕКТА -->
-
-        </table>
-      </div>
-    </td>
-  </tr>${transparentSpacerRow}
-</table>`;
+    if (pct <= 0) {
+      cells = `          <td width="100%" height="6" style="width: 100%; height: 6px; font-size: 0; line-height: 0;">&nbsp;</td>`;
+    } else if (pct >= 100) {
+      cells = `          <td width="100%" height="6" bgcolor="${barHex}" style="width: 100%; height: 6px; font-size: 0; line-height: 0; background-color: ${barHex}; border-radius: 4px; overflow: hidden;">
+            <img src="${barGifUrl}" width="100%" height="6" alt="" style="display: block; width: 100%; max-width: 100%; height: 6px; border: 0; border-radius: 4px;" />
+          </td>`;
+    } else {
+      cells = `          <td width="${pct}%" height="6" bgcolor="${barHex}" style="width: ${pct}%; height: 6px; font-size: 0; line-height: 0; background-color: ${barHex}; border-radius: 4px; overflow: hidden;">
+            <img src="${barGifUrl}" width="100%" height="6" alt="" style="display: block; width: 100%; max-width: 100%; height: 6px; border: 0; border-radius: 4px;" />
+          </td>
+          <td width="${100 - pct}%" height="6" style="width: ${100 - pct}%; height: 6px; font-size: 0; line-height: 0;">&nbsp;</td>`;
+    }
   }
 
-  if (forPreview) return core480Table;
+  const barMarkup = `      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${trackHex}" style="width: 100%; border-collapse: separate; border-spacing: 0; background-color: ${trackHex}; background-image: linear-gradient(${trackHex}, ${trackHex}); border-radius: 4px; overflow: hidden;">
+        <tr>
+${cells}
+        </tr>
+      </table>`;
+
+  const demoCopyBlock = (!forPreview && stateProgress.includeDemoCopy)
+    ? `\n  <tr>
+    <td align="left" style="padding: 0; font-family: 'Roboto', 'Segoe UI', Arial, sans-serif; color: #b0b1ba; font-size: 13px; line-height: 1.55;">
+      <div style="margin: 0 0 8px 0;">${safeLabel} ${curM} is calling, and another <span style="color: #ffffff; font-weight: 700;">Diamond Spin</span> is up for grabs!</div>
+      <div style="margin: 0;">Make <span style="color: #ffffff; font-weight: 700;">5+ deposits of 80 &euro;/$ or more</span>, activate code <span style="color: ${barHex}; font-weight: 700;">DIAMONDWEEK</span>, and unlock your next shot at prizes worth up to <span style="color: #ffffff; font-weight: 700;">200,000 &euro;/$</span>!</div>
+    </td>
+  </tr>`
+    : '';
+
+  const innerPadBottom = (effectiveWrap === 'table' || (!forPreview && stateProgress.includeDemoCopy))
+    ? `${bottomPad}px`
+    : '0';
+
+  const coreProgressTable = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: collapse;">
+  <tr>
+    <td align="left" style="padding: 0 0 ${innerPadBottom} 0;">
+      <div style="font-family: 'Roboto', 'Segoe UI', Arial, sans-serif; font-size: 11px; line-height: 1.3; font-weight: 700; color: ${textHex}; text-transform: uppercase; letter-spacing: 0.6px; margin: 0 0 5px 0;">
+        ${safeLabel} ${curM} / ${maxM}
+      </div>
+${barMarkup}
+    </td>
+  </tr>${demoCopyBlock}
+</table>`;
+
+  if (forPreview) return coreProgressTable;
+
+  const animTitleMap = {
+    wave: 'БЕГУЩИЙ ИМПУЛЬС',
+    tip: 'СВЕЧЕНИЕ ОСТРИЯ',
+    plasma: 'ЭНЕРГОПОТОК'
+  };
+  const commentTitle = animTitleMap[animStyle] || 'ПРОГРЕСС-БАР';
 
   if (effectiveWrap === 'trtd') {
-    return `${headerComment}
+    return `<!-- ПРОГРЕСС-БАР: ${commentTitle} (С <tr><td>) -->
 <tr>
-  <td align="center" style="padding: 0 5% ${bottomPad}px 5%;">
-${indentBlock(core480Table, 4)}
+  <td align="left" style="padding: 0 5% ${bottomPad}px 5%;">
+${indentBlock(coreProgressTable, 4)}
   </td>
 </tr>`;
   }
 
-  return `${headerComment}\n${core480Table}`;
+  return `<!-- ПРОГРЕСС-БАР: ${commentTitle} (БЕЗ <tr><td>) -->
+${coreProgressTable}`;
 }
 
 /* =========================================================================
    4. РЕНДЕР ПРЕВЬЮ, КАРТОЧЕК GIF (>100 КБ КОНТРОЛЬ) И HTML-КОДА
    ========================================================================= */
 
-function rebuildBonusGifsAndRender() {
+function resolveProgressTitle(styleKey) {
+  return PROGRESS_TITLES[styleKey]
+    || (SUBTYPE_TITLES && SUBTYPE_TITLES.progress && SUBTYPE_TITLES.progress[styleKey])
+    || 'Бегущий импульс';
+}
+
+function syncAutoPaletteBarPreview() {
+  const palBar = document.getElementById('pbAutoPaletteBar');
+  if (!palBar) return;
+
+  if (stateProgress.animStyle === 'plasma') {
+    const p = derivePlasmaBarColors(stateProgress.barColor);
+    palBar.style.background = `linear-gradient(90deg, ${rgbToCss(p.deepRgb)} 0%, ${rgbToCss(p.baseRgb)} 36%, ${rgbToCss(p.glowRgb)} 72%, ${rgbToCss(p.peakRgb)} 100%)`;
+  } else {
+    const unified = deriveUnifiedBarColors(stateProgress.barColor);
+    palBar.style.background = `linear-gradient(90deg, ${rgbToCss(unified.deepRgb)} 0%, ${rgbToCss(unified.baseRgb)} 42%, ${rgbToCss(unified.midGlowRgb)} 76%, ${rgbToCss(unified.softPeakRgb)} 100%)`;
+  }
+}
+
+function rebuildProgressGifAndRender() {
   setRenderStatus('Генерация...');
   try {
-    clearManagedBlobs('bonus');
-    const colors = {
-      borderRgb: hexToRgb(stateBonus.borderColor),
-      shimmerRgb: hexToRgb(stateBonus.shimmerColor),
-      borderDarkRgb: hexToRgb(stateBonus.borderDarkColor),
-      promoRgb: hexToRgb(stateBonus.promoColor),
-      cardBgRgb: hexToRgb(stateBonus.cardBgColor)
-    };
-    const anim = {
-      delayCs: stateBonus.delayCs,
-      style: stateBonus.style
-    };
+    clearManagedBlobs('progress');
+    const frames = stateProgress.frameCount || 84;
 
-    if (stateBonus.tab === 1) {
-      const bytes = generateBorder200Gif(colors, anim);
-      stateBonus.assets.v1 = createManagedGifAsset(
+    syncAutoPaletteBarPreview();
+
+    if (stateProgress.animStyle === 'wave') {
+      const unified = deriveUnifiedBarColors(stateProgress.barColor);
+      const bytes = generateProgressWaveGif(unified, frames);
+      stateProgress.assets.bar = createManagedGifAsset(
         bytes,
-        'border-shimmer-200x200.gif',
-        '200×200',
-        'bonus'
+        'progress-wave-320x12.gif',
+        '320×12 → 6px',
+        'progress'
       );
-      stateBonus.assets.v2Spk = null;
-      stateBonus.assets.v2Div = null;
+    } else if (stateProgress.animStyle === 'tip') {
+      const unified = deriveUnifiedBarColors(stateProgress.barColor);
+      const bytes = generateProgressTipGif(unified, frames);
+      stateProgress.assets.bar = createManagedGifAsset(
+        bytes,
+        'progress-tip-320x12.gif',
+        '320×12 → 6px',
+        'progress'
+      );
     } else {
-      const spkBytes = generateSparkle36Gif(colors, anim);
-      const divBytes = generateDivider480x2Gif(colors, anim);
-      stateBonus.assets.v2Spk = createManagedGifAsset(
-        spkBytes,
-        'promo-sparkle-36x36.gif',
-        '36×36 → 18×18',
-        'bonus'
+      const bytes = generateProgressPlasmaGif(stateProgress.barColor, frames);
+      stateProgress.assets.bar = createManagedGifAsset(
+        bytes,
+        'progress-plasma-112x12.gif',
+        '112×12 → 56×6',
+        'progress'
       );
-      stateBonus.assets.v2Div = createManagedGifAsset(
-        divBytes,
-        'promo-divider-480x2.gif',
-        '480×2',
-        'bonus'
-      );
-      stateBonus.assets.v1 = null;
     }
 
-    updateBonusUiViews(true);
-    saveBonusState();
+    updateProgressUiViews(true);
+    saveProgressState();
   } catch (err) {
-    console.error('Ошибка генерации GIF блока бонуса:', err);
+    console.error('Ошибка генерации GIF прогресс-бара:', err);
   } finally {
     setRenderStatus('Готово');
   }
 }
 
-const debouncedRebuildBonusGifs = debounce(() => {
-  rebuildBonusGifsAndRender();
+const debouncedRebuildProgressGif = debounce(() => {
+  rebuildProgressGifAndRender();
 }, 300);
 
-function renderBonusAssetCards() {
-  const dlArea = document.getElementById('downloadArea');
-  const descEl = document.getElementById('assetDescription');
-  if (!dlArea) return;
+function renderProgressAssetCards() {
+  const barAsset = stateProgress.assets.bar;
+  const animStyle = stateProgress.animStyle;
+  const area = document.getElementById('pbDownloadArea');
+  const desc = document.getElementById('pbAssetDesc');
+  if (!area || !barAsset) return;
 
-  if (stateBonus.tab === 1) {
-    const a = stateBonus.assets.v1;
-    if (!a) return;
-    updateAssetSummary(descEl, [a]);
-    const borderCls = a.isOverLimit ? 'border-[#F59E0B]/40' : 'border-[#1B1D26]';
+  updateAssetSummary(desc, [barAsset]);
+  const barBorderCls = barAsset.isOverLimit ? 'border-[#F59E0B]/40' : 'border-[#1B1D26]';
+  const cdnKey = VALID_ANIM_STYLES.includes(animStyle) ? animStyle : 'wave';
 
-    dlArea.innerHTML = `
-      <div class="bg-[#090A0D] border ${borderCls} rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
-        <div class="flex items-center gap-3 shrink-0">
-          <img src="${a.dataUrl}" alt="${escapeHtmlText(a.filename)}" class="w-10 h-10 rounded-lg border border-[#242735] object-cover shrink-0" />
-          <div>
-            <div class="text-xs font-medium text-white mono">${escapeHtmlText(a.filename)}</div>
-            <div class="text-[11px] text-[#6C7082] mono mt-0.5">${escapeHtmlText(a.dims)} • ${formatAssetSizeHtml(a)}</div>
-          </div>
+  const thumbInnerHtml = animStyle === 'plasma'
+    ? `<div class="w-full h-2 rounded-full" style="background-image: url('${barAsset.dataUrl}'); background-repeat: repeat-x; background-size: 48px 8px;"></div>`
+    : `<img src="${barAsset.dataUrl}" alt="${escapeHtmlText(barAsset.filename)}" class="w-full h-2 rounded-full object-fill" />`;
+
+  area.innerHTML = `
+    <div class="bg-[#090A0D] border ${barBorderCls} rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
+      <div class="flex items-center gap-3 sm:w-60 shrink-0">
+        <div class="w-16 h-10 rounded-lg checkerboard border border-[#242735] flex items-center justify-center px-2 shrink-0">
+          ${thumbInnerHtml}
         </div>
-        <div class="flex-1 min-w-0">
-          <input type="text" data-cdn-key="v1Border" value="${escapeHtmlText(stateBonus.cdnUrls.v1Border)}" placeholder="CDN URL из Customer.io (https://...gif)" class="bonus-cdn-input mono w-full h-8 px-3 text-xs rounded-lg bg-[#101116] border border-[#1F212B] text-white placeholder-[#555869] focus:outline-none focus:border-[#3B82F6]" />
+        <div class="min-w-0">
+          <div class="text-xs font-medium text-white mono truncate">${escapeHtmlText(barAsset.filename)}</div>
+          <div class="text-[11px] text-[#6C7082] mono mt-0.5">${escapeHtmlText(barAsset.dims)} • ${formatAssetSizeHtml(barAsset)}</div>
         </div>
-        <a href="${a.blobUrl}" download="${escapeHtmlText(a.filename)}" class="inline-flex items-center justify-center px-3.5 h-8 rounded-lg bg-[#F4F4F6] hover:bg-white text-[#09090B] font-semibold text-xs transition shrink-0">
-          Скачать .gif
-        </a>
-      </div>`;
-  } else {
-    const s = stateBonus.assets.v2Spk;
-    const d = stateBonus.assets.v2Div;
-    if (!s || !d) return;
-    updateAssetSummary(descEl, [s, d]);
-    const sBorderCls = s.isOverLimit ? 'border-[#F59E0B]/40' : 'border-[#1B1D26]';
-    const dBorderCls = d.isOverLimit ? 'border-[#F59E0B]/40' : 'border-[#1B1D26]';
+      </div>
+      <div class="flex-1 min-w-0">
+        <input type="text" data-pb-cdn="${cdnKey}" value="${escapeHtmlText(stateProgress.cdnUrls[cdnKey] || '')}" placeholder="CDN URL шкалы из Customer.io (https://...gif)" class="pb-cdn-input mono w-full h-8 px-3 text-xs rounded-lg bg-[#101116] border border-[#1F212B] text-white placeholder-[#555869] focus:outline-none focus:border-[#3B82F6]" />
+      </div>
+      <a href="${barAsset.blobUrl}" download="${escapeHtmlText(barAsset.filename)}" class="inline-flex items-center justify-center px-3.5 h-8 rounded-lg bg-[#F4F4F6] hover:bg-white text-[#09090B] font-semibold text-xs transition shrink-0">
+        Скачать .gif
+      </a>
+    </div>`;
 
-    dlArea.innerHTML = `
-      <div class="space-y-2.5">
-        <div class="bg-[#090A0D] border ${sBorderCls} rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
-          <div class="flex items-center gap-3 sm:w-56 shrink-0">
-            <div class="w-10 h-10 rounded-lg checkerboard border border-[#242735] flex items-center justify-center shrink-0">
-              <img src="${s.dataUrl}" alt="${escapeHtmlText(s.filename)}" class="w-5 h-5" />
-            </div>
-            <div class="min-w-0">
-              <div class="text-xs font-medium text-white mono truncate">${escapeHtmlText(s.filename)}</div>
-              <div class="text-[11px] text-[#6C7082] mono mt-0.5">${escapeHtmlText(s.dims)} • ${formatAssetSizeHtml(s)}</div>
-            </div>
-          </div>
-          <div class="flex-1 min-w-0">
-            <input type="text" data-cdn-key="v2Sparkle" value="${escapeHtmlText(stateBonus.cdnUrls.v2Sparkle)}" placeholder="CDN URL искры (https://...gif)" class="bonus-cdn-input mono w-full h-8 px-3 text-xs rounded-lg bg-[#101116] border border-[#1F212B] text-white placeholder-[#555869] focus:outline-none focus:border-[#3B82F6]" />
-          </div>
-          <a href="${s.blobUrl}" download="${escapeHtmlText(s.filename)}" class="inline-flex items-center justify-center px-3.5 h-8 rounded-lg bg-[#F4F4F6] hover:bg-white text-[#09090B] font-semibold text-xs transition shrink-0">
-            Скачать .gif
-          </a>
-        </div>
-
-        <div class="bg-[#090A0D] border ${dBorderCls} rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
-          <div class="flex items-center gap-3 sm:w-56 shrink-0">
-            <div class="w-10 h-10 rounded-lg checkerboard border border-[#242735] flex items-center justify-center px-1.5 shrink-0">
-              <img src="${d.dataUrl}" alt="${escapeHtmlText(d.filename)}" class="w-full h-[2px]" />
-            </div>
-            <div class="min-w-0">
-              <div class="text-xs font-medium text-white mono truncate">${escapeHtmlText(d.filename)}</div>
-              <div class="text-[11px] text-[#6C7082] mono mt-0.5">${escapeHtmlText(d.dims)} • ${formatAssetSizeHtml(d)}</div>
-            </div>
-          </div>
-          <div class="flex-1 min-w-0">
-            <input type="text" data-cdn-key="v2Divider" value="${escapeHtmlText(stateBonus.cdnUrls.v2Divider)}" placeholder="CDN URL разделителя (https://...gif)" class="bonus-cdn-input mono w-full h-8 px-3 text-xs rounded-lg bg-[#101116] border border-[#1F212B] text-white placeholder-[#555869] focus:outline-none focus:border-[#3B82F6]" />
-          </div>
-          <a href="${d.blobUrl}" download="${escapeHtmlText(d.filename)}" class="inline-flex items-center justify-center px-3.5 h-8 rounded-lg bg-[#F4F4F6] hover:bg-white text-[#09090B] font-semibold text-xs transition shrink-0">
-            Скачать .gif
-          </a>
-        </div>
-      </div>`;
-  }
-
-  dlArea.querySelectorAll('.bonus-cdn-input').forEach(inp => {
+  area.querySelectorAll('.pb-cdn-input').forEach(inp => {
     inp.addEventListener('input', (e) => {
-      const key = e.target.getAttribute('data-cdn-key');
-      if (key && key in stateBonus.cdnUrls) {
-        stateBonus.cdnUrls[key] = sanitizeUrl(e.target.value);
-        updateBonusCodeOutput();
-        saveBonusState();
+      const k = e.target.getAttribute('data-pb-cdn');
+      if (k && k in stateProgress.cdnUrls) {
+        stateProgress.cdnUrls[k] = sanitizeUrl(e.target.value);
+        updateProgressCodeOutput();
+        saveProgressState();
       }
     });
   });
 }
 
-function updateBonusCodeOutput() {
-  const code = buildBonusEmailHtml(false);
-  const codeEl = document.getElementById('htmlCodeOutput');
+function updateProgressCodeOutput() {
+  const code = buildProgressEmailHtml(false);
+  const codeEl = document.getElementById('pbHtmlCodeOutput');
   if (codeEl) {
     codeEl.textContent = code;
   }
-  syncCopyUrlWarning(code, document.getElementById('bonusUrlWarning'));
+  syncCopyUrlWarning(code, document.getElementById('pbUrlWarning'));
 }
 
-function updateBonusUiViews(rebuildAssetCards = false) {
-  const v1Controls = document.getElementById('v1Controls');
-  if (v1Controls) {
-    v1Controls.style.display = stateBonus.tab === 1 ? 'grid' : 'none';
-  }
+function updateProgressUiViews(rebuildAssetCard = false) {
+  const { curM, maxM, pct } = computeMissionPercentage();
 
-  const titleEl = document.getElementById('bonusPageTitle');
+  const titleEl = document.getElementById('progressPageTitle');
   if (titleEl) {
-    titleEl.textContent = SUBTYPE_TITLES.bonus[stateBonus.tab] || 'Полная рамка';
+    titleEl.textContent = resolveProgressTitle(stateProgress.animStyle);
   }
 
-  const inlineCodeEl = document.getElementById('previewInlineCode');
-  if (inlineCodeEl) {
-    inlineCodeEl.style.color = stateBonus.promoColor;
-    inlineCodeEl.textContent = stateBonus.promoText.trim() || 'TOPVIP';
+  const badge = document.getElementById('pbPercentBadge');
+  if (badge) {
+    badge.textContent = `${curM}/${maxM} · ${pct}%`;
   }
 
-  const outerBgEl = document.getElementById('emailOuterBg');
-  if (outerBgEl) {
-    outerBgEl.style.backgroundColor = stateBonus.previewEmailBg;
+  const heightBadge = document.getElementById('pbAutoHeightInfo');
+  if (heightBadge) {
+    heightBadge.textContent = '6px';
   }
 
-  const slot = document.getElementById('previewCardSlot');
-  const hasReadyAssets = (stateBonus.tab === 1 && stateBonus.assets.v1)
-    || (stateBonus.tab === 2 && stateBonus.assets.v2Spk && stateBonus.assets.v2Div);
-  if (slot && hasReadyAssets) {
-    slot.innerHTML = buildBonusEmailHtml(true);
+  const legacySubPanel = document.getElementById('festiveSubPanel');
+  if (legacySubPanel) {
+    legacySubPanel.classList.add('hidden');
   }
 
-  if (rebuildAssetCards) {
-    renderBonusAssetCards();
+  const outerBg = document.getElementById('pbEmailOuterBg');
+  if (outerBg) {
+    outerBg.style.backgroundColor = stateProgress.previewEmailBg;
   }
 
-  updateBonusCodeOutput();
-  saveBonusState();
+  const demoTitle = document.getElementById('pbDemoMissionTitle');
+  if (demoTitle) {
+    const lbl = stateProgress.labelText.trim() || 'Mission';
+    demoTitle.textContent = `${lbl} ${curM}`;
+  }
+
+  const demoPromo = document.getElementById('pbDemoPromoHighlight');
+  if (demoPromo) {
+    demoPromo.style.color = stateProgress.barColor;
+  }
+
+  syncAutoPaletteBarPreview();
+
+  const slot = document.getElementById('pbPreviewSlot');
+  if (slot && stateProgress.assets.bar) {
+    slot.innerHTML = buildProgressEmailHtml(true);
+  }
+
+  if (rebuildAssetCard && stateProgress.assets.bar) {
+    renderProgressAssetCards();
+  }
+
+  updateProgressCodeOutput();
+  saveProgressState();
 }
 
 /* =========================================================================
-   5. СИНХРОНИЗАЦИЯ КОНТРОЛОВ И ОБРАБОТЧИКИ СОБЫТИЙ
+   5. СИНХРОНИЗАЦИЯ САЙДБАРА, КОНТРОЛОВ И ОБРАБОТЧИКОВ СОБЫТИЙ
    ========================================================================= */
 
-function syncMatchingPresetChip() {
-  let matchedBtn = null;
-  document.querySelectorAll('.preset-btn').forEach(btn => {
-    const key = btn.getAttribute('data-preset');
-    const p = BONUS_PRESETS[key];
-    if (!p) return;
-    const isExact = p.borderColor.toUpperCase() === stateBonus.borderColor.toUpperCase()
-      && p.shimmerColor.toUpperCase() === stateBonus.shimmerColor.toUpperCase()
-      && p.cardBgColor.toUpperCase() === stateBonus.cardBgColor.toUpperCase()
-      && p.promoColor.toUpperCase() === stateBonus.promoColor.toUpperCase();
-    if (isExact) matchedBtn = btn;
-  });
-  activatePresetChip('.preset-btn', matchedBtn);
-}
-
-function syncBonusControlsFromState() {
-  const bonusPairs = [
-    ['borderPicker', 'borderHex', 'borderColor'],
-    ['shimmerPicker', 'shimmerHex', 'shimmerColor'],
-    ['borderDarkPicker', 'borderDarkHex', 'borderDarkColor'],
-    ['promoPicker', 'promoHex', 'promoColor'],
-    ['bonusTextPicker', 'bonusTextHex', 'bonusTextColor'],
-    ['mainTextPicker', 'mainTextHex', 'mainTextColor'],
-    ['cardBgPicker', 'cardBgHex', 'cardBgColor']
-  ];
-
-  bonusPairs.forEach(([pId, hId, key]) => {
-    const pEl = document.getElementById(pId);
-    const hEl = document.getElementById(hId);
-    if (pEl) pEl.value = stateBonus[key];
-    if (hEl) hEl.value = stateBonus[key];
-  });
-
-  const promoInp = document.getElementById('promoTextInput');
-  if (promoInp) promoInp.value = stateBonus.promoText;
-
-  const padRange = document.getElementById('bottomPadRange');
-  const padNum = document.getElementById('bottomPadNum');
-  if (padRange) padRange.value = stateBonus.bottomPadding;
-  if (padNum) padNum.value = stateBonus.bottomPadding;
-
-  const testBgCustom = document.getElementById('testBgCustom');
-  if (testBgCustom) testBgCustom.value = stateBonus.previewEmailBg;
-
-  const thkLabel = document.getElementById('thicknessLabel');
-  if (thkLabel) thkLabel.textContent = `${stateBonus.thickness}px`;
-
-  const durLabel = document.getElementById('durationLabel');
-  if (durLabel) {
-    durLabel.textContent = `${((stateBonus.delayCs * BONUS_FRAMES) / 100).toFixed(1)}с`;
+function syncSidebarAndLegacyPanelDom() {
+  const thirdNavBtn = document.querySelector(
+    '.sidebar-item[data-nav-module="progress"][data-nav-sub="festive"], .sidebar-item[data-nav-module="progress"][data-nav-sub="plasma"]'
+  );
+  if (thirdNavBtn) {
+    thirdNavBtn.setAttribute('data-nav-sub', 'plasma');
+    const svgEl = thirdNavBtn.querySelector('svg');
+    if (svgEl) {
+      svgEl.setAttribute('stroke-linecap', 'round');
+      svgEl.setAttribute('stroke-linejoin', 'round');
+      svgEl.innerHTML = '<path d="M3 9.5c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 2.2-1.2 3-1.5"></path><path d="M3 14.5c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 2.2-1.2 3-1.5"></path>';
+    }
+    const labelSpan = thirdNavBtn.querySelector('span');
+    if (labelSpan) {
+      labelSpan.textContent = resolveProgressTitle('plasma');
+    }
   }
 
-  syncSegmentedGroup('.dur-btn', 'data-delay', stateBonus.delayCs, 'dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer');
-  syncSegmentedGroup('.style-btn', 'data-style', stateBonus.style, 'style-btn rounded-[6px] text-xs font-medium transition cursor-pointer');
-  syncSegmentedGroup('.thk-btn', 'data-thickness', stateBonus.thickness, 'thk-btn rounded-[6px] text-xs font-medium transition cursor-pointer');
-  syncSegmentedGroup('.wrap-mode-btn', 'data-wrap', stateBonus.wrapMode, 'wrap-mode-btn px-3 py-1.5 rounded-[6px] text-xs font-medium transition cursor-pointer');
-
-  highlightBgGroup('.testbg-btn', 'data-testbg', stateBonus.previewEmailBg);
-  syncMatchingPresetChip();
+  const legacySubPanel = document.getElementById('festiveSubPanel');
+  if (legacySubPanel) {
+    legacySubPanel.classList.add('hidden');
+  }
 }
 
-function bindBonusEvents() {
+function syncMatchingProgressPresetChip() {
+  let matchedBtn = null;
+  document.querySelectorAll('.pb-preset-btn').forEach(btn => {
+    const key = btn.getAttribute('data-pb-preset');
+    const p = PROGRESS_PRESETS[key];
+    if (!p) return;
+    const isExact = p.textColor.toUpperCase() === stateProgress.textColor.toUpperCase()
+      && p.barColor.toUpperCase() === stateProgress.barColor.toUpperCase();
+    if (isExact) matchedBtn = btn;
+  });
+  activatePresetChip('.pb-preset-btn', matchedBtn);
+}
+
+function syncProgressControlsFromState() {
+  const lblInp = document.getElementById('pbLabelInput');
+  if (lblInp) lblInp.value = stateProgress.labelText;
+
+  const pbMaxRange = document.getElementById('pbMaxRange');
+  const pbMaxNum = document.getElementById('pbMaxNum');
+  const pbCurRange = document.getElementById('pbCurrentRange');
+  const pbCurNum = document.getElementById('pbCurrentNum');
+
+  if (pbMaxRange) pbMaxRange.value = stateProgress.maxMissions;
+  if (pbMaxNum) pbMaxNum.value = stateProgress.maxMissions;
+  if (pbCurRange) {
+    pbCurRange.max = stateProgress.maxMissions;
+    pbCurRange.value = stateProgress.currentMission;
+  }
+  if (pbCurNum) {
+    pbCurNum.max = stateProgress.maxMissions;
+    pbCurNum.value = stateProgress.currentMission;
+  }
+
+  const textPicker = document.getElementById('pbTextPicker');
+  const textHex = document.getElementById('pbTextHex');
+  if (textPicker) textPicker.value = stateProgress.textColor;
+  if (textHex) textHex.value = stateProgress.textColor;
+
+  const barPicker = document.getElementById('pbBarPicker');
+  const barHex = document.getElementById('pbBarHex');
+  if (barPicker) barPicker.value = stateProgress.barColor;
+  if (barHex) barHex.value = stateProgress.barColor;
+
+  const padRange = document.getElementById('pbBottomPadRange');
+  const padLabel = document.getElementById('pbBottomPadLabel');
+  if (padRange) padRange.value = stateProgress.bottomPadding;
+  if (padLabel) padLabel.textContent = `${stateProgress.bottomPadding}px`;
+
+  const demoChk = document.getElementById('pbIncludeDemoCopyChk');
+  if (demoChk) demoChk.checked = Boolean(stateProgress.includeDemoCopy);
+
+  const testBgCustom = document.getElementById('pbTestBgCustom');
+  if (testBgCustom) testBgCustom.value = stateProgress.previewEmailBg;
+
+  const durLabel = document.getElementById('pbDurationLabel');
+  if (durLabel) {
+    durLabel.textContent = `${(stateProgress.frameCount * 0.05).toFixed(1)}с`;
+  }
+
+  syncSegmentedGroup('.pb-dur-btn', 'data-pb-frames', stateProgress.frameCount, 'pb-dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer');
+  syncSegmentedGroup('.pb-wrap-btn', 'data-pb-wrap', stateProgress.wrapMode, 'pb-wrap-btn px-3 py-1.5 rounded-[6px] text-xs font-medium transition cursor-pointer');
+
+  highlightBgGroup('.pb-testbg-btn', 'data-pb-testbg', stateProgress.previewEmailBg);
+  syncMatchingProgressPresetChip();
+}
+
+function bindProgressEvents() {
   if (listenersBound) return;
   listenersBound = true;
 
-  const onGifColorInput = () => {
-    syncMatchingPresetChip();
-    updateBonusUiViews(false);
-    debouncedRebuildBonusGifs();
-  };
+  bindColorPair('pbTextPicker', 'pbTextHex', stateProgress, 'textColor', () => {
+    syncMatchingProgressPresetChip();
+    updateProgressUiViews(false);
+  });
 
-  const onHtmlOnlyColorInput = () => {
-    syncMatchingPresetChip();
-    updateBonusUiViews(false);
-  };
+  bindColorPair('pbBarPicker', 'pbBarHex', stateProgress, 'barColor', () => {
+    syncMatchingProgressPresetChip();
+    updateProgressUiViews(false);
+    debouncedRebuildProgressGif();
+  });
 
-  bindColorPair('borderPicker', 'borderHex', stateBonus, 'borderColor', onGifColorInput);
-  bindColorPair('shimmerPicker', 'shimmerHex', stateBonus, 'shimmerColor', onGifColorInput);
-  bindColorPair('borderDarkPicker', 'borderDarkHex', stateBonus, 'borderDarkColor', onGifColorInput);
-  bindColorPair('promoPicker', 'promoHex', stateBonus, 'promoColor', onGifColorInput);
-  bindColorPair('cardBgPicker', 'cardBgHex', stateBonus, 'cardBgColor', onGifColorInput);
-  bindColorPair('bonusTextPicker', 'bonusTextHex', stateBonus, 'bonusTextColor', onHtmlOnlyColorInput);
-  bindColorPair('mainTextPicker', 'mainTextHex', stateBonus, 'mainTextColor', onHtmlOnlyColorInput);
-
-  const promoInp = document.getElementById('promoTextInput');
-  if (promoInp) {
-    promoInp.addEventListener('input', (e) => {
-      stateBonus.promoText = sanitizeStr(e.target.value, 24, '').toUpperCase();
-      updateBonusUiViews(false);
-    });
-  }
-
-  document.querySelectorAll('.preset-btn').forEach(btn => {
+  document.querySelectorAll('.pb-preset-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      const key = btn.getAttribute('data-preset');
-      const p = BONUS_PRESETS[key];
+      const key = btn.getAttribute('data-pb-preset');
+      const p = PROGRESS_PRESETS[key];
       if (!p) return;
 
-      debouncedRebuildBonusGifs.cancel();
+      debouncedRebuildProgressGif.cancel();
 
-      stateBonus.borderColor = p.borderColor;
-      stateBonus.shimmerColor = p.shimmerColor;
-      stateBonus.borderDarkColor = p.borderDarkColor;
-      stateBonus.promoColor = p.promoColor;
-      stateBonus.bonusTextColor = p.bonusTextColor;
-      stateBonus.mainTextColor = p.mainTextColor;
-      stateBonus.cardBgColor = p.cardBgColor;
-      stateBonus.previewEmailBg = p.previewEmailBg;
+      stateProgress.textColor = p.textColor;
+      stateProgress.barColor = p.barColor;
+      stateProgress.previewEmailBg = p.previewEmailBg;
 
-      applyPresetCdnUrls(stateBonus.cdnUrls, p.cdnUrls, BONUS_PRESETS);
+      applyPresetCdnUrls(stateProgress.cdnUrls, p.cdnUrls, PROGRESS_PRESETS);
 
-      syncBonusControlsFromState();
-      activatePresetChip('.preset-btn', btn);
-      rebuildBonusGifsAndRender();
+      syncProgressControlsFromState();
+      activatePresetChip('.pb-preset-btn', btn);
+      rebuildProgressGifAndRender();
     });
   });
 
-  document.querySelectorAll('.testbg-btn').forEach(btn => {
+  const lblInp = document.getElementById('pbLabelInput');
+  if (lblInp) {
+    lblInp.addEventListener('input', (e) => {
+      stateProgress.labelText = sanitizeStr(e.target.value, 32, '');
+      updateProgressUiViews(false);
+    });
+  }
+
+  const pbCurRange = document.getElementById('pbCurrentRange');
+  const pbCurNum = document.getElementById('pbCurrentNum');
+  const pbMaxRange = document.getElementById('pbMaxRange');
+  const pbMaxNum = document.getElementById('pbMaxNum');
+
+  const syncMissionBounds = (newCur, newMax) => {
+    const clampedMax = sanitizeInt(newMax, 1, 30, 7);
+    const clampedCur = sanitizeInt(newCur, 0, clampedMax, 0);
+    stateProgress.maxMissions = clampedMax;
+    stateProgress.currentMission = clampedCur;
+
+    if (pbMaxRange) pbMaxRange.value = clampedMax;
+    if (pbMaxNum) pbMaxNum.value = clampedMax;
+    if (pbCurRange) {
+      pbCurRange.max = clampedMax;
+      pbCurRange.value = clampedCur;
+    }
+    if (pbCurNum) {
+      pbCurNum.max = clampedMax;
+      pbCurNum.value = clampedCur;
+    }
+
+    updateProgressUiViews(false);
+  };
+
+  if (pbCurRange) {
+    pbCurRange.addEventListener('input', (e) => {
+      syncMissionBounds(parseInt(e.target.value, 10), stateProgress.maxMissions);
+    });
+  }
+  if (pbCurNum) {
+    pbCurNum.addEventListener('input', (e) => {
+      syncMissionBounds(parseInt(e.target.value, 10), stateProgress.maxMissions);
+    });
+  }
+  if (pbMaxRange) {
+    pbMaxRange.addEventListener('input', (e) => {
+      syncMissionBounds(stateProgress.currentMission, parseInt(e.target.value, 10));
+    });
+  }
+  if (pbMaxNum) {
+    pbMaxNum.addEventListener('input', (e) => {
+      syncMissionBounds(stateProgress.currentMission, parseInt(e.target.value, 10));
+    });
+  }
+
+  const padRange = document.getElementById('pbBottomPadRange');
+  if (padRange) {
+    padRange.addEventListener('input', (e) => {
+      stateProgress.bottomPadding = sanitizeInt(e.target.value, 0, 36, 0);
+      const padLabel = document.getElementById('pbBottomPadLabel');
+      if (padLabel) padLabel.textContent = `${stateProgress.bottomPadding}px`;
+      updateProgressUiViews(false);
+    });
+  }
+
+  const demoChk = document.getElementById('pbIncludeDemoCopyChk');
+  if (demoChk) {
+    demoChk.addEventListener('change', (e) => {
+      stateProgress.includeDemoCopy = Boolean(e.target.checked);
+      updateProgressCodeOutput();
+      saveProgressState();
+    });
+  }
+
+  document.querySelectorAll('.pb-dur-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      stateBonus.previewEmailBg = sanitizeHex(btn.getAttribute('data-testbg'), '#1B1B33');
-      const customInp = document.getElementById('testBgCustom');
-      if (customInp) customInp.value = stateBonus.previewEmailBg;
-      highlightBgGroup('.testbg-btn', 'data-testbg', stateBonus.previewEmailBg);
-      updateBonusUiViews(false);
+      debouncedRebuildProgressGif.cancel();
+      stateProgress.frameCount = sanitizeEnum(
+        parseInt(btn.getAttribute('data-pb-frames'), 10),
+        VALID_FRAMES,
+        84
+      );
+      stateProgress.speedName = sanitizeStr(btn.getAttribute('data-pb-speed'), 24, 'Спокойно');
+      syncProgressControlsFromState();
+      rebuildProgressGifAndRender();
     });
   });
 
-  const testBgCustom = document.getElementById('testBgCustom');
+  document.querySelectorAll('.pb-testbg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      stateProgress.previewEmailBg = sanitizeHex(btn.getAttribute('data-pb-testbg'), '#1A1A22');
+      const customInp = document.getElementById('pbTestBgCustom');
+      if (customInp) customInp.value = stateProgress.previewEmailBg;
+      highlightBgGroup('.pb-testbg-btn', 'data-pb-testbg', stateProgress.previewEmailBg);
+      updateProgressUiViews(false);
+    });
+  });
+
+  const testBgCustom = document.getElementById('pbTestBgCustom');
   if (testBgCustom) {
     testBgCustom.addEventListener('input', (e) => {
-      stateBonus.previewEmailBg = sanitizeHex(e.target.value, '#1B1B33');
-      highlightBgGroup('.testbg-btn', 'data-testbg', stateBonus.previewEmailBg);
-      updateBonusUiViews(false);
+      stateProgress.previewEmailBg = sanitizeHex(e.target.value, '#1A1A22');
+      highlightBgGroup('.pb-testbg-btn', 'data-pb-testbg', stateProgress.previewEmailBg);
+      updateProgressUiViews(false);
     });
   }
 
-  const padRange = document.getElementById('bottomPadRange');
-  const padNum = document.getElementById('bottomPadNum');
-  if (padRange && padNum) {
-    padRange.addEventListener('input', (e) => {
-      const val = sanitizeInt(e.target.value, 0, 48, 0);
-      stateBonus.bottomPadding = val;
-      padNum.value = val;
-      updateBonusUiViews(false);
-    });
-    padNum.addEventListener('input', (e) => {
-      const val = sanitizeInt(e.target.value, 0, 48, 0);
-      stateBonus.bottomPadding = val;
-      padRange.value = val;
-      updateBonusUiViews(false);
-    });
-  }
-
-  document.querySelectorAll('.dur-btn').forEach(btn => {
+  document.querySelectorAll('.pb-wrap-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      debouncedRebuildBonusGifs.cancel();
-      stateBonus.delayCs = sanitizeEnum(parseInt(btn.getAttribute('data-delay'), 10), VALID_DELAYS, 20);
-      stateBonus.speedName = sanitizeStr(btn.getAttribute('data-speed-name'), 24, 'Спокойно');
-      syncBonusControlsFromState();
-      rebuildBonusGifsAndRender();
+      stateProgress.wrapMode = sanitizeEnum(btn.getAttribute('data-pb-wrap'), VALID_WRAPS, 'table');
+      syncProgressControlsFromState();
+      updateProgressCodeOutput();
+      saveProgressState();
     });
   });
 
-  document.querySelectorAll('.style-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      debouncedRebuildBonusGifs.cancel();
-      stateBonus.style = sanitizeEnum(btn.getAttribute('data-style'), VALID_STYLES, 'conic');
-      syncBonusControlsFromState();
-      rebuildBonusGifsAndRender();
-    });
-  });
-
-  document.querySelectorAll('.thk-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      stateBonus.thickness = sanitizeEnum(parseInt(btn.getAttribute('data-thickness'), 10), VALID_THICKNESS, 2);
-      syncBonusControlsFromState();
-      updateBonusUiViews(false);
-    });
-  });
-
-  document.querySelectorAll('.wrap-mode-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      stateBonus.wrapMode = sanitizeEnum(btn.getAttribute('data-wrap'), VALID_WRAPS, 'trtd');
-      syncBonusControlsFromState();
-      updateBonusCodeOutput();
-      saveBonusState();
-    });
-  });
-
-  const copyBtn = document.getElementById('copyHtmlBtn');
+  const copyBtn = document.getElementById('pbCopyHtmlBtn');
   if (copyBtn) {
     copyBtn.addEventListener('click', () => {
       copyTextToClipboard(
-        buildBonusEmailHtml(false),
-        document.getElementById('copyBtnText')
+        buildProgressEmailHtml(false),
+        document.getElementById('pbCopyBtnText')
       );
     });
   }
 }
 
 /* =========================================================================
-   6. ПУБЛИЧНЫЙ КОНТРАКТ МОДУЛЯ ВКЛАДКИ (borderTab)
+   6. ПУБЛИЧНЫЙ КОНТРАКТ МОДУЛЯ ВКЛАДКИ (progressTab)
    ========================================================================= */
 
-export const borderTab = {
-  id: 'bonus',
-  workspaceId: 'workspaceBonus',
+export const progressTab = {
+  id: 'progress',
+  workspaceId: 'workspaceProgress',
 
   getActiveSubtype() {
-    return stateBonus.tab;
+    return stateProgress.animStyle;
   },
 
   init() {
-    loadBonusState();
-    syncBonusControlsFromState();
-    bindBonusEvents();
-    rebuildBonusGifsAndRender();
+    syncSidebarAndLegacyPanelDom();
+    loadProgressState();
+    syncProgressControlsFromState();
+    bindProgressEvents();
+    rebuildProgressGifAndRender();
   },
 
   activate(sub) {
-    debouncedRebuildBonusGifs.cancel();
-    const nextTab = parseInt(sub, 10) === 2 ? 2 : 1;
-    const missingAssets = (nextTab === 1 && !stateBonus.assets.v1)
-      || (nextTab === 2 && (!stateBonus.assets.v2Spk || !stateBonus.assets.v2Div));
-    const changed = stateBonus.tab !== nextTab || missingAssets;
+    debouncedRebuildProgressGif.cancel();
+    const nextSub = normalizeSubtypeKey(sub);
+    const changed = stateProgress.animStyle !== nextSub || !stateProgress.assets.bar;
 
-    stateBonus.tab = nextTab;
-    syncBonusControlsFromState();
+    stateProgress.animStyle = nextSub;
+    syncProgressControlsFromState();
 
     if (changed) {
-      rebuildBonusGifsAndRender();
+      rebuildProgressGifAndRender();
     } else {
-      updateBonusUiViews(true);
+      updateProgressUiViews(true);
     }
-    saveBonusState();
+    saveProgressState();
   }
 };
