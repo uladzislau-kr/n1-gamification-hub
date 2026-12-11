@@ -1,305 +1,842 @@
-/**
- * presets.js — Бренды (Spirit, N1Bet и др.), цветовые схемы, тестовые фоны писем
- * и постоянные CDN-ссылки Customer.io.
- *
- * Чтобы не вставлять ссылки вручную каждый раз, пропишите постоянные URL
- * из медиатеки Customer.io в объектах `cdnUrls` нужного бренда ниже.
- */
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Email Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    /* Fixed 100vh Viewport for Google Sites Iframe (Zero Double Scroll) */
+    html, body {
+      height: 100vh;
+      overflow: hidden;
+      margin: 0;
+      padding: 0;
+    }
 
-export const SUBTYPE_TITLES = {
-  bonus: {
-    1: 'Полная рамка',
-    2: 'Акцент на коде'
-  },
-  progress: {
-    wave: 'Бегущий импульс',
-    tip: 'Свечение острия',
-    plasma: 'Энергопоток'
-  },
-  advent: {
-    spotlight: 'Сияние даты',
-    showcase: 'Витрина оффера'
-  }
-};
+    /* Base Zenith Dark Aesthetics */
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #050507;
+      color: #E4E4E7;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
 
-export const EMAIL_TEST_BACKGROUNDS = [
-  '#1B1B33',
-  '#1A1A22',
-  '#0F0F14',
-  '#0B132B'
-];
+    /* Prevent Tailwind preflight from collapsing fixed table images in Email Preview */
+    .email-preview-canvas img {
+      max-width: none;
+    }
+    .email-preview-canvas img.fluid-preview-img {
+      max-width: 100%;
+    }
 
-/* =========================================================================
-   1. ПРЕСЕТЫ БЛОКА БОНУСА (tab-border.js)
-   ========================================================================= */
+    /* Subtle Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #09090C;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1E2029;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #2C2F3D;
+    }
 
-export const BONUS_PRESETS = {
-  spirit: {
-    name: 'Spirit',
-    dotColor: '#FCB853',
-    borderColor: '#FCB853',
-    shimmerColor: '#FFF7D6',
-    borderDarkColor: '#8C4A27',
-    promoColor: '#FCB853',
-    bonusTextColor: '#FCB853',
-    mainTextColor: '#FFFFFF',
-    cardBgColor: '#1A1A2E',
-    previewEmailBg: '#1B1B33',
-    cdnUrls: {
-      v1Border: '',
-      v2Divider: '',
-      v2Sparkle: ''
+    /* Clean Color Swatch Inputs */
+    input[type="color"] {
+      -webkit-appearance: none;
+      appearance: none;
+      border: none;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
     }
-  },
-  n1: {
-    name: 'N1Bet',
-    dotColor: '#FF230A',
-    borderColor: '#FF230A',
-    shimmerColor: '#FFD0C7',
-    borderDarkColor: '#7A0B00',
-    promoColor: '#FF230A',
-    bonusTextColor: '#FF3B24',
-    mainTextColor: '#FFFFFF',
-    cardBgColor: '#20202A',
-    previewEmailBg: '#1A1A22',
-    cdnUrls: {
-      v1Border: '',
-      v2Divider: '',
-      v2Sparkle: ''
+    input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 0;
     }
-  },
-  cyber: {
-    name: 'Cyber',
-    dotColor: '#A855F7',
-    borderColor: '#A855F7',
-    shimmerColor: '#F3E8FF',
-    borderDarkColor: '#4C1D95',
-    promoColor: '#C084FC',
-    bonusTextColor: '#A855F7',
-    mainTextColor: '#FFFFFF',
-    cardBgColor: '#19162B',
-    previewEmailBg: '#0F0F14',
-    cdnUrls: {
-      v1Border: '',
-      v2Divider: '',
-      v2Sparkle: ''
+    input[type="color"]::-webkit-color-swatch {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 6px;
     }
-  },
-  emerald: {
-    name: 'Emerald',
-    dotColor: '#10B981',
-    borderColor: '#10B981',
-    shimmerColor: '#D1FAE5',
-    borderDarkColor: '#065F46',
-    promoColor: '#34D399',
-    bonusTextColor: '#10B981',
-    mainTextColor: '#FFFFFF',
-    cardBgColor: '#132226',
-    previewEmailBg: '#0B132B',
-    cdnUrls: {
-      v1Border: '',
-      v2Divider: '',
-      v2Sparkle: ''
-    }
-  }
-};
 
-/* =========================================================================
-   2. ПРЕСЕТЫ ПРОГРЕСС-БАРА (tab-progress.js)
-   ========================================================================= */
+    /* Minimal Range Slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      background: #1C1E26;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #F4F4F6;
+      border: 2px solid #09090C;
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.2);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+      background: #FFFFFF;
+    }
 
-export const PROGRESS_PRESETS = {
-  n1: {
-    name: 'N1Bet',
-    dotColor: '#FF3324',
-    textColor: '#FF3324',
-    barColor: '#FF3324',
-    previewEmailBg: '#1A1A22',
-    cdnUrls: {
-      wave: '',
-      tip: '',
-      plasma: ''
+    /* Subtle Checkerboard for Transparent GIF Assets */
+    .checkerboard {
+      background-color: #0B0C10;
+      background-image:
+        linear-gradient(45deg, #14161D 25%, transparent 25%),
+        linear-gradient(-45deg, #14161D 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #14161D 75%),
+        linear-gradient(-45deg, transparent 75%, #14161D 75%);
+      background-size: 12px 12px;
+      background-position: 0 0, 0 6px, 6px -6px, -6px 0px;
     }
-  },
-  spirit: {
-    name: 'Spirit',
-    dotColor: '#FCB853',
-    textColor: '#FCB853',
-    barColor: '#FCB853',
-    previewEmailBg: '#1B1B33',
-    cdnUrls: {
-      wave: '',
-      tip: '',
-      plasma: ''
-    }
-  },
-  crimson: {
-    name: 'Crimson',
-    dotColor: '#E11D48',
-    textColor: '#FB7185',
-    barColor: '#E11D48',
-    previewEmailBg: '#1A1A22',
-    cdnUrls: {
-      wave: '',
-      tip: '',
-      plasma: ''
-    }
-  },
-  emerald: {
-    name: 'Emerald',
-    dotColor: '#10B981',
-    textColor: '#34D399',
-    barColor: '#10B981',
-    previewEmailBg: '#0B132B',
-    cdnUrls: {
-      wave: '',
-      tip: '',
-      plasma: ''
-    }
-  },
-  cyber: {
-    name: 'Cyber',
-    dotColor: '#A855F7',
-    textColor: '#C084FC',
-    barColor: '#A855F7',
-    previewEmailBg: '#0F0F14',
-    cdnUrls: {
-      wave: '',
-      tip: '',
-      plasma: ''
-    }
-  }
-};
 
-/* =========================================================================
-   3. ПРЕСЕТЫ АДВЕНТ-КАЛЕНДАРЯ (tab-advent.js)
-   ========================================================================= */
+    /* Pure CSS Hover Tooltip */
+    .tip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      border: 1px solid #262936;
+      background: #13141B;
+      color: #63677A;
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1;
+      cursor: help;
+      user-select: none;
+      transition: color 0.15s ease, border-color 0.15s ease;
+      flex-shrink: 0;
+    }
+    .tip:hover {
+      color: #D4D7E3;
+      border-color: #3E4357;
+    }
+    .tip::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%) translateY(3px);
+      width: max-content;
+      max-width: 260px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #181A22;
+      border: 1px solid #2A2D3A;
+      color: #D4D7E3;
+      font-family: 'Inter', sans-serif;
+      font-size: 11.5px;
+      font-weight: 400;
+      line-height: 1.45;
+      text-align: left;
+      white-space: normal;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.14s ease, transform 0.14s ease;
+      z-index: 60;
+    }
+    .tip.tip-right::after {
+      left: auto;
+      right: 0;
+      transform: translateX(0) translateY(3px);
+    }
+    .tip.tip-sidebar::after {
+      left: auto;
+      right: 0;
+      max-width: 205px;
+      transform: translateX(0) translateY(3px);
+    }
+    .tip:hover::after {
+      opacity: 1;
+      visibility: visible;
+      transform: translateX(-50%) translateY(0);
+    }
+    .tip.tip-right:hover::after,
+    .tip.tip-sidebar:hover::after {
+      transform: translateX(0) translateY(0);
+    }
+  </style>
+</head>
+<body class="h-screen overflow-hidden flex flex-col md:flex-row bg-[#050507] text-[#E4E4E7] antialiased selection:bg-[#3B82F6]/25 selection:text-white">
 
-export const ADVENT_PRESETS = {
-  spirit: {
-    name: 'Spirit',
-    dotColor: '#FCB853',
-    accentColor: '#FCB853',
-    shimmerColor: '#FFF7D6',
-    borderDarkColor: '#8C4A27',
-    cardBgColor: '#1A1A2E',
-    offerTitleColor: '#FFFFFF',
-    highlightColor: '#FCB853',
-    previewEmailBg: '#1B1B33',
-    cdnUrls: {
-      dayAura: '',
-      divider: '',
-      cardBorder: '',
-      sparkle: ''
-    }
-  },
-  n1: {
-    name: 'N1Bet',
-    dotColor: '#FF3324',
-    accentColor: '#FF3324',
-    shimmerColor: '#FFD2CC',
-    borderDarkColor: '#7A0B00',
-    cardBgColor: '#20202A',
-    offerTitleColor: '#FFFFFF',
-    highlightColor: '#FF3B24',
-    previewEmailBg: '#1A1A22',
-    cdnUrls: {
-      dayAura: '',
-      divider: '',
-      cardBorder: '',
-      sparkle: ''
-    }
-  },
-  crimson: {
-    name: 'Crimson',
-    dotColor: '#E11D48',
-    accentColor: '#E11D48',
-    shimmerColor: '#FFE4E6',
-    borderDarkColor: '#881337',
-    cardBgColor: '#1F1724',
-    offerTitleColor: '#FFFFFF',
-    highlightColor: '#FB7185',
-    previewEmailBg: '#1A1A22',
-    cdnUrls: {
-      dayAura: '',
-      divider: '',
-      cardBorder: '',
-      sparkle: ''
-    }
-  },
-  cyber: {
-    name: 'Cyber',
-    dotColor: '#A855F7',
-    accentColor: '#A855F7',
-    shimmerColor: '#F3E8FF',
-    borderDarkColor: '#4C1D95',
-    cardBgColor: '#19162B',
-    offerTitleColor: '#FFFFFF',
-    highlightColor: '#C084FC',
-    previewEmailBg: '#0F0F14',
-    cdnUrls: {
-      dayAura: '',
-      divider: '',
-      cardBorder: '',
-      sparkle: ''
-    }
-  },
-  emerald: {
-    name: 'Emerald',
-    dotColor: '#10B981',
-    accentColor: '#10B981',
-    shimmerColor: '#D1FAE5',
-    borderDarkColor: '#065F46',
-    cardBgColor: '#132226',
-    offerTitleColor: '#FFFFFF',
-    highlightColor: '#34D399',
-    previewEmailBg: '#0B132B',
-    cdnUrls: {
-      dayAura: '',
-      divider: '',
-      cardBorder: '',
-      sparkle: ''
-    }
-  }
-};
+  <!-- =======================================================================
+       LEFT SIDEBAR: TYPE -> SUBTYPE NAVIGATION (INDEPENDENT SCROLL)
+       ======================================================================= -->
+  <aside class="w-full max-h-[38vh] md:max-h-none md:w-[240px] shrink-0 bg-[#09090C] border-b md:border-b-0 md:border-r border-[#181920] md:h-full flex flex-col justify-between overflow-y-auto overflow-x-hidden select-none z-30">
+    <div class="min-h-0 flex flex-col flex-1">
+      <!-- Brand Header -->
+      <div class="h-14 px-5 shrink-0 flex items-center gap-3 border-b border-[#14151C]">
+        <div class="w-7 h-7 rounded-lg bg-[#2563EB] flex items-center justify-center shadow-sm">
+          <svg class="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 22 12 12 22 2 12 12 2"></polygon>
+          </svg>
+        </div>
+        <span class="text-[14px] font-semibold text-white tracking-tight">Email Studio</span>
+      </div>
 
-/* =========================================================================
-   4. ХЕЛПЕРЫ ПРИМЕНЕНИЯ ПОСТОЯННЫХ CDN-ССЫЛОК ИЗ ПРЕСЕТОВ
-   ========================================================================= */
+      <!-- Navigation Tree -->
+      <nav class="flex-1 overflow-y-auto overflow-x-hidden p-3 space-y-5">
+        <!-- Group 1: Bonus Block -->
+        <div>
+          <div class="px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#555869]">
+            Блок бонуса
+          </div>
+          <div class="space-y-0.5">
+            <button type="button" data-nav-module="bonus" data-nav-sub="1" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="3" y="4" width="18" height="16" rx="3"></rect>
+              </svg>
+              <span>Полная рамка</span>
+            </button>
 
-export function applyPresetCdnUrls(targetCdnUrls, presetCdnUrls, allPresetsMap) {
-  if (!targetCdnUrls || !presetCdnUrls) return;
+            <button type="button" data-nav-module="bonus" data-nav-sub="2" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="3" y="4" width="18" height="16" rx="3"></rect>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+              <span>Акцент на коде</span>
+            </button>
+          </div>
+        </div>
 
-  const knownPresetUrls = new Set();
-  if (allPresetsMap && typeof allPresetsMap === 'object') {
-    Object.values(allPresetsMap).forEach(preset => {
-      if (preset && preset.cdnUrls && typeof preset.cdnUrls === 'object') {
-        Object.values(preset.cdnUrls).forEach(url => {
-          const trimmed = String(url || '').trim();
-          if (trimmed) knownPresetUrls.add(trimmed);
+        <!-- Group 2: Progress Bar -->
+        <div>
+          <div class="px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#555869]">
+            Прогресс-бар
+          </div>
+          <div class="space-y-0.5">
+            <button type="button" data-nav-module="progress" data-nav-sub="wave" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <polyline points="14 7 19 12 14 17"></polyline>
+              </svg>
+              <span>Бегущий импульс</span>
+            </button>
+
+            <button type="button" data-nav-module="progress" data-nav-sub="tip" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <line x1="3" y1="12" x2="15" y2="12"></line>
+                <circle cx="18" cy="12" r="3"></circle>
+              </svg>
+              <span>Свечение острия</span>
+            </button>
+
+            <button type="button" data-nav-module="progress" data-nav-sub="plasma" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 9.5c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 2.2-1.2 3-1.5"></path>
+                <path d="M3 14.5c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 2.2-1.2 3-1.5"></path>
+              </svg>
+              <span>Энергопоток</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+    </div>
+
+    <!-- Subtle Render Indicator in Sidebar Footer -->
+    <div class="hidden md:flex shrink-0 items-center justify-between px-4 py-3 border-t border-[#14151C] text-[11px] text-[#555869]">
+      <span id="renderStatusBadge">Готово</span>
+      <span class="tip tip-sidebar" data-tip="Все изменения параметров и ссылки автоматически сохраняются в браузере при переключении подтипов.">?</span>
+    </div>
+  </aside>
+
+  <!-- =======================================================================
+       CENTRAL WORKSPACE (INDEPENDENT VERTICAL SCROLL, MAX-WIDTH 920PX)
+       1. Header + Brand Presets
+       2. Настройки
+       3. Превью (strictly between Settings and GIF Download)
+       4. GIF-файлы
+       5. HTML-код
+       ======================================================================= -->
+  <div id="workspaceScrollArea" class="flex-1 min-w-0 min-h-0 h-full overflow-y-auto overflow-x-hidden">
+
+    <!-- ===================== MODULE 1: BONUS BLOCK ===================== -->
+    <main id="workspaceBonus" class="max-w-[920px] mx-auto px-4 sm:px-8 py-7 space-y-5">
+
+      <!-- Top Bar: Current Subtype Title + Brand Color Chips -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-1">
+        <div>
+          <div class="text-[11px] font-medium text-[#6C7082]">Блок бонуса</div>
+          <h1 id="bonusPageTitle" class="text-lg font-semibold text-white tracking-tight">Полная рамка</h1>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[11px] text-[#6C7082] mr-1">Пресеты:</span>
+          <button type="button" data-preset="spirit" class="preset-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[#2A2D3A] bg-[#161821] text-white transition cursor-pointer">
+            <span class="w-2 h-2 rounded-full" style="background:#FCB853;"></span>Spirit
+          </button>
+          <button type="button" data-preset="n1" class="preset-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[#1C1E26] bg-[#101116] text-[#9CA0B0] hover:text-white transition cursor-pointer">
+            <span class="w-2 h-2 rounded-full" style="background:#FF230A;"></span>N1
+          </button>
+          <button type="button" data-preset="cyber" class="preset-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[#1C1E26] bg-[#101116] text-[#9CA0B0] hover:text-white transition cursor-pointer">
+            <span class="w-2 h-2 rounded-full" style="background:#A855F7;"></span>Cyber
+          </button>
+          <button type="button" data-preset="emerald" class="preset-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[#1C1E26] bg-[#101116] text-[#9CA0B0] hover:text-white transition cursor-pointer">
+            <span class="w-2 h-2 rounded-full" style="background:#10B981;"></span>Emerald
+          </button>
+        </div>
+      </div>
+
+      <!-- STEP 1: SETTINGS (UNIFIED STRUCTURED CARD) -->
+      <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] p-5 space-y-5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-[13px] font-semibold text-white">Настройки</h2>
+          <span id="durationLabel" class="mono text-[11px] text-[#6C7082]">5.4с</span>
+        </div>
+
+        <!-- Row 1: General Parameters -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <!-- Promo code text -->
+          <div>
+            <label for="promoTextInput" class="block text-xs text-[#9CA0B0] mb-1.5">Промокод</label>
+            <input type="text" id="promoTextInput" value="TOPVIP" maxlength="24" placeholder="TOPVIP" class="mono w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white font-medium tracking-wider focus:outline-none focus:border-[#3B82F6] uppercase" />
+          </div>
+
+          <!-- Bottom Padding -->
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="text-[#9CA0B0]">Отступ снизу</span>
+              <div class="flex items-center gap-1">
+                <input type="number" id="bottomPadNum" min="0" max="48" value="20" class="mono w-11 py-0.5 text-[11px] text-center rounded bg-[#090A0D] border border-[#1F212B] text-white focus:outline-none focus:border-[#3B82F6]" />
+                <span class="text-[11px] text-[#6C7082] mono">px</span>
+              </div>
+            </div>
+            <div class="h-9 flex items-center">
+              <input type="range" id="bottomPadRange" min="0" max="48" step="2" value="20" class="w-full cursor-pointer" />
+            </div>
+          </div>
+
+          <!-- Animation Speed -->
+          <div>
+            <label class="block text-xs text-[#9CA0B0] mb-1.5">Скорость</label>
+            <div class="grid grid-cols-3 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-delay="20" data-speed-name="Спокойно" class="dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Спокойно</button>
+              <button type="button" data-delay="14" data-speed-name="Умеренно" class="dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Умеренно</button>
+              <button type="button" data-delay="9" data-speed-name="Динамично" class="dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Динамично</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 2: Subtype 1 Exclusive Controls (Glow Style & Thickness) -->
+        <div id="v1Controls" class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[#181A22]">
+          <div>
+            <label class="block text-xs text-[#9CA0B0] mb-1.5">Стиль свечения</label>
+            <div class="grid grid-cols-2 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-style="conic" class="style-btn rounded-[6px] text-xs font-medium transition cursor-pointer">Вращающийся луч</button>
+              <button type="button" data-style="shimmer" class="style-btn rounded-[6px] text-xs font-medium transition cursor-pointer">Диагональный блик</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="text-[#9CA0B0]">Толщина рамки</span>
+              <span id="thicknessLabel" class="mono text-[11px] text-[#6C7082]">2px</span>
+            </div>
+            <div class="grid grid-cols-3 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-thickness="1" class="thk-btn rounded-[6px] text-xs font-medium transition cursor-pointer">1px</button>
+              <button type="button" data-thickness="2" class="thk-btn rounded-[6px] text-xs font-medium transition cursor-pointer">2px</button>
+              <button type="button" data-thickness="3" class="thk-btn rounded-[6px] text-xs font-medium transition cursor-pointer">3px</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 3: Unified Color Grid -->
+        <div class="pt-4 border-t border-[#181A22]">
+          <div class="text-xs text-[#9CA0B0] mb-3">Цвета</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="borderHex" class="text-xs text-[#C4C7D4] truncate">Рамка</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="borderPicker" value="#FCB853" class="w-5 h-5" />
+                <input type="text" id="borderHex" value="#FCB853" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="shimmerHex" class="text-xs text-[#C4C7D4] truncate">Блик</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="shimmerPicker" value="#FFF7D6" class="w-5 h-5" />
+                <input type="text" id="shimmerHex" value="#FFF7D6" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="borderDarkHex" class="text-xs text-[#C4C7D4] truncate">Тень рамки</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="borderDarkPicker" value="#8C4A27" class="w-5 h-5" />
+                <input type="text" id="borderDarkHex" value="#8C4A27" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="cardBgHex" class="text-xs text-[#C4C7D4] truncate">Фон блока</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="cardBgPicker" value="#1A1A2E" class="w-5 h-5" />
+                <input type="text" id="cardBgHex" value="#1A1A2E" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="promoHex" class="text-xs text-[#C4C7D4] truncate">Промокод</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="promoPicker" value="#FCB853" class="w-5 h-5" />
+                <input type="text" id="promoHex" value="#FCB853" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="bonusTextHex" class="text-xs text-[#C4C7D4] truncate">Бонус / %</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="bonusTextPicker" value="#FCB853" class="w-5 h-5" />
+                <input type="text" id="bonusTextHex" value="#FCB853" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="mainTextHex" class="text-xs text-[#C4C7D4] truncate">Суммы</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="mainTextPicker" value="#FFFFFF" class="w-5 h-5" />
+                <input type="text" id="mainTextHex" value="#FFFFFF" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 2: PREVIEW (STRICTLY BETWEEN SETTINGS AND GIF DOWNLOAD) -->
+      <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] overflow-hidden">
+        <div class="px-5 py-3 border-b border-[#1C1E26] flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <h2 class="text-[13px] font-semibold text-white">Превью</h2>
+            <span class="tip" data-tip="Тестовый фон служит только для проверки контраста и портируемости. В экспортируемый HTML-код внешний фон не попадает.">?</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1">
+            <button type="button" data-testbg="#1B1B33" class="testbg-btn px-2 py-1 rounded-md text-[11px] mono border transition cursor-pointer">#1B1B33</button>
+            <button type="button" data-testbg="#1A1A22" class="testbg-btn px-2 py-1 rounded-md text-[11px] mono border transition cursor-pointer">#1A1A22</button>
+            <button type="button" data-testbg="#0F0F14" class="testbg-btn px-2 py-1 rounded-md text-[11px] mono border transition cursor-pointer">#0F0F14</button>
+            <button type="button" data-testbg="#0B132B" class="testbg-btn px-2 py-1 rounded-md text-[11px] mono border transition cursor-pointer">#0B132B</button>
+            <input type="color" id="testBgCustom" value="#1B1B33" title="Свой фон письма" class="w-5 h-5 ml-1" />
+          </div>
+        </div>
+
+        <div id="emailOuterBg" class="email-preview-canvas p-5 sm:p-8 transition-colors duration-150" style="background-color: #1B1B33;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 560px; margin: 0 auto;">
+            <tr>
+              <td align="center" style="padding: 0 4% 6px 4%;">
+                <span style="font-family: 'Roboto', sans-serif; font-size: 11px; letter-spacing: 3px; font-weight: 700; color: #FFD700; text-transform: uppercase;">
+                  HOLIDAY SPECIAL
+                </span>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding: 0 4% 8px 4%;">
+                <span style="font-family: 'Roboto', sans-serif; font-size: 23px; line-height: 1.3; font-weight: 700; color: #FFFFFF;">
+                  Pick Your Holiday Gift!
+                </span>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding: 0 6% 20px 6%;">
+                <p style="margin: 0; font-family: 'Roboto', sans-serif; font-size: 14px; line-height: 1.5; color: #c4c3cb;">
+                  Deposit with code <strong id="previewInlineCode" style="color: #FCB853;">TOPVIP</strong> to unwrap your VIP Reload bonus.
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td id="previewCardSlot" align="center" style="padding: 0 2%;"></td>
+            </tr>
+            <tr>
+              <td align="center" style="padding: 0 6% 6px 6%;">
+                <p style="margin: 0; font-family: 'Roboto', sans-serif; font-size: 13px; line-height: 1.5; color: #afafb5;">
+                  Or visit the <a href="#preview" onclick="return false;" style="color: #ff3324; font-weight: 700; text-decoration: none;">VIP Bonuses</a> page to see all active deals.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </div>
+      </section>
+
+      <!-- STEP 3: GIF FILES & CDN URLS -->
+      <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] p-5 space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <h2 class="text-[13px] font-semibold text-white">GIF-файлы</h2>
+            <span class="tip" data-tip="Скачайте сгенерированный GIF, загрузите его в библиотеку Customer.io и вставьте полученную CDN-ссылку в поле файла — она автоматически подставится в HTML-код ниже.">?</span>
+          </div>
+          <span id="assetDescription" class="text-[11px] text-[#6C7082] mono"></span>
+        </div>
+
+        <div id="downloadArea" class="space-y-2.5"></div>
+      </section>
+
+      <!-- STEP 4: HTML CODE -->
+      <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] p-5 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <h2 class="text-[13px] font-semibold text-white">HTML-код</h2>
+            <span class="tip" data-tip="«С <tr><td>» — для вставки отдельной строкой между секциями письма (N1Bet), чтобы не обрывался фон таблицы. «Без <tr><td>» — для вставки внутрь уже открытой ячейки <td> (Spirit VIP).">?</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div class="inline-grid grid-cols-2 p-0.5 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-wrap="trtd" class="wrap-mode-btn px-3 py-1.5 rounded-[6px] text-xs font-medium transition cursor-pointer">
+                С &lt;tr&gt;&lt;td&gt;
+              </button>
+              <button type="button" data-wrap="table" class="wrap-mode-btn px-3 py-1.5 rounded-[6px] text-xs font-medium transition cursor-pointer">
+                Без &lt;tr&gt;&lt;td&gt;
+              </button>
+            </div>
+
+            <span id="bonusUrlWarning" class="hidden items-center gap-1.5 px-2.5 h-8 rounded-lg bg-[#F59E0B]/10 border border-[#F59E0B]/25 text-[#F59E0B] text-[11px] font-medium select-none">
+              <span>Не указан CDN URL</span>
+              <span class="tip tip-right" data-tip="В HTML-коде остались плейсхолдеры URL_GIF_... Загрузите GIF в Customer.io и вставьте ссылку выше (либо пропишите её в presets.js).">?</span>
+            </span>
+
+            <button type="button" id="copyHtmlBtn" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 h-8 rounded-lg bg-[#F4F4F6] hover:bg-white text-[#09090B] font-semibold text-xs transition cursor-pointer">
+              <span id="copyBtnText">Копировать код</span>
+            </button>
+          </div>
+        </div>
+
+        <pre class="mono text-[11.5px] leading-relaxed bg-[#08090C] border border-[#181A22] rounded-xl p-4 overflow-x-auto max-h-[380px] text-[#D4D7E3] select-all"><code id="htmlCodeOutput"></code></pre>
+      </section>
+    </main>
+
+    <!-- ===================== MODULE 2: PROGRESS BAR ===================== -->
+    <main id="workspaceProgress" class="hidden max-w-[920px] mx-auto px-4 sm:px-8 py-7 space-y-5">
+
+      <!-- Top Bar: Current Subtype Title + Brand Color Chips -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-1">
+        <div>
+          <div class="text-[11px] font-medium text-[#6C7082]">Прогресс-бар</div>
+          <h1 id="progressPageTitle" class="text-lg font-semibold text-white tracking-tight">Бегущий импульс</h1>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[11px] text-[#6C7082] mr-1">Пресеты:</span>
+          <button type="button" data-pb-preset="n1" class="pb-preset-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[#2A2D3A] bg-[#161821] text-white transition cursor-pointer">
+            <span class="w-2 h-2 rounded-full" style="background:#FF3324;"></span>N1
+          </button>
+          <button type="button" data-pb-preset="spirit" class="pb-preset-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[#1C1E26] bg-[#101116] text-[#9CA0B0] hover:text-white transition cursor-pointer">
+            <span class="w-2 h-2 rounded-full" style="background:#FCB853;"></span>Spirit
+          </button>
+          <button type="button" data-pb-preset="crimson" class="pb-preset-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[#1C1E26] bg-[#101116] text-[#9CA0B0] hover:text-white transition cursor-pointer">
+            <span class="w-2 h-2 rounded-full" style="background:#E11D48;"></span>Crimson
+          </button>
+          <button type="button" data-pb-preset="emerald" class="pb-preset-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[#1C1E26] bg-[#101116] text-[#9CA0B0] hover:text-white transition cursor-pointer">
+            <span class="w-2 h-2 rounded-full" style="background:#10B981;"></span>Emerald
+          </button>
+          <button type="button" data-pb-preset="cyber" class="pb-preset-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[#1C1E26] bg-[#101116] text-[#9CA0B0] hover:text-white transition cursor-pointer">
+            <span class="w-2 h-2 rounded-full" style="background:#A855F7;"></span>Cyber
+          </button>
+        </div>
+      </div>
+
+      <!-- STEP 1: SETTINGS (UNIFIED STRUCTURED CARD) -->
+      <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] p-5 space-y-5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <h2 class="text-[13px] font-semibold text-white">Настройки</h2>
+            <span id="pbPercentBadge" class="mono text-[11px] px-2 py-0.5 rounded-md bg-[#161922] border border-[#232735] text-[#D4D7E3]">29%</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="pbAutoHeightInfo" class="mono text-[11px] text-[#6C7082]">6px</span>
+            <span class="text-[#262936]">•</span>
+            <span id="pbDurationLabel" class="mono text-[11px] text-[#6C7082]">4.2с</span>
+          </div>
+        </div>
+
+        <!-- Row 1: Label, Current Mission, Max Missions -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <div class="flex items-center gap-1.5 mb-1.5">
+              <label for="pbLabelInput" class="text-xs text-[#9CA0B0]">Текст метки</label>
+              <span class="tip" data-tip="Например: Mission, Day, Stage, Level, Миссия.">?</span>
+            </div>
+            <input type="text" id="pbLabelInput" value="Mission" maxlength="32" placeholder="Mission" class="w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white font-medium focus:outline-none focus:border-[#3B82F6]" />
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <label for="pbCurrentRange" class="text-[#9CA0B0]">Текущая миссия</label>
+              <input type="number" id="pbCurrentNum" min="0" max="7" value="2" class="mono w-12 py-0.5 text-[11px] text-center rounded bg-[#090A0D] border border-[#1F212B] text-white focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+            <div class="h-9 flex items-center">
+              <input type="range" id="pbCurrentRange" min="0" max="7" step="1" value="2" class="w-full cursor-pointer" />
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <label for="pbMaxRange" class="text-[#9CA0B0]">Макс. миссий</label>
+              <input type="number" id="pbMaxNum" min="1" max="30" value="7" class="mono w-12 py-0.5 text-[11px] text-center rounded bg-[#090A0D] border border-[#1F212B] text-white focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+            <div class="h-9 flex items-center">
+              <input type="range" id="pbMaxRange" min="1" max="30" step="1" value="7" class="w-full cursor-pointer" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 2: Colors, Bottom Padding & Speed -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 pt-4 border-t border-[#181A22]">
+          <!-- Text Color -->
+          <div class="sm:col-span-3">
+            <label for="pbTextHex" class="block text-xs text-[#9CA0B0] mb-1.5">Цвет надписи</label>
+            <div class="h-9 flex items-center justify-between gap-2 px-3 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <input type="color" id="pbTextPicker" value="#FF3324" class="w-5 h-5" />
+              <input type="text" id="pbTextHex" value="#FF3324" maxlength="7" class="mono w-full text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+            </div>
+          </div>
+
+          <!-- Bar & Animation Color + Mini Auto Palette -->
+          <div class="sm:col-span-3">
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="pbBarHex" class="text-xs text-[#9CA0B0]">Шкала и анимация</label>
+            </div>
+            <div class="h-9 flex items-center justify-between gap-2 px-3 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <input type="color" id="pbBarPicker" value="#FF3324" class="w-5 h-5 shrink-0" />
+              <div id="pbAutoPaletteBar" class="h-1.5 flex-1 rounded-full"></div>
+              <input type="text" id="pbBarHex" value="#FF3324" maxlength="7" class="mono w-[64px] text-xs bg-transparent text-white focus:outline-none uppercase text-right shrink-0" />
+            </div>
+          </div>
+
+          <!-- Bottom Padding -->
+          <div class="sm:col-span-2">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="text-[#9CA0B0]">Отступ</span>
+              <span id="pbBottomPadLabel" class="mono text-[11px] text-[#6C7082]">12px</span>
+            </div>
+            <div class="h-9 flex items-center">
+              <input type="range" id="pbBottomPadRange" min="0" max="36" step="2" value="12" class="w-full cursor-pointer" />
+            </div>
+          </div>
+
+          <!-- Speed -->
+          <div class="sm:col-span-4">
+            <label class="block text-xs text-[#9CA0B0] mb-1.5">Скорость</label>
+            <div class="grid grid-cols-3 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-pb-frames="84" data-pb-speed="Спокойно" class="pb-dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Спокойно</button>
+              <button type="button" data-pb-frames="60" data-pb-speed="Умеренно" class="pb-dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Умеренно</button>
+              <button type="button" data-pb-frames="42" data-pb-speed="Динамично" class="pb-dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Динамично</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 2: PREVIEW (STRICTLY BETWEEN SETTINGS AND GIF DOWNLOAD) -->
+      <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] overflow-hidden">
+        <div class="px-5 py-3 border-b border-[#1C1E26] flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <h2 class="text-[13px] font-semibold text-white">Превью</h2>
+            <span class="tip" data-tip="Тестовый фон служит только для проверки контраста и портируемости прогресс-бара. В экспортируемый HTML-код фон не попадает.">?</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1">
+            <button type="button" data-pb-testbg="#1A1A22" class="pb-testbg-btn px-2 py-1 rounded-md text-[11px] mono border transition cursor-pointer">#1A1A22</button>
+            <button type="button" data-pb-testbg="#1B1B33" class="pb-testbg-btn px-2 py-1 rounded-md text-[11px] mono border transition cursor-pointer">#1B1B33</button>
+            <button type="button" data-pb-testbg="#0F0F14" class="pb-testbg-btn px-2 py-1 rounded-md text-[11px] mono border transition cursor-pointer">#0F0F14</button>
+            <button type="button" data-pb-testbg="#0B132B" class="pb-testbg-btn px-2 py-1 rounded-md text-[11px] mono border transition cursor-pointer">#0B132B</button>
+            <input type="color" id="pbTestBgCustom" value="#1A1A22" title="Свой фон письма" class="w-5 h-5 ml-1" />
+          </div>
+        </div>
+
+        <div id="pbEmailOuterBg" class="email-preview-canvas p-5 sm:p-8 transition-colors duration-150" style="background-color: #1A1A22;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 560px; margin: 0 auto;">
+            <tr>
+              <td style="padding: 0 0 14px 0;">
+                <div class="relative rounded-xl overflow-hidden bg-[#161722] border border-white/5">
+                  <img src="https://userimg-assets.customeriomail.com/images/client-env-105062/01M84DBMT4J0KCSSR62GZR3JXS.jpg"
+                       class="fluid-preview-img"
+                       onerror="this.style.display='none'; document.getElementById('pbFallbackHero').style.display='flex';"
+                       width="560"
+                       alt="VIP Spin Week"
+                       style="display: block; width: 100%; max-width: 560px; height: auto; border-radius: 12px; border: 0;" />
+                  <div id="pbFallbackHero" style="display: none;" class="p-6 items-center justify-between">
+                    <div>
+                      <div class="text-xs font-bold tracking-widest text-[#9CA0B0] uppercase">VIP SPIN WEEK</div>
+                      <div class="text-lg font-bold text-white mt-1">7 TASKS = 170 LT + CASH</div>
+                    </div>
+                    <div class="px-2.5 py-1 rounded bg-white/10 text-white font-semibold text-xs">VIP</div>
+                  </div>
+                </div>
+              </td>
+            </tr>
+
+            <tr>
+              <td id="pbPreviewSlot" align="left" style="padding: 0;"></td>
+            </tr>
+
+            <tr id="pbContextCopyRow">
+              <td align="left" style="font-family: 'Roboto', 'Segoe UI', sans-serif; color: #b0b1ba; font-size: 13px; line-height: 1.55;">
+                <div style="margin-bottom: 8px;">
+                  <span id="pbDemoMissionTitle">Mission 2</span> is calling, and another <span style="color: #ffffff; font-weight: 700;">Diamond Spin</span> is up for grabs!
+                </div>
+                <div>
+                  Make <span style="color: #ffffff; font-weight: 700;">5+ deposits of 80 €/$ or more</span>, activate code <span id="pbDemoPromoHighlight" style="color: #ff3324; font-weight: 700;">DIAMONDWEEK</span>, and unlock your next shot at prizes worth up to <span style="color: #ffffff; font-weight: 700;">200,000 €/$</span>!
+                </div>
+              </td>
+            </tr>
+          </table>
+        </div>
+      </section>
+
+      <!-- STEP 3: GIF FILES & CDN URLS -->
+      <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] p-5 space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <h2 class="text-[13px] font-semibold text-white">GIF-файлы</h2>
+            <span class="tip" data-tip="Один универсальный GIF подходит под любой процент выполнения миссии (1–100%). Загрузите его в Customer.io и вставьте CDN-ссылку в карточку ниже.">?</span>
+          </div>
+          <span id="pbAssetDesc" class="text-[11px] text-[#6C7082] mono"></span>
+        </div>
+
+        <div id="pbDownloadArea" class="space-y-2.5"></div>
+      </section>
+
+      <!-- STEP 4: HTML CODE -->
+      <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] p-5 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <h2 class="text-[13px] font-semibold text-white">HTML-код</h2>
+            <span class="tip" data-tip="«Без <tr><td>» — вставка прямо внутрь текстовой ячейки <td> перед описанием миссии. «С <tr><td>» — вставка самостоятельной строкой между секциями таблицы письма.">?</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#090A0D] border border-[#1B1D26] text-xs text-[#9CA0B0] hover:text-white cursor-pointer select-none">
+              <input type="checkbox" id="pbIncludeDemoCopyChk" class="rounded accent-[#3B82F6] cursor-pointer" />
+              <span>Демо-текст</span>
+              <span class="tip tip-right" data-tip="Добавляет абзац описания миссии под прогресс-баром прямо внутрь экспортируемого HTML-кода.">?</span>
+            </label>
+
+            <div class="inline-grid grid-cols-2 p-0.5 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-pb-wrap="table" class="pb-wrap-btn px-3 py-1.5 rounded-[6px] text-xs font-medium transition cursor-pointer">
+                Без &lt;tr&gt;&lt;td&gt;
+              </button>
+              <button type="button" data-pb-wrap="trtd" class="pb-wrap-btn px-3 py-1.5 rounded-[6px] text-xs font-medium transition cursor-pointer">
+                С &lt;tr&gt;&lt;td&gt;
+              </button>
+            </div>
+
+            <span id="pbUrlWarning" class="hidden items-center gap-1.5 px-2.5 h-8 rounded-lg bg-[#F59E0B]/10 border border-[#F59E0B]/25 text-[#F59E0B] text-[11px] font-medium select-none">
+              <span>Не указан CDN URL</span>
+              <span class="tip tip-right" data-tip="В HTML-коде остались плейсхолдеры URL_GIF_... Загрузите GIF в Customer.io и вставьте ссылку выше (либо пропишите её в presets.js).">?</span>
+            </span>
+
+            <button type="button" id="pbCopyHtmlBtn" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 h-8 rounded-lg bg-[#F4F4F6] hover:bg-white text-[#09090B] font-semibold text-xs transition cursor-pointer">
+              <span id="pbCopyBtnText">Копировать код</span>
+            </button>
+          </div>
+        </div>
+
+        <pre class="mono text-[11.5px] leading-relaxed bg-[#08090C] border border-[#181A22] rounded-xl p-4 overflow-x-auto max-h-[380px] text-[#D4D7E3] select-all"><code id="pbHtmlCodeOutput"></code></pre>
+      </section>
+    </main>
+
+  </div>
+
+  <!-- =======================================================================
+       NATIVE ES MODULE ORCHESTRATOR (FLAT ROOT FILES, ZERO BUNDLERS)
+       New blocks plug in as ./tab-<name>.js following the same tab contract.
+       ======================================================================= -->
+  <script type="module">
+    import { readSectionState, writeSectionState, sanitizeEnum } from './core.js';
+    import { borderTab } from './tab-border.js';
+    import { progressTab } from './tab-progress.js';
+
+    const TAB_MODULES = {
+      [borderTab.id]: borderTab,
+      [progressTab.id]: progressTab
+    };
+
+    const VALID_MODULE_IDS = Object.keys(TAB_MODULES);
+    let activeMainTab = 'bonus';
+
+    function updateSidebarAndWorkspaces() {
+      Object.values(TAB_MODULES).forEach(mod => {
+        const ws = document.getElementById(mod.workspaceId);
+        if (ws) {
+          ws.classList.toggle('hidden', mod.id !== activeMainTab);
+        }
+      });
+
+      document.querySelectorAll('.sidebar-item').forEach(btn => {
+        const modId = btn.getAttribute('data-nav-module');
+        const sub = btn.getAttribute('data-nav-sub');
+        const mod = TAB_MODULES[modId];
+        const isCurrent = Boolean(
+          mod &&
+          modId === activeMainTab &&
+          String(mod.getActiveSubtype()) === String(sub)
+        );
+
+        if (isCurrent) {
+          btn.className = 'sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium bg-[#161923] text-[#3B82F6] transition cursor-pointer';
+        } else {
+          btn.className = 'sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium text-[#8A8E9E] hover:text-white hover:bg-[#111218] transition cursor-pointer';
+        }
+      });
+    }
+
+    function bootstrapStudio() {
+      const savedMainTab = readSectionState('activeMainTab', 'bonus');
+      activeMainTab = sanitizeEnum(savedMainTab, VALID_MODULE_IDS, 'bonus');
+
+      Object.values(TAB_MODULES).forEach(mod => {
+        mod.init();
+      });
+
+      updateSidebarAndWorkspaces();
+
+      const scrollArea = document.getElementById('workspaceScrollArea');
+
+      document.querySelectorAll('.sidebar-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const modId = btn.getAttribute('data-nav-module');
+          const sub = btn.getAttribute('data-nav-sub');
+          const targetMod = TAB_MODULES[modId];
+          if (!targetMod) return;
+
+          const switchedModule = activeMainTab !== modId;
+          activeMainTab = modId;
+          writeSectionState('activeMainTab', activeMainTab);
+
+          targetMod.activate(sub);
+          updateSidebarAndWorkspaces();
+
+          if (switchedModule && scrollArea) {
+            scrollArea.scrollTop = 0;
+          }
         });
-      }
-    });
-  }
-
-  Object.keys(presetCdnUrls).forEach(key => {
-    const incoming = String(presetCdnUrls[key] || '').trim();
-    const current = String(targetCdnUrls[key] || '').trim();
-    if (incoming) {
-      targetCdnUrls[key] = incoming;
-    } else if (knownPresetUrls.has(current)) {
-      targetCdnUrls[key] = '';
+      });
     }
-  });
-}
 
-export function seedDefaultCdnUrls(targetCdnUrls, defaultPreset) {
-  if (!targetCdnUrls || !defaultPreset || !defaultPreset.cdnUrls) return;
-  Object.keys(defaultPreset.cdnUrls).forEach(key => {
-    const current = String(targetCdnUrls[key] || '').trim();
-    const fallback = String(defaultPreset.cdnUrls[key] || '').trim();
-    if (!current && fallback) {
-      targetCdnUrls[key] = fallback;
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', bootstrapStudio, { once: true });
+    } else {
+      bootstrapStudio();
     }
-  });
-}
+  </script>
+</body>
+</html>
