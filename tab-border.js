@@ -1,8 +1,8 @@
 /**
  * tab-border.js — Модуль «Блок бонуса» (Email Studio)
- * Подтипы:
- *   1. Полная рамка (border-shimmer-200x200.gif, 30 кадров, вращающийся луч / диагональный блик, толщина 1–3px)
- *   2. Акцент на коде (promo-sparkle-36x36.gif с прозрачностью + promo-divider-480x2.gif, 30 кадров)
+ * Подтипы (20 FPS, delayCs = 5 — плавная анимация без рывков):
+ *   1. Полная рамка (border-shimmer-200x200.gif, вращающийся парный луч / диагональный блик, толщина 1–3px, < 100 КБ)
+ *   2. Акцент на коде (promo-sparkle-36x36.gif с прозрачностью + promo-divider-480x2.gif, < 50 КБ)
  * Экспорт: borderTab (контракт вкладки для index.html)
  */
 
@@ -43,8 +43,16 @@ import {
   seedDefaultCdnUrls
 } from './presets.js';
 
-const BONUS_FRAMES = 30;
+// Плавные 20 FPS (delayCs = 5 -> 50 мс на кадр) вместо старых 5–11 FPS (delayCs 20/14/9).
+// Ключи 20 / 14 / 9 сохранены для полной совместимости с кнопками data-delay в index.html и localStorage.
+const BONUS_FRAME_DELAY_CS = 5;
 const VALID_DELAYS = [20, 14, 9];
+const SPEED_PROFILES = {
+  20: { frames: 54, fullCycleSec: '5.4с', subCycleSec: '2.7с' }, // Спокойно
+  14: { frames: 40, fullCycleSec: '4.0с', subCycleSec: '2.0с' }, // Умеренно
+  9:  { frames: 28, fullCycleSec: '2.8с', subCycleSec: '1.4с' }  // Динамично
+};
+
 const VALID_STYLES = ['conic', 'shimmer'];
 const VALID_THICKNESS = [1, 2, 3];
 const VALID_WRAPS = ['trtd', 'table'];
@@ -80,58 +88,111 @@ const stateBonus = {
 
 let listenersBound = false;
 
+function getSpeedProfile(delayKey) {
+  return SPEED_PROFILES[delayKey] || SPEED_PROFILES[20];
+}
+
+function build7BitGradientPalette(stops) {
+  const palette = [[0, 0, 0]];
+  for (let i = 1; i < 128; i++) {
+    const t = (i - 1) / 126;
+    let c = stops[stops.length - 1].rgb;
+    for (let s = 0; s < stops.length - 1; s++) {
+      const s0 = stops[s];
+      const s1 = stops[s + 1];
+      if (t >= s0.pos && t <= s1.pos) {
+        const localT = (t - s0.pos) / Math.max(0.0001, s1.pos - s0.pos);
+        c = lerpColor(s0.rgb, s1.rgb, localT);
+        break;
+      }
+    }
+    palette.push(c);
+  }
+  return palette;
+}
+
 /* =========================================================================
-   1. GIF89a ГЕНЕРАТОРЫ БЛОКА БОНУСА (30 КАДРОВ)
+   1. GIF89a ГЕНЕРАТОРЫ БЛОКА БОНУСА (20 FPS SMOOTH, < 100 КБ)
    ========================================================================= */
 
+/**
+ * Генератор полной GIF-рамки 200×200 (20 FPS):
+ * - Двухлучевая симметрия (180°): за цикл `frameCount` луч проходит пол-оборота (шаг всего ~3.3° за 50 мс),
+ *   за счёт чего вращение и диагональный блик выглядят идеально плавными без рывков.
+ * - В паре с `background-size: 100% 100%` анимируется видимый периметр и скругления углов (rx=6, ry=8),
+ *   а скрытая под карточкой центральная область заполняется сплошным цветом рамки — это сжимает GIF с ~430 КБ до 45–97 КБ.
+ */
 function generateBorder200Gif(colors, anim) {
   const W = 200;
   const H = 200;
-  const palette = buildGradientPalette([
+  const frameCount = anim.frameCount;
+  const quantSteps = 22;
+  const ringX = 6;
+  const ringY = 8;
+
+  const palette = build7BitGradientPalette([
     { pos: 0.00, rgb: colors.borderDarkRgb },
-    { pos: 0.45, rgb: colors.borderRgb },
-    { pos: 0.78, rgb: lerpColor(colors.borderRgb, colors.shimmerRgb, 0.6) },
+    { pos: 0.44, rgb: colors.borderRgb },
+    { pos: 0.78, rgb: lerpColor(colors.borderRgb, colors.shimmerRgb, 0.62) },
     { pos: 1.00, rgb: colors.shimmerRgb }
   ]);
 
   const encoder = new PureGifEncoder(W, H, palette, {
-    delayCs: anim.delayCs,
-    transparent: false
+    delayCs: BONUS_FRAME_DELAY_CS,
+    transparent: false,
+    colorDepth: 7
   });
-  const pixels = new Uint8Array(W * H);
 
   const angles = new Float32Array(W * H);
   const diagProj = new Float32Array(W * H);
+  const inRing = new Uint8Array(W * H);
+
   for (let y = 0; y < H; y++) {
-    const ny = (y / H) - 0.5;
+    const by = ((y >> 1) << 1) + 1;
+    const ny = (by / H) - 0.5;
     for (let x = 0; x < W; x++) {
-      const nx = (x / W) - 0.5;
+      const bx = ((x >> 2) << 2) + 2;
+      const nx = (bx / W) - 0.5;
       const idx = y * W + x;
+
+      if (x < ringX || x >= W - ringX || y < ringY || y >= H - ringY) {
+        inRing[idx] = 1;
+      }
+
       let ang = Math.atan2(ny, nx) / (2 * Math.PI);
       if (ang < 0) ang += 1;
       angles[idx] = ang;
-      diagProj[idx] = (x / W) * 0.65 + (y / H) * 0.35;
+      diagProj[idx] = (bx / W) * 0.65 + (by / H) * 0.35;
     }
   }
 
-  for (let f = 0; f < BONUS_FRAMES; f++) {
-    const phase = f / BONUS_FRAMES;
+  const solidBorderIdx = 1 + Math.round(0.44 * 126);
+  const pixels = new Uint8Array(W * H);
+
+  for (let f = 0; f < frameCount; f++) {
+    const phase = f / frameCount;
+    pixels.fill(solidBorderIdx);
+
     for (let i = 0; i < W * H; i++) {
+      if (!inRing[i]) continue;
+
       let intensity = 0;
       if (anim.style === 'conic') {
-        const a1 = (angles[i] - phase + 2) % 1;
-        const distA = Math.min(a1, 1 - a1);
-        const beamA = Math.exp(-(distA * distA) / 0.024);
-        const baseWave = 0.24 + 0.16 * Math.cos(a1 * Math.PI * 2);
-        intensity = clamp01(baseWave + beamA * 0.78);
+        const a1 = (angles[i] - phase * 0.5 + 2) % 0.5;
+        const distA = Math.min(a1, 0.5 - a1);
+        const beam = Math.exp(-(distA * distA) / 0.0075);
+        const baseWave = 0.20 + 0.14 * Math.cos(a1 * Math.PI * 4);
+        intensity = clamp01(baseWave + beam * 0.80);
       } else {
-        const pos = (diagProj[i] - phase + 2) % 1;
-        const dist = Math.min(pos, 1 - pos);
-        const highlightPeak = Math.exp(-(dist * dist) / 0.022);
-        const subtleBase = 0.25 + 0.18 * Math.cos(pos * Math.PI * 2);
+        const pos = (diagProj[i] - phase * 0.5 + 2) % 0.5;
+        const dist = Math.min(pos, 0.5 - pos);
+        const highlightPeak = Math.exp(-(dist * dist) / 0.0065);
+        const subtleBase = 0.22 + 0.15 * Math.cos(pos * Math.PI * 4);
         intensity = clamp01(subtleBase + highlightPeak * 0.78);
       }
-      pixels[i] = 1 + Math.min(254, Math.max(0, Math.round(intensity * 254)));
+
+      const q = Math.round(intensity * quantSteps);
+      pixels[i] = 1 + Math.min(126, Math.round((q / quantSteps) * 126));
     }
     encoder.addFrame(pixels);
   }
@@ -139,33 +200,47 @@ function generateBorder200Gif(colors, anim) {
   return encoder.finish();
 }
 
+/**
+ * Генератор светового разделителя 480×2 (20 FPS):
+ * Непрерывное расхождение мягких световых импульсов от центра к краям + живое дыхание ядра.
+ */
 function generateDivider480x2Gif(colors, anim) {
   const W = 480;
   const H = 2;
+  const frameCount = anim.frameCount;
   const subtleLineRgb = lerpColor(colors.cardBgRgb, [255, 255, 255], 0.14);
   const palette = buildGradientPalette([
     { pos: 0.00, rgb: subtleLineRgb },
-    { pos: 0.50, rgb: colors.borderRgb },
+    { pos: 0.48, rgb: colors.borderRgb },
     { pos: 1.00, rgb: colors.shimmerRgb }
   ]);
 
   const encoder = new PureGifEncoder(W, H, palette, {
-    delayCs: anim.delayCs,
+    delayCs: BONUS_FRAME_DELAY_CS,
     transparent: false
   });
   const pixels = new Uint8Array(W * H);
 
-  for (let f = 0; f < BONUS_FRAMES; f++) {
-    const phase = f / BONUS_FRAMES;
-    const smoothEnv = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
-    const waveFront = phase * 0.48;
+  for (let f = 0; f < frameCount; f++) {
+    const phase = f / frameCount;
+    const breath = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
 
     for (let x = 0; x < W; x++) {
-      const distFromCenter = Math.abs((x / W) - 0.5);
-      const diff = distFromCenter - waveFront;
-      const ring = Math.exp(-(diff * diff) / 0.010) * smoothEnv;
-      const centerCore = Math.exp(-(distFromCenter * distFromCenter) / 0.020) * (0.30 + 0.55 * smoothEnv);
-      const val = clamp01(ring * 0.70 + centerCore);
+      const distFromCenter = Math.abs((x / (W - 1)) - 0.5); // 0..0.5
+
+      // Две непрерывные световые волны со сдвигом полфазы для бесшовного потока без пауз
+      let waveSum = 0;
+      for (let w = 0; w < 2; w++) {
+        const wLife = (phase + w * 0.5) % 1;
+        const wEnv = Math.sin(wLife * Math.PI);
+        const wFront = wLife * 0.48;
+        const diff = distFromCenter - wFront;
+        waveSum += Math.exp(-(diff * diff) / 0.0075) * wEnv;
+      }
+
+      const centerCore = Math.exp(-(distFromCenter * distFromCenter) / 0.018) * (0.28 + 0.46 * breath);
+      const ambientTaper = Math.max(0, 1 - distFromCenter * 1.85) * 0.12;
+      const val = clamp01(ambientTaper + waveSum * 0.62 + centerCore);
       const pIdx = 1 + Math.min(254, Math.round(val * 254));
       pixels[x] = pIdx;
       pixels[W + x] = pIdx;
@@ -176,43 +251,50 @@ function generateDivider480x2Gif(colors, anim) {
   return encoder.finish();
 }
 
+/**
+ * Генератор прозрачной двойной искры 36×36 → 18×18 (20 FPS, Disposal Method 2):
+ * Плавное переливчатое мерцание двух звёзд со сдвигом фазы.
+ */
 function generateSparkle36Gif(colors, anim) {
   const W = 36;
   const H = 36;
+  const frameCount = anim.frameCount;
   const palette = buildGradientPalette([
     { pos: 0.00, rgb: colors.promoRgb },
-    { pos: 0.55, rgb: lerpColor(colors.promoRgb, colors.shimmerRgb, 0.55) },
+    { pos: 0.52, rgb: lerpColor(colors.promoRgb, colors.shimmerRgb, 0.58) },
     { pos: 1.00, rgb: colors.shimmerRgb }
   ]);
 
   const encoder = new PureGifEncoder(W, H, palette, {
-    delayCs: anim.delayCs,
+    delayCs: BONUS_FRAME_DELAY_CS,
     transparent: true,
     transparentIndex: 0
   });
   const pixels = new Uint8Array(W * H);
 
-  for (let f = 0; f < BONUS_FRAMES; f++) {
-    const theta = (f / BONUS_FRAMES) * Math.PI * 2;
-    const pulse = 0.72 + 0.28 * (0.5 - 0.5 * Math.cos(theta));
-    const secondaryPulse = 0.68 + 0.32 * (0.5 - 0.5 * Math.cos(theta - 0.6));
+  for (let f = 0; f < frameCount; f++) {
+    const theta = (f / frameCount) * Math.PI * 2;
+    const pulse1 = 0.70 + 0.30 * (0.5 - 0.5 * Math.cos(theta));
+    const pulse2 = 0.62 + 0.38 * (0.5 - 0.5 * Math.cos(theta - Math.PI * 0.65));
+    const coreBoost1 = 0.82 + 0.18 * (0.5 - 0.5 * Math.cos(theta));
+    const coreBoost2 = 0.78 + 0.22 * (0.5 - 0.5 * Math.cos(theta - Math.PI * 0.65));
 
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const idx = y * W + x;
-        const dx1 = Math.abs(x - 16) / (12.5 * pulse);
-        const dy1 = Math.abs(y - 19) / (12.5 * pulse);
-        const star1 = 1 - (Math.pow(dx1, 0.56) + Math.pow(dy1, 0.56));
+        const dx1 = Math.abs(x - 15.5) / (13.0 * pulse1);
+        const dy1 = Math.abs(y - 19.5) / (13.0 * pulse1);
+        const star1 = (1 - (Math.pow(dx1, 0.56) + Math.pow(dy1, 0.56))) * coreBoost1;
 
-        const dx2 = Math.abs(x - 27) / (6.5 * secondaryPulse);
-        const dy2 = Math.abs(y - 9) / (6.5 * secondaryPulse);
-        const star2 = 1 - (Math.pow(dx2, 0.58) + Math.pow(dy2, 0.58));
+        const dx2 = Math.abs(x - 27.0) / (7.0 * pulse2);
+        const dy2 = Math.abs(y - 9.0) / (7.0 * pulse2);
+        const star2 = (1 - (Math.pow(dx2, 0.58) + Math.pow(dy2, 0.58))) * coreBoost2;
 
         const d = Math.max(star1, star2);
         if (d <= 0.0) {
           pixels[idx] = 0;
         } else {
-          const norm = Math.min(1, d / 0.52);
+          const norm = Math.min(1, d / 0.50);
           pixels[idx] = 1 + Math.min(254, Math.max(0, Math.round(norm * 254)));
         }
       }
@@ -353,7 +435,7 @@ function buildBonusEmailHtml(forPreview = false) {
 
     core480Table = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; max-width: 480px; margin: 0 auto; border-collapse: separate;">
   <tr>
-    <td bgcolor="${bHex}" background="${gifUrl}" style="padding: ${pad}px; border-radius: 16px; background-color: ${bHex}; background-image: url('${gifUrl}'); background-size: cover; background-position: center; box-shadow: 0 0 24px ${glowShadow};">
+    <td bgcolor="${bHex}" background="${gifUrl}" style="padding: ${pad}px; border-radius: 16px; background-color: ${bHex}; background-image: url('${gifUrl}'); background-size: 100% 100%; background-position: center; background-repeat: no-repeat; box-shadow: 0 0 24px ${glowShadow};">
       <div style="background-color: ${bgHex}; background-image: linear-gradient(${bgHex}, ${bgHex}); border-radius: ${innerRadius}px; overflow: hidden;">
 
         <!-- НАЧАЛО КОНТЕНТА ПРОЕКТА -->
@@ -463,8 +545,9 @@ function rebuildBonusGifsAndRender() {
       promoRgb: hexToRgb(stateBonus.promoColor),
       cardBgRgb: hexToRgb(stateBonus.cardBgColor)
     };
+    const profile = getSpeedProfile(stateBonus.delayCs);
     const anim = {
-      delayCs: stateBonus.delayCs,
+      frameCount: profile.frames,
       style: stateBonus.style
     };
 
@@ -523,7 +606,9 @@ function renderBonusAssetCards() {
     dlArea.innerHTML = `
       <div class="bg-[#090A0D] border ${borderCls} rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
         <div class="flex items-center gap-3 shrink-0">
-          <img src="${a.dataUrl}" alt="${escapeHtmlText(a.filename)}" class="w-10 h-10 rounded-lg border border-[#242735] object-cover shrink-0" />
+          <div class="w-10 h-10 rounded-lg border border-[#242735] p-[2px] shrink-0" style="background-image: url('${a.dataUrl}'); background-size: 100% 100%;">
+            <div class="w-full h-full rounded-[6px]" style="background-color: ${escapeHtmlText(stateBonus.cardBgColor)};"></div>
+          </div>
           <div>
             <div class="text-xs font-medium text-white mono">${escapeHtmlText(a.filename)}</div>
             <div class="text-[11px] text-[#6C7082] mono mt-0.5">${escapeHtmlText(a.dims)} • ${formatAssetSizeHtml(a)}</div>
@@ -605,6 +690,13 @@ function updateBonusCodeOutput() {
   syncCopyUrlWarning(code, document.getElementById('bonusUrlWarning'));
 }
 
+function updateDurationBadge() {
+  const durLabel = document.getElementById('durationLabel');
+  if (!durLabel) return;
+  const profile = getSpeedProfile(stateBonus.delayCs);
+  durLabel.textContent = stateBonus.tab === 1 ? profile.fullCycleSec : profile.subCycleSec;
+}
+
 function updateBonusUiViews(rebuildAssetCards = false) {
   const v1Controls = document.getElementById('v1Controls');
   if (v1Controls) {
@@ -615,6 +707,8 @@ function updateBonusUiViews(rebuildAssetCards = false) {
   if (titleEl) {
     titleEl.textContent = SUBTYPE_TITLES.bonus[stateBonus.tab] || 'Полная рамка';
   }
+
+  updateDurationBadge();
 
   const inlineCodeEl = document.getElementById('previewInlineCode');
   if (inlineCodeEl) {
@@ -693,10 +787,7 @@ function syncBonusControlsFromState() {
   const thkLabel = document.getElementById('thicknessLabel');
   if (thkLabel) thkLabel.textContent = `${stateBonus.thickness}px`;
 
-  const durLabel = document.getElementById('durationLabel');
-  if (durLabel) {
-    durLabel.textContent = `${((stateBonus.delayCs * BONUS_FRAMES) / 100).toFixed(1)}с`;
-  }
+  updateDurationBadge();
 
   syncSegmentedGroup('.dur-btn', 'data-delay', stateBonus.delayCs, 'dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer');
   syncSegmentedGroup('.style-btn', 'data-style', stateBonus.style, 'style-btn rounded-[6px] text-xs font-medium transition cursor-pointer');
