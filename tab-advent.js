@@ -8,6 +8,8 @@
  * Подтипы (20 FPS, delayCs = 5, все GIF < 100 КБ):
  *   1. spotlight — «Сияние даты» (advent-day-aura-140x140.gif на активной дате + advent-divider-480x2.gif)
  *   2. showcase  — «Витрина оффера» (advent-card-200x200.gif вокруг карточки + advent-sparkle-36x36.gif у бейджа)
+ *   3. festive   — «Festive» (ненавязчивая праздничная шапка 480×18 со статичным лежащим снегом/гирляндой/кантом
+ *                  + праздничная иконка 36×36 у бейджа + зимние акценты ленты дат без падающего снега)
  * Экспорт: adventTab (контракт вкладки для index.html)
  */
 
@@ -50,13 +52,16 @@ import {
 } from './presets.js';
 
 const ADVENT_FRAME_DELAY_CS = 5; // Честные 20 FPS (50 мс/кадр)
-const VALID_SUBTYPES = ['spotlight', 'showcase'];
+const VALID_SUBTYPES = ['spotlight', 'showcase', 'festive'];
 const VALID_DAY_COUNTS = [5, 3];
 const VALID_DATE_FORMATS = ['en', 'ru', 'dot'];
 const VALID_GLOW_STYLES = ['conic', 'shimmer'];
 const VALID_THICKNESS = [1, 2, 3];
 const VALID_SPEED_KEYS = ['calm', 'mid', 'fast'];
 const VALID_WRAPS = ['trtd', 'table'];
+const VALID_FESTIVE_DECORS = ['lights', 'frost', 'cane'];
+const VALID_FESTIVE_ICONS = ['snowflake', 'gift', 'tree', 'bauble'];
+const VALID_FESTIVE_SNOW = ['on', 'minimal'];
 
 const SPEED_PROFILES = {
   calm: { frames: 54, fullCycleSec: '5.4с', subCycleSec: '2.7с', label: 'Спокойно' },
@@ -96,17 +101,24 @@ const stateAdvent = {
   speedKey: 'calm',
   glowStyle: 'conic',
   thickness: 2,
+  festiveDecor: 'lights',
+  festiveIcon: 'snowflake',
+  festiveSnow: 'on',
   cdnUrls: {
     dayAura: '',
     divider: '',
     cardBorder: '',
-    sparkle: ''
+    sparkle: '',
+    festiveGarland: '',
+    festiveIcon: ''
   },
   assets: {
     dayAura: null,
     divider: null,
     cardBorder: null,
-    sparkle: null
+    sparkle: null,
+    festiveGarland: null,
+    festiveIcon: null
   }
 };
 
@@ -149,6 +161,181 @@ function build7BitGradientPalette(stops) {
     palette.push(c);
   }
   return palette;
+}
+
+/**
+ * Многополосная 7-битная палитра (128 цветов) для праздничной шапки 480×18:
+ *   - индекс 1: точный cardBgRgb (нулевой шов с карточкой оффера)
+ *   - 2..33:    cardBgRgb -> холодная морозная тень -> искристый белый снег
+ *   - 34..81:   cardBgRgb -> borderDarkRgb -> accentRgb -> shimmerRgb
+ *   - 82..113:  cardBgRgb -> highlightRgb -> тёплый свет лампочек
+ *   - 114..127: cardBgRgb -> приглушённая хвойная нить гирлянды
+ */
+function buildFestiveGarland7BitPalette(colors) {
+  const palette = new Array(128);
+  palette[0] = [0, 0, 0];
+  palette[1] = [colors.cardBgRgb[0], colors.cardBgRgb[1], colors.cardBgRgb[2]];
+
+  const frostMid = lerpColor(colors.cardBgRgb, [156, 194, 234], 0.74);
+  const snowSoft = [228, 240, 255];
+  const snowPure = [255, 255, 255];
+
+  for (let i = 0; i < 32; i++) {
+    const t = i / 31;
+    let rgb;
+    if (t <= 0.44) {
+      rgb = lerpColor(colors.cardBgRgb, frostMid, t / 0.44);
+    } else if (t <= 0.80) {
+      rgb = lerpColor(frostMid, snowSoft, (t - 0.44) / 0.36);
+    } else {
+      rgb = lerpColor(snowSoft, snowPure, (t - 0.80) / 0.20);
+    }
+    palette[2 + i] = rgb;
+  }
+
+  const darkBlend = lerpColor(colors.cardBgRgb, colors.borderDarkRgb, 0.82);
+  const warmBright = lerpColor(colors.accentRgb, colors.shimmerRgb, 0.68);
+
+  for (let i = 0; i < 48; i++) {
+    const t = i / 47;
+    let rgb;
+    if (t <= 0.28) {
+      rgb = lerpColor(colors.cardBgRgb, darkBlend, t / 0.28);
+    } else if (t <= 0.62) {
+      rgb = lerpColor(darkBlend, colors.accentRgb, (t - 0.28) / 0.34);
+    } else if (t <= 0.88) {
+      rgb = lerpColor(colors.accentRgb, warmBright, (t - 0.62) / 0.26);
+    } else {
+      rgb = lerpColor(warmBright, colors.shimmerRgb, (t - 0.88) / 0.12);
+    }
+    palette[34 + i] = rgb;
+  }
+
+  const hiBright = lerpColor(colors.highlightRgb, [255, 251, 242], 0.68);
+  for (let i = 0; i < 32; i++) {
+    const t = i / 31;
+    let rgb;
+    if (t <= 0.50) {
+      rgb = lerpColor(colors.cardBgRgb, colors.highlightRgb, t / 0.50);
+    } else if (t <= 0.84) {
+      rgb = lerpColor(colors.highlightRgb, hiBright, (t - 0.50) / 0.34);
+    } else {
+      rgb = lerpColor(hiBright, snowPure, (t - 0.84) / 0.16);
+    }
+    palette[82 + i] = rgb;
+  }
+
+  const pineCord = lerpColor(colors.cardBgRgb, [44, 96, 70], 0.64);
+  for (let i = 0; i < 14; i++) {
+    const t = i / 13;
+    palette[114 + i] = lerpColor(colors.cardBgRgb, pineCord, t);
+  }
+
+  return palette;
+}
+
+/**
+ * 256-цветная прозрачная палитра для праздничных иконок 36×36 (index 0 = прозрачный):
+ *   - 1..64:    морозный лёд и чистый снег (для снежинки, ленты и снежных кромок)
+ *   - 65..144:  фирменный градиент borderDark -> accent -> shimmer -> белый
+ *   - 145..204: благородная хвоя (глубокий еловый -> изумрудный -> снежный кончик)
+ *   - 205..255: highlight -> золотистый/светлый блик для банта, звезды и огоньков
+ */
+function buildFestiveIconPalette(colors) {
+  const palette = new Array(256);
+  palette[0] = [0, 0, 0];
+
+  const frostEdge = lerpColor(colors.cardBgRgb, [132, 180, 230], 0.80);
+  const frostTint = lerpColor([172, 212, 250], colors.accentRgb, 0.22);
+  const snowSoft = [234, 245, 255];
+  const snowPure = [255, 255, 255];
+
+  for (let i = 0; i < 64; i++) {
+    const t = i / 63;
+    let rgb;
+    if (t <= 0.38) {
+      rgb = lerpColor(frostEdge, frostTint, t / 0.38);
+    } else if (t <= 0.74) {
+      rgb = lerpColor(frostTint, snowSoft, (t - 0.38) / 0.36);
+    } else {
+      rgb = lerpColor(snowSoft, snowPure, (t - 0.74) / 0.26);
+    }
+    palette[1 + i] = rgb;
+  }
+
+  const darkEdge = lerpColor(colors.cardBgRgb, colors.borderDarkRgb, 0.86);
+  for (let i = 0; i < 80; i++) {
+    const t = i / 79;
+    let rgb;
+    if (t <= 0.28) {
+      rgb = lerpColor(darkEdge, colors.borderDarkRgb, t / 0.28);
+    } else if (t <= 0.62) {
+      rgb = lerpColor(colors.borderDarkRgb, colors.accentRgb, (t - 0.28) / 0.34);
+    } else if (t <= 0.88) {
+      rgb = lerpColor(colors.accentRgb, colors.shimmerRgb, (t - 0.62) / 0.26);
+    } else {
+      rgb = lerpColor(colors.shimmerRgb, snowPure, (t - 0.88) / 0.12);
+    }
+    palette[65 + i] = rgb;
+  }
+
+  const pineDeep = [18, 54, 40];
+  const pineMid = lerpColor([28, 102, 70], colors.accentRgb, 0.14);
+  const pineLit = lerpColor([58, 148, 102], colors.shimmerRgb, 0.22);
+  for (let i = 0; i < 60; i++) {
+    const t = i / 59;
+    let rgb;
+    if (t <= 0.46) {
+      rgb = lerpColor(pineDeep, pineMid, t / 0.46);
+    } else if (t <= 0.84) {
+      rgb = lerpColor(pineMid, pineLit, (t - 0.46) / 0.38);
+    } else {
+      rgb = lerpColor(pineLit, snowSoft, (t - 0.84) / 0.16);
+    }
+    palette[145 + i] = rgb;
+  }
+
+  const hiBase = lerpColor(colors.borderDarkRgb, colors.highlightRgb, 0.58);
+  for (let i = 0; i < 51; i++) {
+    const t = i / 50;
+    let rgb;
+    if (t <= 0.50) {
+      rgb = lerpColor(hiBase, colors.highlightRgb, t / 0.50);
+    } else if (t <= 0.84) {
+      rgb = lerpColor(colors.highlightRgb, colors.shimmerRgb, (t - 0.50) / 0.34);
+    } else {
+      rgb = lerpColor(colors.shimmerRgb, snowPure, (t - 0.84) / 0.16);
+    }
+    palette[205 + i] = rgb;
+  }
+
+  return palette;
+}
+
+function sdSegment(px, py, ax, ay, bx, by) {
+  const vx = bx - ax;
+  const vy = by - ay;
+  const wx = px - ax;
+  const wy = py - ay;
+  const lenSq = vx * vx + vy * vy;
+  const h = lenSq > 0.00001 ? clamp01((wx * vx + wy * vy) / lenSq) : 0;
+  const dx = wx - vx * h;
+  const dy = wy - vy * h;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+function sdRoundBox(px, py, cx, cy, hw, hh, r) {
+  const qx = Math.abs(px - cx) - (hw - r);
+  const qy = Math.abs(py - cy) - (hh - r);
+  const outX = Math.max(qx, 0);
+  const outY = Math.max(qy, 0);
+  return Math.sqrt(outX * outX + outY * outY) + Math.min(Math.max(qx, qy), 0) - r;
+}
+
+function fourPointStarField(px, py, cx, cy, rx, ry) {
+  const dx = Math.abs(px - cx) / Math.max(0.001, rx);
+  const dy = Math.abs(py - cy) / Math.max(0.001, ry);
+  return 1 - (Math.pow(dx, 0.58) + Math.pow(dy, 0.58));
 }
 
 /* =========================================================================
@@ -332,6 +519,611 @@ function generateAdventSparkle36Gif(colors, anim) {
   return encoder.finish();
 }
 
+/**
+ * Генератор праздничной шапки карточки 480×18 (без падающего снега):
+ *   - 'lights': статичный лежащий снежный покров сверху + хвойная гирлянда с мягким переливом огоньков
+ *   - 'frost':  скульптурные сугробы лежащего снега и морозные кристаллы с плавным бликом инея
+ *   - 'cane':   праздничный диагональный кант с мягким сатиновым блеском и центральным кристаллом
+ */
+function generateAdventFestiveGarland480x18Gif(colors, anim) {
+  const W = 480;
+  const H = 18;
+  const frameCount = anim.frameCount;
+  const decorMode = anim.festiveDecor || 'lights';
+
+  const palette = buildFestiveGarland7BitPalette(colors);
+  const encoder = new PureGifEncoder(W, H, palette, {
+    delayCs: ADVENT_FRAME_DELAY_CS,
+    transparent: false,
+    colorDepth: 7
+  });
+
+  const snowIdx = (v) => (v <= 0.025 ? 1 : (2 + Math.min(31, Math.round(clamp01(v) * 31))));
+  const warmIdx = (v) => (v <= 0.025 ? 1 : (34 + Math.min(47, Math.round(clamp01(v) * 47))));
+  const hiIdx = (v) => (v <= 0.025 ? 1 : (82 + Math.min(31, Math.round(clamp01(v) * 31))));
+  const pineIdx = (v) => (v <= 0.03 ? 1 : (114 + Math.min(13, Math.round(clamp01(v) * 13))));
+
+  const snowDepth = new Float32Array(W);
+  const wireY = new Float32Array(W);
+  const frostNotch = new Float32Array(W);
+
+  for (let x = 0; x < W; x++) {
+    const nx = x / W;
+    const edgeDist = Math.abs(x - 239.5);
+    const cornerBoost = edgeDist > 184 ? ((edgeDist - 184) / 56) * 1.45 : 0;
+
+    if (decorMode === 'frost') {
+      snowDepth[x] = 3.9 + 1.25 * Math.cos(nx * Math.PI * 6) + 0.65 * Math.sin(nx * Math.PI * 14 + 0.9) + cornerBoost;
+      const cell = (x % 24) - 12;
+      const tooth = Math.max(0, 1 - Math.abs(cell) / 3.4);
+      const major = (x % 48) < 24 ? 2.6 : 1.5;
+      const centerSpire = Math.max(0, 1 - edgeDist / 4.5) * 3.8;
+      frostNotch[x] = Math.max(tooth * major, centerSpire);
+    } else {
+      snowDepth[x] = 2.65 + 0.82 * Math.cos(nx * Math.PI * 8) + 0.45 * Math.cos(nx * Math.PI * 20 + 0.6) + cornerBoost * 0.55;
+      const swagU = ((x % 60) / 60) - 0.5;
+      wireY[x] = 3.15 + (1 - 4 * swagU * swagU) * 5.25;
+    }
+  }
+
+  const bulbs = [];
+  if (decorMode === 'lights') {
+    for (let bx = 30, idx = 0; bx <= 450; bx += 30, idx++) {
+      const isValley = (bx % 60) === 30;
+      const isCenter = bx === 240;
+      bulbs.push({
+        x: bx,
+        y: isValley ? 9.8 : (isCenter ? 5.2 : 4.7),
+        coreR: isCenter ? 2.1 : (isValley ? 1.95 : 1.55),
+        haloR: isCenter ? 7.4 : (isValley ? 6.8 : 5.2),
+        kind: idx % 3, // 0: warm accent, 1: frost white, 2: highlight gold
+        phaseShift: (idx % 2) * 0.5 + (idx / 15) * 0.16
+      });
+    }
+  }
+
+  const frostStars = [48, 96, 144, 192, 240, 288, 336, 384, 432];
+  const pixels = new Uint8Array(W * H);
+  const warmBuf = new Float32Array(W * H);
+  const snowBuf = new Float32Array(W * H);
+  const hiBuf = new Float32Array(W * H);
+
+  for (let f = 0; f < frameCount; f++) {
+    const phase = f / frameCount;
+    const theta = phase * Math.PI * 2;
+    pixels.fill(1);
+
+    if (decorMode === 'lights') {
+      warmBuf.fill(0);
+      snowBuf.fill(0);
+      hiBuf.fill(0);
+
+      // 1. Хвойная нить гирлянды
+      for (let x = 0; x < W; x++) {
+        const wy = wireY[x];
+        const yMin = Math.max(0, Math.floor(wy - 2));
+        const yMax = Math.min(H - 1, Math.ceil(wy + 2));
+        for (let y = yMin; y <= yMax; y++) {
+          const dist = Math.abs(y - wy);
+          if (dist < 1.35) {
+            pixels[y * W + x] = pineIdx((1 - dist / 1.35) * 0.88);
+          }
+        }
+      }
+
+      // 2. Мягкое свечение лампочек
+      for (let b = 0; b < bulbs.length; b++) {
+        const bulb = bulbs[b];
+        const pulse = 0.52 + 0.48 * (0.5 - 0.5 * Math.cos(theta - bulb.phaseShift * Math.PI * 2));
+        const x0 = Math.max(0, Math.floor(bulb.x - bulb.haloR - 1));
+        const x1 = Math.min(W - 1, Math.ceil(bulb.x + bulb.haloR + 1));
+        const y0 = Math.max(0, Math.floor(bulb.y - bulb.haloR - 1));
+        const y1 = Math.min(H - 1, Math.ceil(bulb.y + bulb.haloR + 1));
+        const invSigma = 1 / (bulb.haloR * bulb.haloR * 0.34);
+
+        for (let y = y0; y <= y1; y++) {
+          const dy = y - bulb.y;
+          for (let x = x0; x <= x1; x++) {
+            const dx = x - bulb.x;
+            const rSq = dx * dx + dy * dy;
+            const r = Math.sqrt(rSq);
+            if (r > bulb.haloR) continue;
+
+            let val = Math.exp(-rSq * invSigma) * (0.30 + 0.44 * pulse);
+            if (r <= bulb.coreR + 0.7) {
+              const coreCov = clamp01(1 - Math.max(0, r - (bulb.coreR - 0.5)) / 1.2);
+              val = Math.max(val, coreCov * (0.76 + 0.24 * pulse));
+            }
+            const qVal = Math.round(val * 22) / 22;
+            const pIdx = y * W + x;
+            if (bulb.kind === 1) {
+              if (qVal > snowBuf[pIdx]) snowBuf[pIdx] = qVal;
+            } else if (bulb.kind === 2) {
+              if (qVal > hiBuf[pIdx]) hiBuf[pIdx] = qVal;
+            } else if (qVal > warmBuf[pIdx]) {
+              warmBuf[pIdx] = qVal;
+            }
+          }
+        }
+      }
+
+      // 3. Композитинг огоньков + статичный лежащий снег по верхнему краю
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const idx = y * W + x;
+          const sd = snowDepth[x];
+
+          if (y <= sd + 0.85) {
+            const edgeAlpha = clamp01((sd + 0.85 - y) / 1.15);
+            const crest = y < 1.5 ? 0.98 : (0.64 + 0.30 * Math.max(0, 1 - y / Math.max(1.5, sd)));
+            const warmTint = Math.max(warmBuf[idx], hiBuf[idx]);
+            if (edgeAlpha >= 0.65 || warmTint < 0.25) {
+              pixels[idx] = snowIdx(crest * edgeAlpha);
+            } else {
+              pixels[idx] = warmIdx(Math.max(crest * edgeAlpha * 0.6, warmTint));
+            }
+            continue;
+          }
+
+          const wv = warmBuf[idx];
+          const sv = snowBuf[idx];
+          const hv = hiBuf[idx];
+          const maxV = Math.max(wv, sv, hv);
+          if (maxV > 0.04) {
+            if (sv >= wv && sv >= hv) {
+              pixels[idx] = snowIdx(sv);
+            } else if (hv >= wv) {
+              pixels[idx] = hiIdx(hv);
+            } else {
+              pixels[idx] = warmIdx(wv);
+            }
+          }
+        }
+      }
+    } else if (decorMode === 'frost') {
+      // Статичный лежащий снег и морозные кристаллы с плавным переливом света
+      for (let x = 0; x < W; x++) {
+        const nx = x / (W - 1);
+        const distCenter = Math.abs(nx - 0.5);
+        let shimmerBeam = 0;
+        for (let w = 0; w < 2; w++) {
+          const wPos = (phase + w * 0.5) % 1;
+          const env = Math.sin(wPos * Math.PI);
+          const diff = distCenter - wPos * 0.50;
+          shimmerBeam += Math.exp(-(diff * diff) / 0.009) * env;
+        }
+
+        const baseSnowH = snowDepth[x];
+        const totalIceH = baseSnowH + frostNotch[x];
+
+        for (let y = 0; y < H; y++) {
+          const idx = y * W + x;
+          if (y <= baseSnowH + 0.75) {
+            const cov = clamp01((baseSnowH + 0.75 - y) / 1.1);
+            const depthShade = y < 1.8 ? 0.96 : (0.58 + 0.32 * (1 - y / (baseSnowH + 0.8)));
+            const val = clamp01((depthShade + shimmerBeam * 0.22) * cov);
+            pixels[idx] = snowIdx(Math.round(val * 24) / 24);
+          } else if (y <= totalIceH + 0.65) {
+            const icicleCov = clamp01((totalIceH + 0.65 - y) / 1.15);
+            const val = clamp01((0.46 + shimmerBeam * 0.44) * icicleCov);
+            pixels[idx] = shimmerBeam > 0.52 && frostNotch[x] > 2.1
+              ? warmIdx(Math.round(val * 20) / 20)
+              : snowIdx(Math.round(val * 20) / 20);
+          }
+        }
+      }
+
+      // Неподвижные морозные микро-кристаллы под снежной шапкой
+      for (let s = 0; s < frostStars.length; s++) {
+        const sx = frostStars[s];
+        const sy = s === 4 ? 11.5 : (s % 2 === 0 ? 11.0 : 9.8);
+        const distCenter = Math.abs((sx / (W - 1)) - 0.5);
+        const pulse = 0.42 + 0.58 * (0.5 - 0.5 * Math.cos(theta - distCenter * Math.PI * 3.2));
+        const rScale = (s === 4 ? 4.4 : 3.2) * (0.78 + 0.22 * pulse);
+
+        const x0 = Math.max(0, Math.floor(sx - 5));
+        const x1 = Math.min(W - 1, Math.ceil(sx + 5));
+        const y0 = Math.max(0, Math.floor(sy - 5));
+        const y1 = Math.min(H - 1, Math.ceil(sy + 5));
+
+        for (let y = y0; y <= y1; y++) {
+          for (let x = x0; x <= x1; x++) {
+            if (y <= snowDepth[x] + 0.3) continue;
+            const st = fourPointStarField(x, y, sx, sy, rScale, rScale);
+            if (st > 0) {
+              const norm = clamp01(st / 0.52) * (0.55 + 0.45 * pulse);
+              pixels[y * W + x] = s === 4 || s % 2 === 1 ? warmIdx(norm) : snowIdx(norm);
+            }
+          }
+        }
+      }
+    } else {
+      // 'cane': благородный праздничный кант (статичные диагональные полосы + бегущий сатиновый блик)
+      const breath = 0.5 - 0.5 * Math.cos(theta);
+
+      for (let x = 0; x < W; x++) {
+        const nx = x / (W - 1);
+        const distCenter = Math.abs(nx - 0.5);
+        let sheen = 0;
+        for (let w = 0; w < 2; w++) {
+          const wLife = (phase + w * 0.5) % 1;
+          const env = Math.sin(wLife * Math.PI);
+          const diff = distCenter - wLife * 0.49;
+          sheen += Math.exp(-(diff * diff) / 0.008) * env;
+        }
+
+        for (let y = 0; y < 6; y++) {
+          const satinCyl = 0.80 + 0.20 * Math.sin(((y + 0.6) / 6) * Math.PI);
+          const u = ((x + y * 1.5) % 20) / 20;
+          const idx = y * W + x;
+
+          if (u < 0.36) {
+            const edgeSoft = Math.min(u / 0.06, (0.36 - u) / 0.06, 1);
+            const v = clamp01((0.70 + 0.30 * sheen) * satinCyl * (0.55 + 0.45 * edgeSoft));
+            pixels[idx] = snowIdx(Math.round(v * 22) / 22);
+          } else if (u >= 0.44 && u < 0.86) {
+            const edgeSoft = Math.min((u - 0.44) / 0.06, (0.86 - u) / 0.06, 1);
+            const v = clamp01((0.54 + 0.42 * sheen) * satinCyl * (0.48 + 0.52 * edgeSoft));
+            pixels[idx] = warmIdx(Math.round(v * 24) / 24);
+          } else {
+            pixels[idx] = warmIdx(0.24 + 0.14 * sheen);
+          }
+        }
+
+        // Тонкая металлическая окантовка на y = 6 и мягкий ореол ниже
+        pixels[6 * W + x] = warmIdx(clamp01(0.36 + 0.50 * sheen));
+        for (let y = 7; y <= 11; y++) {
+          const fade = (1 - (y - 6) / 6) * (0.10 + 0.20 * sheen);
+          if (fade > 0.04) {
+            pixels[y * W + x] = warmIdx(Math.round(fade * 18) / 18);
+          }
+        }
+      }
+
+      // Центральный неподвижный ромб-звезда и два боковых морозных акцента под кантом
+      const ornaments = [
+        { x: 214, y: 11.0, r: 3.0, warm: false },
+        { x: 240, y: 11.5, r: 4.8, warm: true },
+        { x: 266, y: 11.0, r: 3.0, warm: false }
+      ];
+      for (let o = 0; o < ornaments.length; o++) {
+        const orn = ornaments[o];
+        const rNow = orn.r * (0.80 + 0.20 * breath);
+        for (let y = 7; y < H; y++) {
+          for (let x = orn.x - 6; x <= orn.x + 6; x++) {
+            const st = fourPointStarField(x, y, orn.x, orn.y, rNow, rNow);
+            if (st > 0) {
+              const norm = clamp01(st / 0.50) * (0.68 + 0.32 * breath);
+              pixels[y * W + x] = orn.warm ? hiIdx(norm) : snowIdx(norm);
+            }
+          }
+        }
+      }
+    }
+
+    encoder.addFrame(pixels);
+  }
+
+  return encoder.finish();
+}
+
+/**
+ * Генератор праздничной прозрачной иконки 36×36 (рендерится в письме как 18×18 Retina 2x):
+ *   - 'snowflake': шестилучевая снежинка с кристаллической гранью и мерцающей искоркой
+ *   - 'gift':      подарочная коробка с сатиновой лентой, бантом и мягким бликом
+ *   - 'tree':      трёхъярусная новогодняя ёлочка со снежными кончиками, игрушками и звездой
+ *   - 'bauble':    ёлочный шар с морозным геометрическим поясом и живым бликом стекла
+ */
+function generateAdventFestiveIcon36Gif(colors, anim) {
+  const W = 36;
+  const H = 36;
+  const frameCount = anim.frameCount;
+  const iconKind = anim.festiveIcon || 'snowflake';
+
+  const palette = buildFestiveIconPalette(colors);
+  const encoder = new PureGifEncoder(W, H, palette, {
+    delayCs: ADVENT_FRAME_DELAY_CS,
+    transparent: true,
+    transparentIndex: 0
+  });
+
+  const frostIdx = (v) => 1 + Math.min(63, Math.max(0, Math.round(clamp01(v) * 63)));
+  const brandIdx = (v) => 65 + Math.min(79, Math.max(0, Math.round(clamp01(v) * 79)));
+  const pineIdx = (v) => 145 + Math.min(59, Math.max(0, Math.round(clamp01(v) * 59)));
+  const hiIdx = (v) => 205 + Math.min(50, Math.max(0, Math.round(clamp01(v) * 50)));
+
+  // Предрасчёт геометрии снежинки (6 лучей + 2 яруса веточек)
+  const snowSegments = [];
+  if (iconKind === 'snowflake') {
+    const cx = 16.8;
+    const cy = 18.8;
+    for (let k = 0; k < 6; k++) {
+      const a = (k * Math.PI) / 3 - Math.PI / 2;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      snowSegments.push({
+        ax: cx,
+        ay: cy,
+        bx: cx + ca * 13.0,
+        by: cy + sa * 13.0,
+        thk: 1.18
+      });
+
+      const branches = [
+        { r: 5.4, len: 3.5, thk: 0.96 },
+        { r: 9.2, len: 3.3, thk: 0.94 }
+      ];
+      for (let b = 0; b < branches.length; b++) {
+        const br = branches[b];
+        const ox = cx + ca * br.r;
+        const oy = cy + sa * br.r;
+        for (let side = -1; side <= 1; side += 2) {
+          const ba = a + side * (Math.PI / 3);
+          snowSegments.push({
+            ax: ox,
+            ay: oy,
+            bx: ox + Math.cos(ba) * br.len,
+            by: oy + Math.sin(ba) * br.len,
+            thk: br.thk
+          });
+        }
+      }
+    }
+  }
+
+  const pixels = new Uint8Array(W * H);
+
+  for (let f = 0; f < frameCount; f++) {
+    const phase = f / frameCount;
+    const theta = phase * Math.PI * 2;
+    const breath = 0.5 - 0.5 * Math.cos(theta);
+    const breathAlt = 0.5 - 0.5 * Math.cos(theta - Math.PI * 0.72);
+    pixels.fill(0);
+
+    if (iconKind === 'snowflake') {
+      const cx = 16.8;
+      const cy = 18.8;
+      const sheenPos = -16 + phase * 32;
+
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const idx = y * W + x;
+
+          // Маленькая тёплая звезда-компаньон в правом верхнем углу
+          const spk = fourPointStarField(x, y, 29.8, 7.2, 4.8 * (0.72 + 0.28 * breathAlt), 4.8 * (0.72 + 0.28 * breathAlt));
+          if (spk > 0.04) {
+            pixels[idx] = hiIdx(clamp01(spk / 0.48) * (0.72 + 0.28 * breathAlt));
+            continue;
+          }
+
+          let minDist = 99;
+          let segThk = 1.0;
+          for (let s = 0; s < snowSegments.length; s++) {
+            const seg = snowSegments[s];
+            const d = sdSegment(x, y, seg.ax, seg.ay, seg.bx, seg.by) - seg.thk;
+            if (d < minDist) {
+              minDist = d;
+              segThk = seg.thk;
+            }
+          }
+
+          const rCenter = Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+          const hubDist = rCenter - 2.6;
+          const crystalDist = Math.min(minDist, hubDist);
+
+          if (crystalDist <= 0.45) {
+            const ridge = clamp01(1 - (crystalDist + segThk) / (segThk + 0.55));
+            const diag = ((x - cx) * 0.7 + (y - cy) * 0.7) - sheenPos;
+            const diagWrap = ((diag + 48) % 32) - 16;
+            const sheen = Math.exp(-(diagWrap * diagWrap) / 18.0);
+            const radialGlow = Math.exp(-(rCenter * rCenter) / 68.0) * (0.20 + 0.30 * breath);
+            const val = clamp01(0.32 + ridge * 0.46 + sheen * 0.34 + radialGlow);
+            pixels[idx] = frostIdx(val);
+          }
+        }
+      }
+    } else if (iconKind === 'gift') {
+      const sheenCenter = -0.35 + phase * 1.7;
+
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const idx = y * W + x;
+
+          // Две аккуратные искорки по бокам банта
+          const spkL = fourPointStarField(x, y, 4.8, 8.2, 3.8 * (0.70 + 0.30 * breath), 3.8 * (0.70 + 0.30 * breath));
+          const spkR = fourPointStarField(x, y, 30.8, 7.6, 4.2 * (0.68 + 0.32 * breathAlt), 4.2 * (0.68 + 0.32 * breathAlt));
+          const spk = Math.max(spkL, spkR);
+          if (spk > 0.05) {
+            pixels[idx] = hiIdx(clamp01(spk / 0.46));
+            continue;
+          }
+
+          const diagNorm = (x / W) * 0.65 + (y / H) * 0.35;
+          const sheenDist = Math.min(
+            Math.abs(diagNorm - sheenCenter),
+            Math.abs(diagNorm - (sheenCenter - 1.7)),
+            Math.abs(diagNorm - (sheenCenter + 1.7))
+          );
+          const sheen = Math.exp(-(sheenDist * sheenDist) / 0.018);
+
+          // Петли праздничного банта сверху
+          const dLoopL = Math.abs(Math.sqrt((x - 13.4) * (x - 13.4) + (y - 8.6) * (y - 8.6) * 1.35) - 3.1) - 1.18;
+          const dLoopR = Math.abs(Math.sqrt((x - 21.6) * (x - 21.6) + (y - 8.6) * (y - 8.6) * 1.35) - 3.1) - 1.18;
+          const dKnot = Math.sqrt((x - 17.5) * (x - 17.5) + (y - 10.0) * (y - 10.0)) - 2.05;
+          const dBow = Math.min(dLoopL, dLoopR, dKnot);
+
+          const dLid = sdRoundBox(x, y, 17.5, 13.8, 11.2, 2.45, 1.3);
+          const dBody = sdRoundBox(x, y, 17.5, 23.6, 10.0, 7.4, 2.1);
+
+          if (dLid <= 0.35 || dBody <= 0.35) {
+            const isLid = dLid <= 0.35;
+            const isVertRibbon = Math.abs(x - 17.5) <= 2.15;
+            const isHorzRibbon = !isLid && Math.abs(y - 23.4) <= 1.75;
+
+            if (isVertRibbon || isHorzRibbon) {
+              const ribEdge = isVertRibbon
+                ? 1 - Math.abs(x - 17.5) / 2.4
+                : 1 - Math.abs(y - 23.4) / 2.0;
+              pixels[idx] = frostIdx(clamp01(0.56 + ribEdge * 0.28 + sheen * 0.26));
+            } else {
+              const underLidShadow = (!isLid && y < 18.0) ? 0.20 : 0;
+              const gradX = 1 - Math.abs(x - 17.5) / 14.0;
+              const boxVal = clamp01(0.28 + gradX * 0.34 + (isLid ? 0.10 : 0) - underLidShadow + sheen * 0.34);
+              pixels[idx] = brandIdx(boxVal);
+            }
+          } else if (dBow <= 0.35 && y <= 12.2) {
+            const bowVal = dKnot <= 0.2
+              ? clamp01(0.74 + 0.26 * breath)
+              : clamp01(0.48 + (1 - clamp01((dBow + 1.18) / 1.5)) * 0.34 + sheen * 0.24);
+            pixels[idx] = hiIdx(bowVal);
+          }
+        }
+      }
+    } else if (iconKind === 'tree') {
+      const cx = 17.5;
+      const ornaments = [
+        { x: 15.2, y: 13.0, phase: 0.0 },
+        { x: 20.2, y: 17.8, phase: 0.35 },
+        { x: 13.2, y: 23.2, phase: 0.65 },
+        { x: 21.6, y: 24.0, phase: 0.85 }
+      ];
+
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const idx = y * W + x;
+
+          // Верхушка-звезда
+          const topStar = fourPointStarField(x, y, cx, 4.8, 5.2 * (0.78 + 0.22 * breath), 5.2 * (0.78 + 0.22 * breath));
+          if (topStar > 0.04) {
+            pixels[idx] = hiIdx(clamp01(0.42 + (topStar / 0.48) * 0.58));
+            continue;
+          }
+
+          // Проверка 3 ярусов хвои
+          const dx = Math.abs(x - cx);
+          let inPine = false;
+          let onSnowRim = false;
+          let tierLight = 0.5;
+
+          const tiers = [
+            { y0: 5.6, y1: 13.8, w0: 0.9, w1: 6.8 },
+            { y0: 11.2, y1: 20.6, w0: 1.6, w1: 9.6 },
+            { y0: 17.2, y1: 27.8, w0: 2.2, w1: 12.2 }
+          ];
+
+          for (let t = 0; t < tiers.length; t++) {
+            const tr = tiers[t];
+            if (y >= tr.y0 && y <= tr.y1 + 0.8) {
+              const prog = clamp01((y - tr.y0) / (tr.y1 - tr.y0));
+              const hw = tr.w0 + prog * (tr.w1 - tr.w0);
+              const scallop = tr.y1 + 0.75 * Math.cos(clamp01(dx / Math.max(1, hw)) * Math.PI * 0.5);
+              if (dx <= hw && y <= scallop) {
+                inPine = true;
+                tierLight = 0.22 + (1 - dx / Math.max(1.2, hw)) * 0.42 + (1 - prog) * 0.16;
+                if (y >= scallop - 1.55 && dx >= hw * 0.36) {
+                  onSnowRim = true;
+                }
+                break;
+              }
+            }
+          }
+
+          if (inPine) {
+            // Мерцающие ёлочные шарики поверх хвои
+            let hitOrn = false;
+            for (let o = 0; o < ornaments.length; o++) {
+              const orn = ornaments[o];
+              const od = Math.sqrt((x - orn.x) * (x - orn.x) + (y - orn.y) * (y - orn.y));
+              if (od <= 2.05) {
+                const op = 0.50 + 0.50 * (0.5 - 0.5 * Math.cos(theta - orn.phase * Math.PI * 2));
+                const core = clamp01(1 - od / 2.15);
+                pixels[idx] = (o % 2 === 0)
+                  ? brandIdx(clamp01(0.45 + core * 0.35 + op * 0.25))
+                  : hiIdx(clamp01(0.42 + core * 0.36 + op * 0.26));
+                hitOrn = true;
+                break;
+              }
+            }
+            if (hitOrn) continue;
+
+            if (onSnowRim) {
+              pixels[idx] = frostIdx(0.76 + 0.20 * breath);
+            } else {
+              pixels[idx] = pineIdx(clamp01(tierLight + 0.08 * breath));
+            }
+          } else if (y >= 27.6 && y <= 31.8 && dx <= 2.1) {
+            // Ствол
+            pixels[idx] = brandIdx(0.18 + (1 - dx / 2.4) * 0.16);
+          }
+        }
+      }
+    } else {
+      // 'bauble': ёлочный шар с металлическим колпачком, снежным поясом и бликом
+      const cx = 17.2;
+      const cy = 20.6;
+      const R = 11.2;
+      const specShiftX = -3.6 + 2.4 * Math.sin(theta);
+      const specShiftY = -3.8 + 1.2 * Math.cos(theta);
+
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const idx = y * W + x;
+
+          // Маленькая искорка справа сверху
+          const spk = fourPointStarField(x, y, 30.2, 8.2, 4.6 * (0.70 + 0.30 * breathAlt), 4.6 * (0.70 + 0.30 * breathAlt));
+          if (spk > 0.05) {
+            pixels[idx] = hiIdx(clamp01(spk / 0.48));
+            continue;
+          }
+
+          // Колечко и колпачок подвеса
+          const ringD = Math.abs(Math.sqrt((x - cx) * (x - cx) + (y - 5.2) * (y - 5.2)) - 2.0) - 0.85;
+          const capD = sdRoundBox(x, y, cx, 8.3, 3.3, 1.55, 0.75);
+
+          const dx = x - cx;
+          const dy = y - cy;
+          const r = Math.sqrt(dx * dx + dy * dy);
+
+          if (r <= R + 0.35) {
+            const nz = Math.sqrt(Math.max(0.02, 1 - Math.min(1, (r * r) / (R * R))));
+            const nx = dx / R;
+            const ny = dy / R;
+            const diffLight = clamp01(-0.42 * nx - 0.52 * ny + 0.74 * nz);
+
+            const sdx = dx - specShiftX;
+            const sdy = dy - specShiftY;
+            const spec = Math.exp(-(sdx * sdx + sdy * sdy) / 6.5) * (0.65 + 0.35 * breath);
+
+            // Морозный геометрический пояс по экватору шара
+            if (Math.abs(dy) <= 2.55) {
+              const bandEdge = Math.abs(dy) >= 2.0;
+              const cellX = Math.abs(((dx + 30) % 5.0) - 2.5);
+              const isDiamond = (cellX + Math.abs(dy) * 0.92) <= 2.15;
+              if (bandEdge || isDiamond) {
+                pixels[idx] = frostIdx(clamp01(0.55 + diffLight * 0.30 + spec * 0.28));
+              } else {
+                pixels[idx] = brandIdx(clamp01(0.26 + diffLight * 0.42 + spec * 0.30));
+              }
+            } else {
+              const rim = (1 - nz) * 0.16;
+              pixels[idx] = brandIdx(clamp01(0.14 + diffLight * 0.56 + rim + spec * 0.46));
+            }
+          } else if (capD <= 0.3) {
+            const capShade = 1 - Math.abs(dx) / 3.8;
+            pixels[idx] = hiIdx(clamp01(0.38 + capShade * 0.44 + 0.16 * breath));
+          } else if (ringD <= 0.25 && y <= 7.5) {
+            pixels[idx] = hiIdx(0.68 + 0.24 * breath);
+          }
+        }
+      }
+    }
+
+    encoder.addFrame(pixels);
+  }
+
+  return encoder.finish();
+}
+
 /* =========================================================================
    2. ДАТЫ ЛЕНТЫ КАЛЕНДАРЯ (-2..-1..0..+1..+2 ИЛИ -1..0..+1)
    ========================================================================= */
@@ -347,9 +1139,22 @@ function buildAdventDaysList() {
     : [-2, -1, 0, 1, 2];
 
   const fmt = stateAdvent.dateFormat;
-  const futureWord = fmt === 'ru' ? 'СКОРО' : (fmt === 'dot' ? '&#8226;&#8226;&#8226;' : 'SOON');
+  const isFestive = stateAdvent.subtype === 'festive';
+  const festiveMark = stateAdvent.festiveSnow === 'on' ? '&#10053;' : '&#10022;';
+
+  let futureWord = fmt === 'ru' ? 'СКОРО' : (fmt === 'dot' ? '&#8226;&#8226;&#8226;' : 'SOON');
+  if (isFestive) {
+    futureWord = fmt === 'ru'
+      ? `${festiveMark} СКОРО`
+      : (fmt === 'dot' ? `${festiveMark}` : `${festiveMark} SOON`);
+  }
+
   const defaultTodayWord = fmt === 'ru' ? 'СЕГОДНЯ' : 'TODAY';
   const rawTodayLabel = stateAdvent.todayLabel.trim() || defaultTodayWord;
+  const safeTodayText = escapeHtmlText(rawTodayLabel);
+  const todayBadgeHtml = isFestive
+    ? `${festiveMark}&nbsp;${safeTodayText}&nbsp;${festiveMark}`
+    : safeTodayText;
 
   return offsets.map(offset => {
     const dt = new Date(baseUtcMs + offset * dayMs);
@@ -375,7 +1180,7 @@ function buildAdventDaysList() {
       statusKind,
       mainText,
       subText,
-      todayBadgeText: escapeHtmlText(rawTodayLabel),
+      todayBadgeText: todayBadgeHtml,
       futureBadgeHtml: futureWord
     };
   });
@@ -415,11 +1220,16 @@ function saveAdventState() {
     speedKey: stateAdvent.speedKey,
     glowStyle: stateAdvent.glowStyle,
     thickness: stateAdvent.thickness,
+    festiveDecor: stateAdvent.festiveDecor,
+    festiveIcon: stateAdvent.festiveIcon,
+    festiveSnow: stateAdvent.festiveSnow,
     cdnUrls: {
       dayAura: stateAdvent.cdnUrls.dayAura,
       divider: stateAdvent.cdnUrls.divider,
       cardBorder: stateAdvent.cdnUrls.cardBorder,
-      sparkle: stateAdvent.cdnUrls.sparkle
+      sparkle: stateAdvent.cdnUrls.sparkle,
+      festiveGarland: stateAdvent.cdnUrls.festiveGarland,
+      festiveIcon: stateAdvent.cdnUrls.festiveIcon
     }
   });
 }
@@ -457,20 +1267,35 @@ function loadAdventState() {
     stateAdvent.glowStyle = sanitizeEnum(saved.glowStyle, VALID_GLOW_STYLES, 'conic');
     stateAdvent.thickness = sanitizeEnum(parseInt(saved.thickness, 10), VALID_THICKNESS, 2);
 
+    stateAdvent.festiveDecor = sanitizeEnum(saved.festiveDecor, VALID_FESTIVE_DECORS, 'lights');
+    stateAdvent.festiveIcon = sanitizeEnum(saved.festiveIcon, VALID_FESTIVE_ICONS, 'snowflake');
+    stateAdvent.festiveSnow = sanitizeEnum(saved.festiveSnow, VALID_FESTIVE_SNOW, 'on');
+
     if (saved.cdnUrls && typeof saved.cdnUrls === 'object') {
       stateAdvent.cdnUrls.dayAura = sanitizeUrl(saved.cdnUrls.dayAura);
       stateAdvent.cdnUrls.divider = sanitizeUrl(saved.cdnUrls.divider);
       stateAdvent.cdnUrls.cardBorder = sanitizeUrl(saved.cdnUrls.cardBorder);
       stateAdvent.cdnUrls.sparkle = sanitizeUrl(saved.cdnUrls.sparkle);
+      stateAdvent.cdnUrls.festiveGarland = sanitizeUrl(saved.cdnUrls.festiveGarland);
+      stateAdvent.cdnUrls.festiveIcon = sanitizeUrl(saved.cdnUrls.festiveIcon);
     }
   }
 
   seedDefaultCdnUrls(stateAdvent.cdnUrls, ADVENT_PRESETS.spirit);
 }
 
+/* === КОНЕЦ ЧАСТИ 1 === */
+
 /* =========================================================================
    4. СБОРКА ТАБЛИЧНОГО EMAIL HTML (GMAIL DARK MODE SAFE + 3/5 ДНЕЙ + УСЛОВИЯ)
    ========================================================================= */
+
+function getFestiveIconAlt(iconKind) {
+  if (iconKind === 'gift') return '🎁';
+  if (iconKind === 'tree') return '🎄';
+  if (iconKind === 'bauble') return '✨';
+  return '❄️';
+}
 
 function buildTimelineStripHtml(forPreview, paletteTokens) {
   const days = buildAdventDaysList();
@@ -478,12 +1303,20 @@ function buildTimelineStripHtml(forPreview, paletteTokens) {
   const sideWidthPct = is3Days ? 31 : 18;
   const todayWidthPct = is3Days ? 38 : 28;
   const isSpotlight = stateAdvent.subtype === 'spotlight';
+  const isFestive = stateAdvent.subtype === 'festive';
+  const hasDateSnow = isFestive && stateAdvent.festiveSnow === 'on';
   const pad = stateAdvent.thickness;
   const todayInnerRadius = Math.max(8, 12 - pad);
 
   const dayAuraUrl = forPreview
     ? (stateAdvent.assets.dayAura ? stateAdvent.assets.dayAura.dataUrl : '')
     : (stateAdvent.cdnUrls.dayAura.trim() || 'URL_GIF_ADVENT_DAY_140x140');
+
+  const pastBorderColor = hasDateSnow ? paletteTokens.frostMutedBorderHex : paletteTokens.pastBorderHex;
+  const futureBorderColor = hasDateSnow ? paletteTokens.frostFutureBorderHex : paletteTokens.futureBorderHex;
+  const futureBadgeColor = isFestive
+    ? (hasDateSnow ? paletteTokens.frostTextMutedHex : '#5E637A')
+    : '#505468';
 
   const cellsHtml = days.map(item => {
     const subLinePast = item.subText
@@ -500,7 +1333,7 @@ function buildTimelineStripHtml(forPreview, paletteTokens) {
       return `          <td width="${sideWidthPct}%" valign="middle" style="width: ${sideWidthPct}%; padding: 0 3px; vertical-align: middle;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate;">
               <tr>
-                <td align="center" bgcolor="${paletteTokens.pastBgHex}" style="padding: 7px 2px; background-color: ${paletteTokens.pastBgHex}; background-image: linear-gradient(${paletteTokens.pastBgHex}, ${paletteTokens.pastBgHex}); border: 1px solid ${paletteTokens.pastBorderHex}; border-radius: 10px;">
+                <td align="center" bgcolor="${paletteTokens.pastBgHex}" style="padding: 7px 2px; background-color: ${paletteTokens.pastBgHex}; background-image: linear-gradient(${paletteTokens.pastBgHex}, ${paletteTokens.pastBgHex}); border: 1px solid ${pastBorderColor}; border-radius: 10px;">
                   <div style="font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1; color: ${paletteTokens.pastCheckHex}; font-weight: 700; margin-bottom: 3px;">&#10003;</div>
                   <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '15px' : '13px'}; line-height: 1.15; color: #787C91; font-weight: 700;">${item.mainText}</div>${subLinePast}
                 </td>
@@ -525,11 +1358,27 @@ function buildTimelineStripHtml(forPreview, paletteTokens) {
           </td>`;
       }
 
+      if (isFestive && hasDateSnow) {
+        return `          <td width="${todayWidthPct}%" valign="middle" style="width: ${todayWidthPct}%; padding: 0 4px; vertical-align: middle;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate;">
+              <tr>
+                <td align="center" bgcolor="${paletteTokens.todayBgHex}" style="padding: 0; background-color: ${paletteTokens.todayBgHex}; background-image: linear-gradient(${paletteTokens.todayBgHex}, ${paletteTokens.todayBgHex}); border: 1.5px solid ${paletteTokens.accentHex}; border-radius: 12px; box-shadow: 0 0 16px ${paletteTokens.glowShadow}; overflow: hidden;">
+                  <div style="height: 3px; font-size: 0; line-height: 0; background-color: #EEF6FF; background-image: linear-gradient(90deg, ${paletteTokens.frostEdgeHex}, #FFFFFF, ${paletteTokens.frostEdgeHex}); border-radius: 10px 10px 0 0;">&nbsp;</div>
+                  <div style="padding: 8px 4px 10px 4px;">
+                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.1; color: ${paletteTokens.accentHex}; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 3px;">${item.todayBadgeText}</div>
+                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '21px' : '17px'}; line-height: 1.1; color: #FFFFFF; font-weight: 900;">${item.mainText}</div>${subLineToday}
+                  </div>
+                </td>
+              </tr>
+            </table>
+          </td>`;
+      }
+
       return `          <td width="${todayWidthPct}%" valign="middle" style="width: ${todayWidthPct}%; padding: 0 4px; vertical-align: middle;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate;">
               <tr>
-                <td align="center" bgcolor="${paletteTokens.todayBgHex}" style="padding: 10px 4px; background-color: ${paletteTokens.todayBgHex}; background-image: linear-gradient(${paletteTokens.todayBgHex}, ${paletteTokens.todayBgHex}); border: 2px solid ${paletteTokens.accentHex}; border-radius: 12px; box-shadow: 0 0 16px ${paletteTokens.glowShadow};">
-                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.1; color: ${paletteTokens.accentHex}; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 3px;">${item.todayBadgeText}</div>
+                <td align="center" bgcolor="${paletteTokens.todayBgHex}" style="padding: 10px 4px; background-color: ${paletteTokens.todayBgHex}; background-image: linear-gradient(${paletteTokens.todayBgHex}, ${paletteTokens.todayBgHex}); border: ${isFestive ? '1.5px' : '2px'} solid ${paletteTokens.accentHex}; border-radius: 12px; box-shadow: 0 0 16px ${paletteTokens.glowShadow};">
+                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.1; color: ${paletteTokens.accentHex}; font-weight: 800; text-transform: uppercase; letter-spacing: ${isFestive ? '0.8px' : '1px'}; margin-bottom: 3px;">${item.todayBadgeText}</div>
                   <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '21px' : '17px'}; line-height: 1.1; color: #FFFFFF; font-weight: 900;">${item.mainText}</div>${subLineToday}
                 </td>
               </tr>
@@ -540,8 +1389,8 @@ function buildTimelineStripHtml(forPreview, paletteTokens) {
     return `          <td width="${sideWidthPct}%" valign="middle" style="width: ${sideWidthPct}%; padding: 0 3px; vertical-align: middle;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate;">
               <tr>
-                <td align="center" bgcolor="${paletteTokens.futureBgHex}" style="padding: 7px 2px; background-color: ${paletteTokens.futureBgHex}; background-image: linear-gradient(${paletteTokens.futureBgHex}, ${paletteTokens.futureBgHex}); border: 1px dashed ${paletteTokens.futureBorderHex}; border-radius: 10px;">
-                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: 8.5px; line-height: 1.15; color: #505468; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 3px;">${item.futureBadgeHtml}</div>
+                <td align="center" bgcolor="${paletteTokens.futureBgHex}" style="padding: 7px 2px; background-color: ${paletteTokens.futureBgHex}; background-image: linear-gradient(${paletteTokens.futureBgHex}, ${paletteTokens.futureBgHex}); border: 1px dashed ${futureBorderColor}; border-radius: 10px;">
+                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: 8.5px; line-height: 1.15; color: ${futureBadgeColor}; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 3px;">${item.futureBadgeHtml}</div>
                   <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '15px' : '13px'}; line-height: 1.15; color: #565A70; font-weight: 600;">${item.mainText}</div>${subLineFuture}
                 </td>
               </tr>
@@ -615,6 +1464,11 @@ function buildAdventEmailHtml(forPreview = false) {
   const bgRgb = hexToRgb(bgHex);
   const highlightRgb = hexToRgb(highlightHex);
 
+  const isSpotlight = stateAdvent.subtype === 'spotlight';
+  const isShowcase = stateAdvent.subtype === 'showcase';
+  const isFestive = stateAdvent.subtype === 'festive';
+  const festiveMark = stateAdvent.festiveSnow === 'on' ? '&#10053;' : '&#10022;';
+
   const paletteTokens = {
     accentHex,
     bgHex,
@@ -626,6 +1480,15 @@ function buildAdventEmailHtml(forPreview = false) {
     todayBgHex: rgbToHex(lerpColor(bgRgb, accentRgb, 0.14)),
     futureBgHex: rgbToHex(lerpColor(bgRgb, [7, 8, 12], 0.52)),
     futureBorderHex: rgbToHex(lerpColor(bgRgb, [255, 255, 255], 0.13)),
+    frostEdgeHex: rgbToHex(lerpColor([198, 224, 252], accentRgb, 0.16)),
+    frostMutedBorderHex: rgbToHex(lerpColor(bgRgb, [186, 218, 252], 0.22)),
+    frostFutureBorderHex: rgbToHex(lerpColor(bgRgb, [176, 210, 248], 0.20)),
+    frostTextMutedHex: '#6E7D98',
+    frostAccentHex: rgbToHex(lerpColor([190, 220, 252], accentRgb, 0.42)),
+    festiveCardBorder: rgbaString(lerpColor(accentRgb, [214, 234, 255], 0.30), 0.52),
+    festiveBadgeBg: rgbaString(accentRgb, 0.10),
+    festiveBadgeBorder: rgbaString(lerpColor(accentRgb, [218, 236, 255], 0.34), 0.40),
+    festiveRuleColor: rgbToHex(lerpColor(bgRgb, [202, 224, 250], 0.18)),
     glowShadow: rgbaString(accentRgb, 0.22),
     glowShadowStrong: rgbaString(accentRgb, 0.30),
     cardStaticBorder: rgbaString(accentRgb, 0.48),
@@ -641,17 +1504,42 @@ function buildAdventEmailHtml(forPreview = false) {
   const safeSubtitle = escapeHtmlText(stateAdvent.offerSubtitle.trim());
   const safePromo = escapeHtmlText(stateAdvent.promoCode.trim());
 
-  const isSpotlight = stateAdvent.subtype === 'spotlight';
   const pad = stateAdvent.thickness;
-  const innerRadius = isSpotlight ? 15 : Math.max(10, 16 - pad);
-
-  const spkUrl = forPreview
-    ? (stateAdvent.assets.sparkle ? stateAdvent.assets.sparkle.dataUrl : '')
-    : (stateAdvent.cdnUrls.sparkle.trim() || 'URL_GIF_ADVENT_SPARKLE_36x36');
+  const innerRadius = isShowcase ? Math.max(10, 16 - pad) : 15;
 
   let badgeBlockHtml = '';
-  if (safeBadge) {
-    if (!isSpotlight) {
+  if (isFestive) {
+    const festiveIconUrl = forPreview
+      ? (stateAdvent.assets.festiveIcon ? stateAdvent.assets.festiveIcon.dataUrl : '')
+      : (stateAdvent.cdnUrls.festiveIcon.trim() || 'URL_GIF_ADVENT_FESTIVE_ICON_36x36');
+    const festiveIconAlt = getFestiveIconAlt(stateAdvent.festiveIcon);
+
+    if (safeBadge) {
+      badgeBlockHtml = `              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto 8px auto; border-collapse: separate; background-color: ${paletteTokens.festiveBadgeBg}; border: 1px solid ${paletteTokens.festiveBadgeBorder}; border-radius: 999px;">
+                <tr>
+                  <td valign="middle" style="padding: 4px 6px 4px 10px; font-size: 0; line-height: 0;">
+                    <img src="${festiveIconUrl}" width="18" height="18" alt="${festiveIconAlt}" style="display: block; width: 18px; min-width: 18px; max-width: 18px; height: 18px; border: 0;" />
+                  </td>
+                  <td valign="middle" style="padding: 4px 12px 4px 0; font-family:'Roboto',Arial,sans-serif; font-size: 10.5px; line-height: 1.2; color: ${highlightHex}; font-weight: 800; text-transform: uppercase; letter-spacing: 1.5px;">
+                    ${safeBadge}
+                  </td>
+                </tr>
+              </table>\n`;
+    } else {
+      badgeBlockHtml = `              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto 6px auto; border-collapse: separate;">
+                <tr>
+                  <td align="center" valign="middle" style="font-size: 0; line-height: 0;">
+                    <img src="${festiveIconUrl}" width="18" height="18" alt="${festiveIconAlt}" style="display: block; width: 18px; min-width: 18px; max-width: 18px; height: 18px; border: 0;" />
+                  </td>
+                </tr>
+              </table>\n`;
+    }
+  } else if (safeBadge) {
+    if (isShowcase) {
+      const spkUrl = forPreview
+        ? (stateAdvent.assets.sparkle ? stateAdvent.assets.sparkle.dataUrl : '')
+        : (stateAdvent.cdnUrls.sparkle.trim() || 'URL_GIF_ADVENT_SPARKLE_36x36');
+
       badgeBlockHtml = `              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto 6px auto; border-collapse: separate;">
                 <tr>
                   <td valign="middle" style="padding-right: 5px; font-size: 0; line-height: 0;">
@@ -671,11 +1559,15 @@ function buildAdventEmailHtml(forPreview = false) {
     ? `\n              <div style="font-family:'Roboto',Arial,sans-serif; font-size: 13.5px; line-height: 1.45; color: #C2C4D2; margin-top: 6px;">${safeSubtitle}</div>`
     : '';
 
+  const promoPrefixHtml = isFestive
+    ? `<span style="color: ${paletteTokens.frostAccentHex}; margin-right: 4px;">${festiveMark}</span>`
+    : '';
+
   const promoBlockHtml = safePromo
     ? `\n              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 12px auto 0 auto; border-collapse: separate; background-color: ${paletteTokens.promoPillBg}; border: 1px dashed ${paletteTokens.promoPillBorder}; border-radius: 8px;">
                 <tr>
                   <td valign="middle" style="padding: 6px 8px 6px 14px; font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1.1; color: #9497AC; text-transform: uppercase; letter-spacing: 0.8px;">
-                    Code:
+                    ${promoPrefixHtml}Code:
                   </td>
                   <td valign="middle" style="padding: 6px 14px 6px 0; font-family:'Roboto',Arial,sans-serif; font-size: 17px; line-height: 1.1; color: ${highlightHex}; font-weight: 800; letter-spacing: 1.4px;">
                     ${safePromo}
@@ -696,15 +1588,49 @@ function buildAdventEmailHtml(forPreview = false) {
               <img src="${divUrl}" width="480" height="2" alt="" style="display: block; width: 100%; max-width: 480px; height: 2px; border: 0;" />
             </td>
           </tr>`;
+  } else if (isFestive && conditionsRowHtml) {
+    dividerBetweenOfferAndTerms = `          <tr>
+            <td align="center" style="padding: 0 18px 2px 18px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%;">
+                <tr>
+                  <td width="46%" valign="middle" style="font-size: 0; line-height: 0;">
+                    <div style="height: 1px; background-color: ${paletteTokens.festiveRuleColor}; font-size: 0; line-height: 0;">&nbsp;</div>
+                  </td>
+                  <td width="8%" align="center" valign="middle" style="padding: 0 6px; font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1; color: ${paletteTokens.frostAccentHex};">
+                    ${festiveMark}
+                  </td>
+                  <td width="46%" valign="middle" style="font-size: 0; line-height: 0;">
+                    <div style="height: 1px; background-color: ${paletteTokens.festiveRuleColor}; font-size: 0; line-height: 0;">&nbsp;</div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>`;
   } else if (conditionsRowHtml) {
     dividerBetweenOfferAndTerms = `          <tr>
             <td height="1" bgcolor="#34364E" style="height: 1px; font-size: 0; line-height: 0; background-color: #34364E;">&nbsp;</td>
           </tr>`;
   }
 
+  let festiveTopGarlandRowHtml = '';
+  if (isFestive) {
+    const garlandUrl = forPreview
+      ? (stateAdvent.assets.festiveGarland ? stateAdvent.assets.festiveGarland.dataUrl : '')
+      : (stateAdvent.cdnUrls.festiveGarland.trim() || 'URL_GIF_ADVENT_FESTIVE_TOP_480x18');
+
+    festiveTopGarlandRowHtml = `          <tr>
+            <td align="center" bgcolor="${bgHex}" height="18" style="font-size: 0; line-height: 0; background-color: ${bgHex}; background-image: linear-gradient(${bgHex}, ${bgHex}); border-radius: ${innerRadius}px ${innerRadius}px 0 0;">
+              <img src="${garlandUrl}" width="480" height="18" alt="" style="display: block; width: 100%; max-width: 480px; height: 18px; border: 0;" />
+            </td>
+          </tr>\n`;
+  }
+
+  const mainCellPad = isFestive ? '8px 16px 15px 16px' : '18px 16px 16px 16px';
+  const mainCellRadiusStyle = isFestive ? '' : ` border-radius: ${innerRadius}px ${innerRadius}px 0 0;`;
+
   const offerInnerTable = `        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${bgHex}" style="width: 100%; background-color: ${bgHex}; background-image: linear-gradient(${bgHex}, ${bgHex});">
-          <tr>
-            <td align="center" style="padding: 18px 16px 16px 16px; border-radius: ${innerRadius}px ${innerRadius}px 0 0;">
+${festiveTopGarlandRowHtml}          <tr>
+            <td align="center" style="padding: ${mainCellPad};${mainCellRadiusStyle}">
 ${badgeBlockHtml}              <div style="font-family:'Roboto',Arial,sans-serif; font-size: 22px; line-height: 1.25; color: ${titleHex}; font-weight: 900; letter-spacing: 0.3px;">${safeTitle}</div>${subtitleBlockHtml}${promoBlockHtml}
             </td>
           </tr>
@@ -712,8 +1638,9 @@ ${dividerBetweenOfferAndTerms}${conditionsRowHtml ? '\n' + conditionsRowHtml : '
         </table>`;
 
   let offerCardOuterTd = '';
-  if (isSpotlight) {
-    offerCardOuterTd = `    <td bgcolor="${bgHex}" style="padding: 0; background-color: ${bgHex}; background-image: linear-gradient(${bgHex}, ${bgHex}); border: 1px solid ${paletteTokens.cardStaticBorder}; border-radius: 16px; box-shadow: 0 0 24px ${paletteTokens.glowShadow}; overflow: hidden;">
+  if (isSpotlight || isFestive) {
+    const outerBorderColor = isFestive ? paletteTokens.festiveCardBorder : paletteTokens.cardStaticBorder;
+    offerCardOuterTd = `    <td bgcolor="${bgHex}" style="padding: 0; background-color: ${bgHex}; background-image: linear-gradient(${bgHex}, ${bgHex}); border: 1px solid ${outerBorderColor}; border-radius: 16px; box-shadow: 0 0 24px ${paletteTokens.glowShadow}; overflow: hidden;">
       <div style="border-radius: 15px; overflow: hidden;">
 ${offerInnerTable}
       </div>
@@ -730,6 +1657,22 @@ ${offerInnerTable}
     </td>`;
   }
 
+  const connectorRowHtml = isFestive
+    ? `  <tr>
+    <td align="center" style="padding: 2px 0 3px 0; font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 12px; color: ${accentHex}; letter-spacing: 3px;">
+      <span style="color: ${paletteTokens.frostAccentHex}; font-size: 8px;">&#8226;</span>${festiveMark}<span style="color: ${paletteTokens.frostAccentHex}; font-size: 8px;">&#8226;</span>
+    </td>
+  </tr>`
+    : `  <tr>
+    <td align="center" style="padding: 0; font-size: 0; line-height: 0;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto;">
+        <tr>
+          <td width="2" height="10" bgcolor="${accentHex}" style="width: 2px; height: 10px; background-color: ${accentHex}; font-size: 0; line-height: 0;">&nbsp;</td>
+        </tr>
+      </table>
+    </td>
+  </tr>`;
+
   const transparentSpacerRow = (effectiveWrap === 'table' && bottomPad > 0)
     ? `\n  <tr>\n    <td height="${bottomPad}" style="font-size: 0; line-height: 0; height: ${bottomPad}px;">&nbsp;</td>\n  </tr>`
     : '';
@@ -742,15 +1685,7 @@ ${timelineHtml}
     </td>
   </tr>
   <!-- СВЯЗУЮЩИЙ ИНДИКАТОР АКТИВНОГО ДНЯ -->
-  <tr>
-    <td align="center" style="padding: 0; font-size: 0; line-height: 0;">
-      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto;">
-        <tr>
-          <td width="2" height="10" bgcolor="${accentHex}" style="width: 2px; height: 10px; background-color: ${accentHex}; font-size: 0; line-height: 0;">&nbsp;</td>
-        </tr>
-      </table>
-    </td>
-  </tr>
+${connectorRowHtml}
   <!-- КАРТОЧКА СЕГОДНЯШНЕГО ОФФЕРА И УСЛОВИЙ -->
   <tr>
 ${offerCardOuterTd}
@@ -759,7 +1694,9 @@ ${offerCardOuterTd}
 
   if (forPreview) return core480Table;
 
-  const subtypeLabel = isSpotlight ? 'СИЯНИЕ ДАТЫ' : 'ВИТРИНА ОФФЕРА';
+  const subtypeLabel = isSpotlight
+    ? 'СИЯНИЕ ДАТЫ'
+    : (isFestive ? 'FESTIVE' : 'ВИТРИНА ОФФЕРА');
   const wrapComment = effectiveWrap === 'trtd'
     ? `<!-- АДВЕНТ-КАЛЕНДАРЬ: ${subtypeLabel} (С <tr><td>) -->`
     : `<!-- АДВЕНТ-КАЛЕНДАРЬ: ${subtypeLabel} (БЕЗ <tr><td>) -->`;
@@ -777,7 +1714,7 @@ ${indentBlock(core480Table, 4)}
 }
 
 /* =========================================================================
-   5. РЕНДЕР ПРЕВЬЮ, КАРТОЧЕК GIF (>100 КБ КОНТРОЛЬ) И HTML-КОДА
+   5. РЕНДЕР ПРЕВЬЮ, КАРТОЧЕК GIF (<100 КБ КОНТРОЛЬ) И HTML-КОДА
    ========================================================================= */
 
 function rebuildAdventGifsAndRender() {
@@ -794,7 +1731,9 @@ function rebuildAdventGifsAndRender() {
     const profile = getSpeedProfile(stateAdvent.speedKey);
     const anim = {
       frameCount: profile.frames,
-      glowStyle: stateAdvent.glowStyle
+      glowStyle: stateAdvent.glowStyle,
+      festiveDecor: stateAdvent.festiveDecor,
+      festiveIcon: stateAdvent.festiveIcon
     };
 
     if (stateAdvent.subtype === 'spotlight') {
@@ -814,6 +1753,27 @@ function rebuildAdventGifsAndRender() {
       );
       stateAdvent.assets.cardBorder = null;
       stateAdvent.assets.sparkle = null;
+      stateAdvent.assets.festiveGarland = null;
+      stateAdvent.assets.festiveIcon = null;
+    } else if (stateAdvent.subtype === 'festive') {
+      const garlandBytes = generateAdventFestiveGarland480x18Gif(colors, anim);
+      const iconBytes = generateAdventFestiveIcon36Gif(colors, anim);
+      stateAdvent.assets.festiveGarland = createManagedGifAsset(
+        garlandBytes,
+        `advent-festive-${stateAdvent.festiveDecor}-480x18.gif`,
+        '480×18',
+        'advent'
+      );
+      stateAdvent.assets.festiveIcon = createManagedGifAsset(
+        iconBytes,
+        `advent-festive-${stateAdvent.festiveIcon}-36x36.gif`,
+        '36×36 → 18×18',
+        'advent'
+      );
+      stateAdvent.assets.dayAura = null;
+      stateAdvent.assets.divider = null;
+      stateAdvent.assets.cardBorder = null;
+      stateAdvent.assets.sparkle = null;
     } else {
       const borderBytes = generatePerimeterShimmerGif(200, 200, 6, 8, colors, anim);
       const spkBytes = generateAdventSparkle36Gif(colors, anim);
@@ -831,6 +1791,8 @@ function rebuildAdventGifsAndRender() {
       );
       stateAdvent.assets.dayAura = null;
       stateAdvent.assets.divider = null;
+      stateAdvent.assets.festiveGarland = null;
+      stateAdvent.assets.festiveIcon = null;
     }
 
     updateAdventUiViews(true);
@@ -894,6 +1856,54 @@ function renderAdventAssetCards() {
             <input type="text" data-adv-cdn="divider" value="${escapeHtmlText(stateAdvent.cdnUrls.divider)}" placeholder="CDN URL светового разделителя (https://...gif)" class="adv-cdn-input mono w-full h-8 px-3 text-xs rounded-lg bg-[#101116] border border-[#1F212B] text-white placeholder-[#555869] focus:outline-none focus:border-[#3B82F6]" />
           </div>
           <a href="${div.blobUrl}" download="${escapeHtmlText(div.filename)}" class="inline-flex items-center justify-center px-3.5 h-8 rounded-lg bg-[#F4F4F6] hover:bg-white text-[#09090B] font-semibold text-xs transition shrink-0">
+            Скачать .gif
+          </a>
+        </div>
+      </div>`;
+  } else if (stateAdvent.subtype === 'festive') {
+    const garland = stateAdvent.assets.festiveGarland;
+    const icon = stateAdvent.assets.festiveIcon;
+    if (!garland || !icon) return;
+    updateAssetSummary(descEl, [garland, icon]);
+
+    const garlandBorderCls = garland.isOverLimit ? 'border-[#F59E0B]/40' : 'border-[#1B1D26]';
+    const iconBorderCls = icon.isOverLimit ? 'border-[#F59E0B]/40' : 'border-[#1B1D26]';
+
+    dlArea.innerHTML = `
+      <div class="space-y-2.5">
+        <div class="bg-[#090A0D] border ${garlandBorderCls} rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div class="flex items-center gap-3 sm:w-60 shrink-0">
+            <div class="w-10 h-10 rounded-lg border border-[#242735] overflow-hidden flex flex-col justify-between shrink-0" style="background-color: ${escapeHtmlText(stateAdvent.cardBgColor)};">
+              <img src="${garland.dataUrl}" alt="${escapeHtmlText(garland.filename)}" class="w-full h-[11px] object-cover object-top" />
+              <div class="pb-1.5 text-center text-[9px] font-bold text-white/75 mono">GIFT</div>
+            </div>
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-white mono truncate">${escapeHtmlText(garland.filename)}</div>
+              <div class="text-[11px] text-[#6C7082] mono mt-0.5">${escapeHtmlText(garland.dims)} • ${formatAssetSizeHtml(garland)}</div>
+            </div>
+          </div>
+          <div class="flex-1 min-w-0">
+            <input type="text" data-adv-cdn="festiveGarland" value="${escapeHtmlText(stateAdvent.cdnUrls.festiveGarland)}" placeholder="CDN URL праздничной шапки 480×18 (https://...gif)" class="adv-cdn-input mono w-full h-8 px-3 text-xs rounded-lg bg-[#101116] border border-[#1F212B] text-white placeholder-[#555869] focus:outline-none focus:border-[#3B82F6]" />
+          </div>
+          <a href="${garland.blobUrl}" download="${escapeHtmlText(garland.filename)}" class="inline-flex items-center justify-center px-3.5 h-8 rounded-lg bg-[#F4F4F6] hover:bg-white text-[#09090B] font-semibold text-xs transition shrink-0">
+            Скачать .gif
+          </a>
+        </div>
+
+        <div class="bg-[#090A0D] border ${iconBorderCls} rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div class="flex items-center gap-3 sm:w-60 shrink-0">
+            <div class="w-10 h-10 rounded-lg checkerboard border border-[#242735] flex items-center justify-center shrink-0">
+              <img src="${icon.dataUrl}" alt="${escapeHtmlText(icon.filename)}" class="w-5 h-5" />
+            </div>
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-white mono truncate">${escapeHtmlText(icon.filename)}</div>
+              <div class="text-[11px] text-[#6C7082] mono mt-0.5">${escapeHtmlText(icon.dims)} • ${formatAssetSizeHtml(icon)}</div>
+            </div>
+          </div>
+          <div class="flex-1 min-w-0">
+            <input type="text" data-adv-cdn="festiveIcon" value="${escapeHtmlText(stateAdvent.cdnUrls.festiveIcon)}" placeholder="CDN URL праздничной иконки 36×36 (https://...gif)" class="adv-cdn-input mono w-full h-8 px-3 text-xs rounded-lg bg-[#101116] border border-[#1F212B] text-white placeholder-[#555869] focus:outline-none focus:border-[#3B82F6]" />
+          </div>
+          <a href="${icon.blobUrl}" download="${escapeHtmlText(icon.filename)}" class="inline-flex items-center justify-center px-3.5 h-8 rounded-lg bg-[#F4F4F6] hover:bg-white text-[#09090B] font-semibold text-xs transition shrink-0">
             Скачать .gif
           </a>
         </div>
@@ -996,7 +2006,8 @@ function updateAdventUiViews(rebuildAssetCards = false) {
 
   const slot = document.getElementById('advPreviewSlot');
   const hasAssets = (stateAdvent.subtype === 'spotlight' && stateAdvent.assets.dayAura && stateAdvent.assets.divider)
-    || (stateAdvent.subtype === 'showcase' && stateAdvent.assets.cardBorder && stateAdvent.assets.sparkle);
+    || (stateAdvent.subtype === 'showcase' && stateAdvent.assets.cardBorder && stateAdvent.assets.sparkle)
+    || (stateAdvent.subtype === 'festive' && stateAdvent.assets.festiveGarland && stateAdvent.assets.festiveIcon);
 
   if (slot && hasAssets) {
     slot.innerHTML = buildAdventEmailHtml(true);
@@ -1030,6 +2041,33 @@ function syncMatchingAdventPresetChip() {
 }
 
 function syncAdventControlsFromState() {
+  const isFestive = stateAdvent.subtype === 'festive';
+
+  const festiveControls = document.getElementById('advFestiveControls');
+  if (festiveControls) {
+    festiveControls.classList.toggle('hidden', !isFestive);
+  }
+
+  const glowCol = document.getElementById('advGlowStyleCol');
+  if (glowCol) {
+    glowCol.classList.toggle('hidden', isFestive);
+  }
+
+  const thkCol = document.getElementById('advThkCol');
+  if (thkCol) {
+    thkCol.classList.toggle('hidden', isFestive);
+  }
+
+  const speedCol = document.getElementById('advSpeedCol');
+  if (speedCol) {
+    speedCol.className = isFestive ? 'sm:col-span-6' : 'sm:col-span-4';
+  }
+
+  const padCol = document.getElementById('advPadCol');
+  if (padCol) {
+    padCol.className = isFestive ? 'sm:col-span-6' : 'sm:col-span-2';
+  }
+
   const colorPairs = [
     ['advAccentPicker', 'advAccentHex', 'accentColor'],
     ['advShimmerPicker', 'advShimmerHex', 'shimmerColor'],
@@ -1084,6 +2122,9 @@ function syncAdventControlsFromState() {
   syncSegmentedGroup('.adv-style-btn', 'data-adv-style', stateAdvent.glowStyle, 'adv-style-btn rounded-[6px] text-xs font-medium transition cursor-pointer');
   syncSegmentedGroup('.adv-thk-btn', 'data-adv-thk', stateAdvent.thickness, 'adv-thk-btn rounded-[6px] text-xs font-medium transition cursor-pointer');
   syncSegmentedGroup('.adv-wrap-btn', 'data-adv-wrap', stateAdvent.wrapMode, 'adv-wrap-btn px-3 py-1.5 rounded-[6px] text-xs font-medium transition cursor-pointer');
+  syncSegmentedGroup('.adv-festive-decor-btn', 'data-adv-decor', stateAdvent.festiveDecor, 'adv-festive-decor-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer');
+  syncSegmentedGroup('.adv-festive-icon-btn', 'data-adv-icon', stateAdvent.festiveIcon, 'adv-festive-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer');
+  syncSegmentedGroup('.adv-festive-snow-btn', 'data-adv-snow', stateAdvent.festiveSnow, 'adv-festive-snow-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer');
 
   highlightBgGroup('.adv-testbg-btn', 'data-adv-testbg', stateAdvent.previewEmailBg);
   syncMatchingAdventPresetChip();
@@ -1111,7 +2152,7 @@ function bindAdventEvents() {
   bindColorPair('advHighlightPicker', 'advHighlightHex', stateAdvent, 'highlightColor', () => {
     syncMatchingAdventPresetChip();
     updateAdventUiViews(false);
-    if (stateAdvent.subtype === 'showcase') {
+    if (stateAdvent.subtype === 'showcase' || stateAdvent.subtype === 'festive') {
       debouncedRebuildAdventGifs();
     }
   });
@@ -1199,6 +2240,33 @@ function bindAdventEvents() {
   bindTextField('advTerm3Label', 'term3Label', 24, false);
   bindTextField('advTerm3Val', 'term3Value', 24, false);
   bindTextField('advTermsNoteInput', 'termsNote', 140, false);
+
+  // Festive: верхний декор, иконка и режим снега дат
+  document.querySelectorAll('.adv-festive-decor-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      debouncedRebuildAdventGifs.cancel();
+      stateAdvent.festiveDecor = sanitizeEnum(btn.getAttribute('data-adv-decor'), VALID_FESTIVE_DECORS, 'lights');
+      syncAdventControlsFromState();
+      rebuildAdventGifsAndRender();
+    });
+  });
+
+  document.querySelectorAll('.adv-festive-icon-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      debouncedRebuildAdventGifs.cancel();
+      stateAdvent.festiveIcon = sanitizeEnum(btn.getAttribute('data-adv-icon'), VALID_FESTIVE_ICONS, 'snowflake');
+      syncAdventControlsFromState();
+      rebuildAdventGifsAndRender();
+    });
+  });
+
+  document.querySelectorAll('.adv-festive-snow-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      stateAdvent.festiveSnow = sanitizeEnum(btn.getAttribute('data-adv-snow'), VALID_FESTIVE_SNOW, 'on');
+      syncAdventControlsFromState();
+      updateAdventUiViews(false);
+    });
+  });
 
   // Скорость, стиль свечения, толщина, отступ снизу
   document.querySelectorAll('.adv-dur-btn').forEach(btn => {
@@ -1308,7 +2376,8 @@ export const adventTab = {
     debouncedRebuildAdventGifs.cancel();
     const nextSub = sanitizeEnum(sub, VALID_SUBTYPES, 'spotlight');
     const missingAssets = (nextSub === 'spotlight' && (!stateAdvent.assets.dayAura || !stateAdvent.assets.divider))
-      || (nextSub === 'showcase' && (!stateAdvent.assets.cardBorder || !stateAdvent.assets.sparkle));
+      || (nextSub === 'showcase' && (!stateAdvent.assets.cardBorder || !stateAdvent.assets.sparkle))
+      || (nextSub === 'festive' && (!stateAdvent.assets.festiveGarland || !stateAdvent.assets.festiveIcon));
     const changed = stateAdvent.subtype !== nextSub || missingAssets;
 
     stateAdvent.subtype = nextSub;
