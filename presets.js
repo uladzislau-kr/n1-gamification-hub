@@ -14,7 +14,11 @@ export const SUBTYPE_TITLES = {
   progress: {
     wave: 'Бегущий импульс',
     tip: 'Свечение острия',
-    festive: 'Festive'
+    plasma: 'Энергопоток'
+  },
+  advent: {
+    spotlight: 'Сияние даты',
+    showcase: 'Витрина оффера'
   }
 };
 
@@ -114,8 +118,7 @@ export const PROGRESS_PRESETS = {
     cdnUrls: {
       wave: '',
       tip: '',
-      festiveBar: '',
-      festiveTip: ''
+      plasma: ''
     }
   },
   spirit: {
@@ -127,8 +130,7 @@ export const PROGRESS_PRESETS = {
     cdnUrls: {
       wave: '',
       tip: '',
-      festiveBar: '',
-      festiveTip: ''
+      plasma: ''
     }
   },
   crimson: {
@@ -140,8 +142,7 @@ export const PROGRESS_PRESETS = {
     cdnUrls: {
       wave: '',
       tip: '',
-      festiveBar: '',
-      festiveTip: ''
+      plasma: ''
     }
   },
   emerald: {
@@ -153,8 +154,7 @@ export const PROGRESS_PRESETS = {
     cdnUrls: {
       wave: '',
       tip: '',
-      festiveBar: '',
-      festiveTip: ''
+      plasma: ''
     }
   },
   cyber: {
@@ -166,14 +166,105 @@ export const PROGRESS_PRESETS = {
     cdnUrls: {
       wave: '',
       tip: '',
-      festiveBar: '',
-      festiveTip: ''
+      plasma: ''
     }
   }
 };
 
 /* =========================================================================
-   3. ХЕЛПЕРЫ ПРИМЕНЕНИЯ ПОСТОЯННЫХ CDN-ССЫЛОК ИЗ ПРЕСЕТОВ
+   3. ПРЕСЕТЫ АДВЕНТ-КАЛЕНДАРЯ (tab-advent.js)
+   ========================================================================= */
+
+export const ADVENT_PRESETS = {
+  spirit: {
+    name: 'Spirit',
+    dotColor: '#FCB853',
+    accentColor: '#FCB853',
+    shimmerColor: '#FFF7D6',
+    borderDarkColor: '#8C4A27',
+    cardBgColor: '#1A1A2E',
+    offerTitleColor: '#FFFFFF',
+    highlightColor: '#FCB853',
+    previewEmailBg: '#1B1B33',
+    cdnUrls: {
+      dayAura: '',
+      divider: '',
+      cardBorder: '',
+      sparkle: ''
+    }
+  },
+  n1: {
+    name: 'N1Bet',
+    dotColor: '#FF3324',
+    accentColor: '#FF3324',
+    shimmerColor: '#FFD2CC',
+    borderDarkColor: '#7A0B00',
+    cardBgColor: '#20202A',
+    offerTitleColor: '#FFFFFF',
+    highlightColor: '#FF3B24',
+    previewEmailBg: '#1A1A22',
+    cdnUrls: {
+      dayAura: '',
+      divider: '',
+      cardBorder: '',
+      sparkle: ''
+    }
+  },
+  crimson: {
+    name: 'Crimson',
+    dotColor: '#E11D48',
+    accentColor: '#E11D48',
+    shimmerColor: '#FFE4E6',
+    borderDarkColor: '#881337',
+    cardBgColor: '#1F1724',
+    offerTitleColor: '#FFFFFF',
+    highlightColor: '#FB7185',
+    previewEmailBg: '#1A1A22',
+    cdnUrls: {
+      dayAura: '',
+      divider: '',
+      cardBorder: '',
+      sparkle: ''
+    }
+  },
+  cyber: {
+    name: 'Cyber',
+    dotColor: '#A855F7',
+    accentColor: '#A855F7',
+    shimmerColor: '#F3E8FF',
+    borderDarkColor: '#4C1D95',
+    cardBgColor: '#19162B',
+    offerTitleColor: '#FFFFFF',
+    highlightColor: '#C084FC',
+    previewEmailBg: '#0F0F14',
+    cdnUrls: {
+      dayAura: '',
+      divider: '',
+      cardBorder: '',
+      sparkle: ''
+    }
+  },
+  emerald: {
+    name: 'Emerald',
+    dotColor: '#10B981',
+    accentColor: '#10B981',
+    shimmerColor: '#D1FAE5',
+    borderDarkColor: '#065F46',
+    cardBgColor: '#132226',
+    offerTitleColor: '#FFFFFF',
+    highlightColor: '#34D399',
+    previewEmailBg: '#0B132B',
+    cdnUrls: {
+      dayAura: '',
+      divider: '',
+      cardBorder: '',
+      sparkle: ''
+    }
+  }
+};
+
+/* =========================================================================
+   4. ХЕЛПЕРЫ ПРИМЕНЕНИЯ ПОСТОЯННЫХ CDN-ССЫЛОК ИЗ ПРЕСЕТОВ
    ========================================================================= */
 
 export function applyPresetCdnUrls(targetCdnUrls, presetCdnUrls, allPresetsMap) {
