@@ -18,7 +18,8 @@ export const SUBTYPE_TITLES = {
   },
   advent: {
     spotlight: 'Сияние даты',
-    showcase: 'Витрина оффера'
+    showcase: 'Витрина оффера',
+    festive: 'Festive'
   }
 };
 
@@ -190,7 +191,9 @@ export const ADVENT_PRESETS = {
       dayAura: '',
       divider: '',
       cardBorder: '',
-      sparkle: ''
+      sparkle: '',
+      festiveGarland: '',
+      festiveIcon: ''
     }
   },
   n1: {
@@ -207,7 +210,9 @@ export const ADVENT_PRESETS = {
       dayAura: '',
       divider: '',
       cardBorder: '',
-      sparkle: ''
+      sparkle: '',
+      festiveGarland: '',
+      festiveIcon: ''
     }
   },
   crimson: {
@@ -224,7 +229,9 @@ export const ADVENT_PRESETS = {
       dayAura: '',
       divider: '',
       cardBorder: '',
-      sparkle: ''
+      sparkle: '',
+      festiveGarland: '',
+      festiveIcon: ''
     }
   },
   cyber: {
@@ -241,7 +248,9 @@ export const ADVENT_PRESETS = {
       dayAura: '',
       divider: '',
       cardBorder: '',
-      sparkle: ''
+      sparkle: '',
+      festiveGarland: '',
+      festiveIcon: ''
     }
   },
   emerald: {
@@ -258,7 +267,9 @@ export const ADVENT_PRESETS = {
       dayAura: '',
       divider: '',
       cardBorder: '',
-      sparkle: ''
+      sparkle: '',
+      festiveGarland: '',
+      festiveIcon: ''
     }
   }
 };
