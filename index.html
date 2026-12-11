@@ -27,7 +27,7 @@
       font-family: 'JetBrains Mono', monospace;
     }
 
-    /* Prevent Tailwind preflight from collapsing fixed 22x22px table images in Email Preview */
+    /* Prevent Tailwind preflight from collapsing fixed table images in Email Preview */
     .email-preview-canvas img {
       max-width: none;
     }
@@ -242,11 +242,12 @@
               <span>Свечение острия</span>
             </button>
 
-            <button type="button" data-nav-module="progress" data-nav-sub="festive" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
-              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path d="M12 2v20M4.93 4.93l14.14 14.14M2 12h20M4.93 19.07L19.07 4.93"></path>
+            <button type="button" data-nav-module="progress" data-nav-sub="plasma" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 9.5c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 2.2-1.2 3-1.5"></path>
+                <path d="M3 14.5c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 2.2-1.2 3-1.5"></path>
               </svg>
-              <span>Festive</span>
+              <span>Энергопоток</span>
             </button>
           </div>
         </div>
@@ -301,7 +302,7 @@
       <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] p-5 space-y-5">
         <div class="flex items-center justify-between">
           <h2 class="text-[13px] font-semibold text-white">Настройки</h2>
-          <span id="durationLabel" class="mono text-[11px] text-[#6C7082]">6.0с</span>
+          <span id="durationLabel" class="mono text-[11px] text-[#6C7082]">5.4с</span>
         </div>
 
         <!-- Row 1: General Parameters -->
@@ -642,34 +643,6 @@
             </div>
           </div>
         </div>
-
-        <!-- Row 3: Festive Exclusive Controls (Shown only when Subtype == Festive) -->
-        <div id="festiveSubPanel" class="hidden pt-4 border-t border-[#181A22] grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <div class="flex items-center gap-1.5 mb-1.5">
-              <span class="text-xs text-[#9CA0B0]">Узор шкалы</span>
-              <span class="tip" data-tip="Бесшовный Retina-тайл 112×16 px (отображается 56×8 px через repeat-x) — подходит под любой процент выполнения.">?</span>
-            </div>
-            <div class="grid grid-cols-3 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
-              <button type="button" data-festive-pattern="garland_snow" class="fest-pat-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer truncate px-1.5">Гирлянда</button>
-              <button type="button" data-festive-pattern="candy_gold" class="fest-pat-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer truncate px-1.5">Карамель</button>
-              <button type="button" data-festive-pattern="snow_sparkle" class="fest-pat-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer truncate px-1.5">Снег и мишура</button>
-            </div>
-          </div>
-
-          <div>
-            <div class="flex items-center gap-1.5 mb-1.5">
-              <span class="text-xs text-[#9CA0B0]">Атрибут на острие</span>
-              <span class="tip tip-right" data-tip="Прозрачный GIF 44×44 px (выводится 22×22 px) на стыке заполненной шкалы и трека. Антиалиасинг краёв адаптируется под тестовый фон письма.">?</span>
-            </div>
-            <div class="grid grid-cols-4 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
-              <button type="button" data-festive-tip="gift" class="fest-tip-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Подарок</button>
-              <button type="button" data-festive-tip="star" class="fest-tip-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Звезда</button>
-              <button type="button" data-festive-tip="snowflake" class="fest-tip-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Снежинка</button>
-              <button type="button" data-festive-tip="none" class="fest-tip-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Нет</button>
-            </div>
-          </div>
-        </div>
       </section>
 
       <!-- STEP 2: PREVIEW (STRICTLY BETWEEN SETTINGS AND GIF DOWNLOAD) -->
@@ -677,7 +650,7 @@
         <div class="px-5 py-3 border-b border-[#1C1E26] flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2">
             <h2 class="text-[13px] font-semibold text-white">Превью</h2>
-            <span class="tip" data-tip="Тестовый фон проверяет портируемость прогресс-бара и сглаживание контура новогодней иконки. В экспортируемый HTML-код фон не попадает.">?</span>
+            <span class="tip" data-tip="Тестовый фон служит только для проверки контраста и портируемости прогресс-бара. В экспортируемый HTML-код фон не попадает.">?</span>
           </div>
 
           <div class="flex flex-wrap items-center gap-1">
