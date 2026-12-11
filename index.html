@@ -26,6 +26,9 @@
     .mono {
       font-family: 'JetBrains Mono', monospace;
     }
+    input[type="date"] {
+      color-scheme: dark;
+    }
 
     /* Prevent Tailwind preflight from collapsing fixed table images in Email Preview */
     .email-preview-canvas img {
@@ -248,6 +251,32 @@
                 <path d="M3 14.5c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 2.2-1.2 3-1.5"></path>
               </svg>
               <span>Энергопоток</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Group 3: Advent Calendar -->
+        <div>
+          <div class="px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#555869]">
+            Адвент-календарь
+          </div>
+          <div class="space-y-0.5">
+            <button type="button" data-nav-module="advent" data-nav-sub="spotlight" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="5" width="18" height="16" rx="2.5"></rect>
+                <line x1="8" y1="3" x2="8" y2="7"></line>
+                <line x1="16" y1="3" x2="16" y2="7"></line>
+                <circle cx="12" cy="14" r="2.5"></circle>
+              </svg>
+              <span>Сияние даты</span>
+            </button>
+
+            <button type="button" data-nav-module="advent" data-nav-sub="showcase" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="5" rx="1.5"></rect>
+                <rect x="3" y="11" width="18" height="9" rx="2.5"></rect>
+              </svg>
+              <span>Витрина оффера</span>
             </button>
           </div>
         </div>
@@ -754,6 +783,336 @@
       </section>
     </main>
 
+    <!-- ===================== MODULE 3: ADVENT CALENDAR ===================== -->
+    <main id="workspaceAdvent" class="hidden max-w-[920px] mx-auto px-4 sm:px-8 py-7 space-y-5">
+
+      <!-- Top Bar: Current Subtype Title + Brand Color Chips -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-1">
+        <div>
+          <div class="text-[11px] font-medium text-[#6C7082]">Адвент-календарь</div>
+          <h1 id="adventPageTitle" class="text-lg font-semibold text-white tracking-tight">Сияние даты</h1>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[11px] text-[#6C7082] mr-1">Пресеты:</span>
+          <button type="button" data-adv-preset="spirit" class="adv-preset-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[#2A2D3A] bg-[#161821] text-white transition cursor-pointer">
+            <span class="w-2 h-2 rounded-full" style="background:#FCB853;"></span>Spirit
+          </button>
+          <button type="button" data-adv-preset="n1" class="adv-preset-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[#1C1E26] bg-[#101116] text-[#9CA0B0] hover:text-white transition cursor-pointer">
+            <span class="w-2 h-2 rounded-full" style="background:#FF3324;"></span>N1
+          </button>
+          <button type="button" data-adv-preset="crimson" class="adv-preset-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[#1C1E26] bg-[#101116] text-[#9CA0B0] hover:text-white transition cursor-pointer">
+            <span class="w-2 h-2 rounded-full" style="background:#E11D48;"></span>Crimson
+          </button>
+          <button type="button" data-adv-preset="cyber" class="adv-preset-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[#1C1E26] bg-[#101116] text-[#9CA0B0] hover:text-white transition cursor-pointer">
+            <span class="w-2 h-2 rounded-full" style="background:#A855F7;"></span>Cyber
+          </button>
+          <button type="button" data-adv-preset="emerald" class="adv-preset-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[#1C1E26] bg-[#101116] text-[#9CA0B0] hover:text-white transition cursor-pointer">
+            <span class="w-2 h-2 rounded-full" style="background:#10B981;"></span>Emerald
+          </button>
+        </div>
+      </div>
+
+      <!-- STEP 1: SETTINGS (UNIFIED STRUCTURED CARD) -->
+      <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] p-5 space-y-5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <h2 class="text-[13px] font-semibold text-white">Настройки</h2>
+            <span id="advWindowBadge" class="mono text-[11px] px-2 py-0.5 rounded-md bg-[#161922] border border-[#232735] text-[#D4D7E3]">5 дней</span>
+          </div>
+          <span id="advDurationLabel" class="mono text-[11px] text-[#6C7082]">5.4с</span>
+        </div>
+
+        <!-- Row 1: Calendar Strip Controls (3/5 Days, Current Date, Format, Today Badge) -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+          <div class="sm:col-span-3">
+            <div class="flex items-center gap-1.5 mb-1.5">
+              <span class="text-xs text-[#9CA0B0]">Лента дней</span>
+              <span class="tip" data-tip="«5 дней» — текущий день в центре + 2 прошедших слева и 2 будущих справа. «3 дня» — компактный режим: вчера, сегодня и завтра.">?</span>
+            </div>
+            <div class="grid grid-cols-2 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-adv-days="5" class="adv-days-btn rounded-[6px] text-xs font-medium transition cursor-pointer">5 дней</button>
+              <button type="button" data-adv-days="3" class="adv-days-btn rounded-[6px] text-xs font-medium transition cursor-pointer">3 дня</button>
+            </div>
+          </div>
+
+          <div class="sm:col-span-3">
+            <label for="advDateInput" class="block text-xs text-[#9CA0B0] mb-1.5">Текущая дата</label>
+            <input type="date" id="advDateInput" value="2026-12-11" class="mono w-full h-9 px-2.5 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white focus:outline-none focus:border-[#3B82F6]" />
+          </div>
+
+          <div class="sm:col-span-3">
+            <label class="block text-xs text-[#9CA0B0] mb-1.5">Формат дат</label>
+            <div class="grid grid-cols-3 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-adv-fmt="en" class="adv-fmt-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">11 DEC</button>
+              <button type="button" data-adv-fmt="ru" class="adv-fmt-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">11 ДЕК</button>
+              <button type="button" data-adv-fmt="dot" class="adv-fmt-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">11.12</button>
+            </div>
+          </div>
+
+          <div class="sm:col-span-3">
+            <label for="advTodayLabelInput" class="block text-xs text-[#9CA0B0] mb-1.5">Метка дня</label>
+            <input type="text" id="advTodayLabelInput" value="TODAY" maxlength="14" placeholder="TODAY" class="w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white font-medium focus:outline-none focus:border-[#3B82F6]" />
+          </div>
+        </div>
+
+        <!-- Row 2: Today's Offer Main Info -->
+        <div class="pt-4 border-t border-[#181A22] space-y-3.5">
+          <div class="text-xs text-[#9CA0B0]">Сегодняшний оффер</div>
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
+            <div class="sm:col-span-3">
+              <label for="advBadgeInput" class="block text-[11px] text-[#7D8194] mb-1">Надзаголовок</label>
+              <input type="text" id="advBadgeInput" value="TODAY'S GIFT" maxlength="32" placeholder="TODAY'S GIFT" class="w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white font-medium focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+
+            <div class="sm:col-span-6">
+              <label for="advTitleInput" class="block text-[11px] text-[#7D8194] mb-1">Главный бонус дня</label>
+              <input type="text" id="advTitleInput" value="100% RELOAD + 75 FS" maxlength="48" placeholder="100% RELOAD + 75 FS" class="w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white font-semibold focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+
+            <div class="sm:col-span-3">
+              <div class="flex items-center gap-1.5 mb-1">
+                <label for="advPromoInput" class="text-[11px] text-[#7D8194]">Промокод</label>
+                <span class="tip tip-right" data-tip="Оставьте пустым, если оффер активируется без кода — плашка промокода автоматически скроется.">?</span>
+              </div>
+              <input type="text" id="advPromoInput" value="ADVENT11" maxlength="24" placeholder="Без кода" class="mono w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white font-medium tracking-wider focus:outline-none focus:border-[#3B82F6] uppercase" />
+            </div>
+
+            <div class="sm:col-span-12">
+              <label for="advSubtitleInput" class="block text-[11px] text-[#7D8194] mb-1">Описание оффера (игра / макс. сумма)</label>
+              <input type="text" id="advSubtitleInput" value="Up to $500 + Free Spins in Gates of Olympus" maxlength="90" placeholder="Опциональное описание оффера" class="w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 3: Offer Conditions (3 Key Columns + Fine-Print Note) -->
+        <div class="pt-4 border-t border-[#181A22] space-y-3.5">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs text-[#9CA0B0]">Условия оффера</span>
+            <span class="tip" data-tip="До 3 ключевых параметров в ряд (например: Min. Deposit, Wager, Valid) + строка правил внизу. Если очистить значение колонки, таблица автоматически перестроится под оставшиеся.">?</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="p-2.5 rounded-lg bg-[#090A0D] border border-[#1B1D26] space-y-1.5">
+              <input type="text" id="advTerm1Label" value="Min. Deposit" maxlength="24" placeholder="Метка 1" class="w-full text-[11px] bg-transparent text-[#8A8E9E] focus:text-white focus:outline-none" />
+              <input type="text" id="advTerm1Val" value="$30" maxlength="24" placeholder="Значение (пусто = скрыть)" class="mono w-full text-xs font-semibold bg-transparent text-white focus:outline-none" />
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-[#090A0D] border border-[#1B1D26] space-y-1.5">
+              <input type="text" id="advTerm2Label" value="Wager" maxlength="24" placeholder="Метка 2" class="w-full text-[11px] bg-transparent text-[#8A8E9E] focus:text-white focus:outline-none" />
+              <input type="text" id="advTerm2Val" value="x35" maxlength="24" placeholder="Значение (пусто = скрыть)" class="mono w-full text-xs font-semibold bg-transparent text-white focus:outline-none" />
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-[#090A0D] border border-[#1B1D26] space-y-1.5">
+              <input type="text" id="advTerm3Label" value="Valid" maxlength="24" placeholder="Метка 3" class="w-full text-[11px] bg-transparent text-[#8A8E9E] focus:text-white focus:outline-none" />
+              <input type="text" id="advTerm3Val" value="24 Hours" maxlength="24" placeholder="Значение (пусто = скрыть)" class="mono w-full text-xs font-semibold bg-transparent text-white focus:outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <input type="text" id="advTermsNoteInput" value="Activate code at deposit. Offer expires today at 23:59 UTC." maxlength="140" placeholder="Дополнительная строка условий внизу карточки (опционально)" class="w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-[#D4D7E3] focus:outline-none focus:border-[#3B82F6]" />
+          </div>
+        </div>
+
+        <!-- Row 4: Animation Speed, Glow Style, Border Thickness & Bottom Padding -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 pt-4 border-t border-[#181A22]">
+          <div class="sm:col-span-4">
+            <label class="block text-xs text-[#9CA0B0] mb-1.5">Скорость</label>
+            <div class="grid grid-cols-3 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-adv-speed-key="calm" class="adv-dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Спокойно</button>
+              <button type="button" data-adv-speed-key="mid" class="adv-dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Умеренно</button>
+              <button type="button" data-adv-speed-key="fast" class="adv-dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Динамично</button>
+            </div>
+          </div>
+
+          <div class="sm:col-span-4">
+            <label class="block text-xs text-[#9CA0B0] mb-1.5">Стиль свечения</label>
+            <div class="grid grid-cols-2 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-adv-style="conic" class="adv-style-btn rounded-[6px] text-xs font-medium transition cursor-pointer">Луч</button>
+              <button type="button" data-adv-style="shimmer" class="adv-style-btn rounded-[6px] text-xs font-medium transition cursor-pointer">Блик</button>
+            </div>
+          </div>
+
+          <div class="sm:col-span-2">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="text-[#9CA0B0]">Рамка</span>
+              <span id="advThicknessLabel" class="mono text-[11px] text-[#6C7082]">2px</span>
+            </div>
+            <div class="grid grid-cols-3 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-adv-thk="1" class="adv-thk-btn rounded-[6px] text-xs font-medium transition cursor-pointer">1</button>
+              <button type="button" data-adv-thk="2" class="adv-thk-btn rounded-[6px] text-xs font-medium transition cursor-pointer">2</button>
+              <button type="button" data-adv-thk="3" class="adv-thk-btn rounded-[6px] text-xs font-medium transition cursor-pointer">3</button>
+            </div>
+          </div>
+
+          <div class="sm:col-span-2">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="text-[#9CA0B0]">Отступ</span>
+              <div class="flex items-center gap-0.5">
+                <input type="number" id="advBottomPadNum" min="0" max="48" value="20" class="mono w-10 py-0.5 text-[11px] text-center rounded bg-[#090A0D] border border-[#1F212B] text-white focus:outline-none focus:border-[#3B82F6]" />
+              </div>
+            </div>
+            <div class="h-9 flex items-center">
+              <input type="range" id="advBottomPadRange" min="0" max="48" step="2" value="20" class="w-full cursor-pointer" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 5: Color Palette -->
+        <div class="pt-4 border-t border-[#181A22]">
+          <div class="text-xs text-[#9CA0B0] mb-3">Цвета</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="advAccentHex" class="text-xs text-[#C4C7D4] truncate">Акцент / Рамка</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="advAccentPicker" value="#FCB853" class="w-5 h-5" />
+                <input type="text" id="advAccentHex" value="#FCB853" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="advShimmerHex" class="text-xs text-[#C4C7D4] truncate">Блик свечения</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="advShimmerPicker" value="#FFF7D6" class="w-5 h-5" />
+                <input type="text" id="advShimmerHex" value="#FFF7D6" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="advDarkHex" class="text-xs text-[#C4C7D4] truncate">Тень рамки</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="advDarkPicker" value="#8C4A27" class="w-5 h-5" />
+                <input type="text" id="advDarkHex" value="#8C4A27" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="advCardBgHex" class="text-xs text-[#C4C7D4] truncate">Фон карточки</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="advCardBgPicker" value="#1A1A2E" class="w-5 h-5" />
+                <input type="text" id="advCardBgHex" value="#1A1A2E" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="advTitleColorHex" class="text-xs text-[#C4C7D4] truncate">Заголовок оффера</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="advTitleColorPicker" value="#FFFFFF" class="w-5 h-5" />
+                <input type="text" id="advTitleColorHex" value="#FFFFFF" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="advHighlightHex" class="text-xs text-[#C4C7D4] truncate">Код и условия</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="advHighlightPicker" value="#FCB853" class="w-5 h-5" />
+                <input type="text" id="advHighlightHex" value="#FCB853" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 2: PREVIEW (STRICTLY BETWEEN SETTINGS AND GIF DOWNLOAD) -->
+      <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] overflow-hidden">
+        <div class="px-5 py-3 border-b border-[#1C1E26] flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <h2 class="text-[13px] font-semibold text-white">Превью</h2>
+            <span class="tip" data-tip="Тестовый фон служит только для проверки контраста календаря и карточки оффера. В экспортируемый HTML-код внешний фон не попадает.">?</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1">
+            <button type="button" data-adv-testbg="#1B1B33" class="adv-testbg-btn px-2 py-1 rounded-md text-[11px] mono border transition cursor-pointer">#1B1B33</button>
+            <button type="button" data-adv-testbg="#1A1A22" class="adv-testbg-btn px-2 py-1 rounded-md text-[11px] mono border transition cursor-pointer">#1A1A22</button>
+            <button type="button" data-adv-testbg="#0F0F14" class="adv-testbg-btn px-2 py-1 rounded-md text-[11px] mono border transition cursor-pointer">#0F0F14</button>
+            <button type="button" data-adv-testbg="#0B132B" class="adv-testbg-btn px-2 py-1 rounded-md text-[11px] mono border transition cursor-pointer">#0B132B</button>
+            <input type="color" id="advTestBgCustom" value="#1B1B33" title="Свой фон письма" class="w-5 h-5 ml-1" />
+          </div>
+        </div>
+
+        <div id="advEmailOuterBg" class="email-preview-canvas p-5 sm:p-8 transition-colors duration-150" style="background-color: #1B1B33;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 560px; margin: 0 auto;">
+            <tr>
+              <td align="center" style="padding: 0 4% 6px 4%;">
+                <span id="advPreviewKicker" style="font-family: 'Roboto', sans-serif; font-size: 11px; letter-spacing: 3px; font-weight: 700; color: #FCB853; text-transform: uppercase;">
+                  ADVENT CALENDAR
+                </span>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding: 0 4% 8px 4%;">
+                <span style="font-family: 'Roboto', sans-serif; font-size: 23px; line-height: 1.3; font-weight: 700; color: #FFFFFF;">
+                  Your Daily Surprise Is Open!
+                </span>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding: 0 6% 18px 6%;">
+                <p style="margin: 0; font-family: 'Roboto', sans-serif; font-size: 14px; line-height: 1.5; color: #c4c3cb;">
+                  Check your calendar progress below and claim today's unlocked reward before midnight.
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td id="advPreviewSlot" align="center" style="padding: 0 2%;"></td>
+            </tr>
+            <tr>
+              <td align="center" style="padding: 0 6% 6px 6%;">
+                <p style="margin: 0; font-family: 'Roboto', sans-serif; font-size: 13px; line-height: 1.5; color: #afafb5;">
+                  Come back tomorrow to unlock the next Advent reward in your account.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </div>
+      </section>
+
+      <!-- STEP 3: GIF FILES & CDN URLS -->
+      <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] p-5 space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <h2 class="text-[13px] font-semibold text-white">GIF-файлы</h2>
+            <span class="tip" data-tip="Один набор GIF подходит сразу для всех дней адвент-календаря (даты и тексты меняются прямо в HTML). Загрузите GIF в Customer.io и вставьте CDN-ссылки ниже.">?</span>
+          </div>
+          <span id="advAssetDesc" class="text-[11px] text-[#6C7082] mono"></span>
+        </div>
+
+        <div id="advDownloadArea" class="space-y-2.5"></div>
+      </section>
+
+      <!-- STEP 4: HTML CODE -->
+      <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] p-5 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <h2 class="text-[13px] font-semibold text-white">HTML-код</h2>
+            <span class="tip" data-tip="«С <tr><td>» — для вставки отдельной строкой между секциями письма. «Без <tr><td>» — для вставки внутрь уже открытой ячейки <td>.">?</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div class="inline-grid grid-cols-2 p-0.5 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-adv-wrap="trtd" class="adv-wrap-btn px-3 py-1.5 rounded-[6px] text-xs font-medium transition cursor-pointer">
+                С &lt;tr&gt;&lt;td&gt;
+              </button>
+              <button type="button" data-adv-wrap="table" class="adv-wrap-btn px-3 py-1.5 rounded-[6px] text-xs font-medium transition cursor-pointer">
+                Без &lt;tr&gt;&lt;td&gt;
+              </button>
+            </div>
+
+            <span id="advUrlWarning" class="hidden items-center gap-1.5 px-2.5 h-8 rounded-lg bg-[#F59E0B]/10 border border-[#F59E0B]/25 text-[#F59E0B] text-[11px] font-medium select-none">
+              <span>Не указан CDN URL</span>
+              <span class="tip tip-right" data-tip="В HTML-коде остались плейсхолдеры URL_GIF_... Загрузите GIF в Customer.io и вставьте ссылку выше (либо пропишите её в presets.js).">?</span>
+            </span>
+
+            <button type="button" id="advCopyHtmlBtn" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 h-8 rounded-lg bg-[#F4F4F6] hover:bg-white text-[#09090B] font-semibold text-xs transition cursor-pointer">
+              <span id="advCopyBtnText">Копировать код</span>
+            </button>
+          </div>
+        </div>
+
+        <pre class="mono text-[11.5px] leading-relaxed bg-[#08090C] border border-[#181A22] rounded-xl p-4 overflow-x-auto max-h-[380px] text-[#D4D7E3] select-all"><code id="advHtmlCodeOutput"></code></pre>
+      </section>
+    </main>
+
   </div>
 
   <!-- =======================================================================
@@ -764,10 +1123,12 @@
     import { readSectionState, writeSectionState, sanitizeEnum } from './core.js';
     import { borderTab } from './tab-border.js';
     import { progressTab } from './tab-progress.js';
+    import { adventTab } from './tab-advent.js';
 
     const TAB_MODULES = {
       [borderTab.id]: borderTab,
-      [progressTab.id]: progressTab
+      [progressTab.id]: progressTab,
+      [adventTab.id]: adventTab
     };
 
     const VALID_MODULE_IDS = Object.keys(TAB_MODULES);
