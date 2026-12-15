@@ -3,6 +3,10 @@
  * Подтипы (20 FPS, delayCs = 5 — плавная анимация без рывков):
  *   1. Полная рамка (border-shimmer-200x200.gif, вращающийся парный луч / диагональный блик, толщина 1–3px, < 100 КБ)
  *   2. Акцент на коде (promo-sparkle-36x36.gif с прозрачностью + promo-divider-480x2.gif, < 50 КБ)
+ * Dark Mode:
+ *   - Вариант А для Gmail (Web / iOS / Android): сплошные проектные HEX-фоны без linear-gradient лока
+ *     на текстовых контейнерах и без сырых rgba(...) для синхронной адаптации с родительским письмом.
+ *   - @media (prefers-color-scheme: dark) по зашитой в пресет проекта палитре darkTheme.
  * Экспорт: borderTab (контракт вкладки для index.html)
  */
 
@@ -32,18 +36,23 @@ import {
   setRenderStatus,
   syncSegmentedGroup,
   highlightBgGroup,
-  activatePresetChip,
   bindColorPair
 } from './core.js';
 
 import {
   BONUS_PRESETS,
   SUBTYPE_TITLES,
+  PROJECT_PRESET_KEYS,
+  ALL_PRESET_KEYS,
+  deriveSolidTintHex,
+  inferProjectKeyByBg,
+  resolvePresetTheme,
   applyPresetCdnUrls,
-  seedDefaultCdnUrls
+  seedDefaultCdnUrls,
+  mountPresetDropdown
 } from './presets.js';
 
-// Плавные 20 FPS (delayCs = 5 -> 50 мс на кадр) вместо старых 5–11 FPS (delayCs 20/14/9).
+// Плавные 20 FPS (delayCs = 5 -> 50 мс на кадр).
 // Ключи 20 / 14 / 9 сохранены для полной совместимости с кнопками data-delay в index.html и localStorage.
 const BONUS_FRAME_DELAY_CS = 5;
 const VALID_DELAYS = [20, 14, 9];
@@ -56,10 +65,15 @@ const SPEED_PROFILES = {
 const VALID_STYLES = ['conic', 'shimmer'];
 const VALID_THICKNESS = [1, 2, 3];
 const VALID_WRAPS = ['trtd', 'table'];
+const VALID_PREVIEW_THEMES = ['base', 'dark'];
+const REMOVED_LEGACY_BG_HEXES = new Set(['#19162B', '#132226', '#1F1724']);
 
 const stateBonus = {
   tab: 1,
   wrapMode: 'trtd',
+  presetKey: 'spirit',
+  baseProjectKey: 'spirit',
+  previewTheme: 'base',
   promoText: 'TOPVIP',
   borderColor: '#FCB853',
   shimmerColor: '#FFF7D6',
@@ -87,9 +101,30 @@ const stateBonus = {
 };
 
 let listenersBound = false;
+let presetDropdownInstance = null;
 
 function getSpeedProfile(delayKey) {
   return SPEED_PROFILES[delayKey] || SPEED_PROFILES[20];
+}
+
+function getResolvedBonusTheme() {
+  return resolvePresetTheme(
+    BONUS_PRESETS,
+    stateBonus.presetKey,
+    stateBonus.baseProjectKey,
+    'spirit'
+  );
+}
+
+function isBonusPaletteCustom(resolved = getResolvedBonusTheme()) {
+  return (
+    stateBonus.borderColor.toUpperCase() !== resolved.borderColor.toUpperCase() ||
+    stateBonus.shimmerColor.toUpperCase() !== resolved.shimmerColor.toUpperCase() ||
+    stateBonus.borderDarkColor.toUpperCase() !== resolved.borderDarkColor.toUpperCase() ||
+    stateBonus.promoColor.toUpperCase() !== resolved.promoColor.toUpperCase() ||
+    stateBonus.bonusTextColor.toUpperCase() !== resolved.bonusTextColor.toUpperCase() ||
+    stateBonus.mainTextColor.toUpperCase() !== resolved.mainTextColor.toUpperCase()
+  );
 }
 
 function build7BitGradientPalette(stops) {
@@ -120,7 +155,7 @@ function build7BitGradientPalette(stops) {
  * - Двухлучевая симметрия (180°): за цикл `frameCount` луч проходит пол-оборота (шаг всего ~3.3° за 50 мс),
  *   за счёт чего вращение и диагональный блик выглядят идеально плавными без рывков.
  * - В паре с `background-size: 100% 100%` анимируется видимый периметр и скругления углов (rx=6, ry=8),
- *   а скрытая под карточкой центральная область заполняется сплошным цветом рамки — это сжимает GIF с ~430 КБ до 45–97 КБ.
+ *   а скрытая под карточкой центральная область заполняется сплошным цветом рамки — это сжимает GIF до 45–97 КБ.
  */
 function generateBorder200Gif(colors, anim) {
   const W = 200;
@@ -226,9 +261,8 @@ function generateDivider480x2Gif(colors, anim) {
     const breath = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
 
     for (let x = 0; x < W; x++) {
-      const distFromCenter = Math.abs((x / (W - 1)) - 0.5); // 0..0.5
+      const distFromCenter = Math.abs((x / (W - 1)) - 0.5);
 
-      // Две непрерывные световые волны со сдвигом полфазы для бесшовного потока без пауз
       let waveSum = 0;
       for (let w = 0; w < 2; w++) {
         const wLife = (phase + w * 0.5) % 1;
@@ -313,6 +347,9 @@ function saveBonusState() {
   writeSectionState('bonus', {
     tab: stateBonus.tab,
     wrapMode: stateBonus.wrapMode,
+    presetKey: stateBonus.presetKey,
+    baseProjectKey: stateBonus.baseProjectKey,
+    previewTheme: stateBonus.previewTheme,
     promoText: stateBonus.promoText,
     borderColor: stateBonus.borderColor,
     shimmerColor: stateBonus.shimmerColor,
@@ -340,20 +377,55 @@ function loadBonusState() {
   if (saved && typeof saved === 'object') {
     stateBonus.tab = saved.tab === 2 ? 2 : 1;
     stateBonus.wrapMode = sanitizeEnum(saved.wrapMode, VALID_WRAPS, 'trtd');
+    stateBonus.previewTheme = sanitizeEnum(saved.previewTheme, VALID_PREVIEW_THEMES, 'base');
     stateBonus.promoText = sanitizeStr(saved.promoText, 24, 'TOPVIP').toUpperCase();
-    stateBonus.borderColor = sanitizeHex(saved.borderColor, '#FCB853');
-    stateBonus.shimmerColor = sanitizeHex(saved.shimmerColor, '#FFF7D6');
-    stateBonus.borderDarkColor = sanitizeHex(saved.borderDarkColor, '#8C4A27');
-    stateBonus.promoColor = sanitizeHex(saved.promoColor, '#FCB853');
-    stateBonus.bonusTextColor = sanitizeHex(saved.bonusTextColor, '#FCB853');
-    stateBonus.mainTextColor = sanitizeHex(saved.mainTextColor, '#FFFFFF');
-    stateBonus.cardBgColor = sanitizeHex(saved.cardBgColor, '#1A1A2E');
-    stateBonus.previewEmailBg = sanitizeHex(saved.previewEmailBg, '#1B1B33');
     stateBonus.bottomPadding = sanitizeInt(saved.bottomPadding, 0, 48, 20);
     stateBonus.delayCs = sanitizeEnum(parseInt(saved.delayCs, 10), VALID_DELAYS, 20);
     stateBonus.speedName = sanitizeStr(saved.speedName, 24, 'Спокойно');
     stateBonus.style = sanitizeEnum(saved.style, VALID_STYLES, 'conic');
     stateBonus.thickness = sanitizeEnum(parseInt(saved.thickness, 10), VALID_THICKNESS, 2);
+
+    const rawCardBg = sanitizeHex(saved.cardBgColor, '#1A1A2E');
+    const rawEmailBg = sanitizeHex(saved.previewEmailBg, '#1B1B33');
+    const wasRemovedLegacyPreset =
+      (saved.presetKey && !ALL_PRESET_KEYS.includes(saved.presetKey)) ||
+      REMOVED_LEGACY_BG_HEXES.has(rawCardBg);
+
+    if (wasRemovedLegacyPreset) {
+      const def = BONUS_PRESETS.spirit;
+      stateBonus.presetKey = 'spirit';
+      stateBonus.baseProjectKey = 'spirit';
+      stateBonus.borderColor = def.borderColor;
+      stateBonus.shimmerColor = def.shimmerColor;
+      stateBonus.borderDarkColor = def.borderDarkColor;
+      stateBonus.promoColor = def.promoColor;
+      stateBonus.bonusTextColor = def.bonusTextColor;
+      stateBonus.mainTextColor = def.mainTextColor;
+      stateBonus.cardBgColor = def.cardBgColor;
+      stateBonus.previewEmailBg = def.previewEmailBg;
+    } else {
+      const inferredProject = PROJECT_PRESET_KEYS.includes(saved.baseProjectKey)
+        ? saved.baseProjectKey
+        : inferProjectKeyByBg(BONUS_PRESETS, rawCardBg, rawEmailBg, 'spirit');
+
+      const activeKey = ALL_PRESET_KEYS.includes(saved.presetKey)
+        ? saved.presetKey
+        : inferredProject;
+
+      stateBonus.baseProjectKey = inferredProject;
+      stateBonus.presetKey = activeKey;
+
+      const resolved = getResolvedBonusTheme();
+      stateBonus.borderColor = sanitizeHex(saved.borderColor, resolved.borderColor);
+      stateBonus.shimmerColor = sanitizeHex(saved.shimmerColor, resolved.shimmerColor);
+      stateBonus.borderDarkColor = sanitizeHex(saved.borderDarkColor, resolved.borderDarkColor);
+      stateBonus.promoColor = sanitizeHex(saved.promoColor, resolved.promoColor);
+      stateBonus.bonusTextColor = sanitizeHex(saved.bonusTextColor, resolved.bonusTextColor);
+      stateBonus.mainTextColor = sanitizeHex(saved.mainTextColor, resolved.mainTextColor);
+      // Фон блока всегда наследует поверхность выбранного проекта (нередактируемое поле)
+      stateBonus.cardBgColor = resolved.cardBgColor;
+      stateBonus.previewEmailBg = rawCardBg === '#20202A' ? resolved.previewEmailBg : rawEmailBg;
+    }
 
     if (saved.cdnUrls && typeof saved.cdnUrls === 'object') {
       stateBonus.cdnUrls.v1Border = sanitizeUrl(saved.cdnUrls.v1Border);
@@ -362,58 +434,130 @@ function loadBonusState() {
     }
   }
 
-  seedDefaultCdnUrls(stateBonus.cdnUrls, BONUS_PRESETS.spirit);
+  const activePreset = BONUS_PRESETS[stateBonus.presetKey] || BONUS_PRESETS.spirit;
+  seedDefaultCdnUrls(stateBonus.cdnUrls, activePreset);
 }
 
 /* =========================================================================
-   3. СБОРКА ТАБЛИЧНОГО EMAIL HTML (GMAIL DARK MODE SAFE + 2 РЕЖИМА ОБЁРТКИ)
+   3. ПАЛИТРА БЛОКА (BASE + DARK THEME ПРОЕКТА) И СБОРКА EMAIL HTML
    ========================================================================= */
 
-function getTiersTableHtml(bonusHex, mainHex, tintRgba10, bottomRadiusPx) {
+function computeBonusColorTokens() {
+  const resolved = getResolvedBonusTheme();
+  const bHex = stateBonus.borderColor.toUpperCase();
+  const promoHex = stateBonus.promoColor.toUpperCase();
+  const bonusHex = stateBonus.bonusTextColor.toUpperCase();
+  const userMainHex = stateBonus.mainTextColor.toUpperCase();
+  const isCustomPromo = promoHex !== resolved.promoColor.toUpperCase();
+  const isDefaultMain = userMainHex === resolved.mainTextColor.toUpperCase();
+
+  const baseBgHex = resolved.cardBgColor.toUpperCase();
+  const baseRawSub = (resolved.subBgColor || baseBgHex).toUpperCase();
+  const basePalette = {
+    bgHex: baseBgHex,
+    subBgHex: deriveSolidTintHex(baseRawSub, bonusHex, 0.04),
+    tierHiBgHex: deriveSolidTintHex(baseRawSub, bonusHex, 0.11),
+    pillBgHex: isCustomPromo
+      ? deriveSolidTintHex(baseBgHex, promoHex, 0.11)
+      : (resolved.pillBgColor || deriveSolidTintHex(baseBgHex, promoHex, 0.11)).toUpperCase(),
+    pillBorderHex: deriveSolidTintHex(baseBgHex, promoHex, 0.58),
+    dividerHex: (resolved.dividerColor || '#383852').toUpperCase(),
+    mutedHex: (resolved.mutedTextColor || '#888899').toUpperCase(),
+    mainHex: userMainHex
+  };
+
+  const dt = resolved.darkTheme || {};
+  const darkBgHex = (dt.cardBgColor || baseBgHex).toUpperCase();
+  const darkRawSub = (dt.subBgColor || darkBgHex).toUpperCase();
+  const darkPalette = {
+    bgHex: darkBgHex,
+    subBgHex: deriveSolidTintHex(darkRawSub, bonusHex, 0.04),
+    tierHiBgHex: deriveSolidTintHex(darkRawSub, bonusHex, 0.11),
+    pillBgHex: isCustomPromo
+      ? deriveSolidTintHex(darkBgHex, promoHex, 0.11)
+      : (dt.pillBgColor || deriveSolidTintHex(darkBgHex, promoHex, 0.11)).toUpperCase(),
+    pillBorderHex: deriveSolidTintHex(darkBgHex, promoHex, 0.58),
+    dividerHex: (dt.dividerColor || basePalette.dividerHex).toUpperCase(),
+    mutedHex: (dt.mutedTextColor || basePalette.mutedHex).toUpperCase(),
+    mainHex: isDefaultMain ? (dt.mainTextColor || '#FFFFFF').toUpperCase() : userMainHex,
+    emailBg: (dt.emailBg || resolved.previewEmailBg).toUpperCase(),
+    cardClass: dt.cardClass ? String(dt.cardClass).trim() : ''
+  };
+
+  return {
+    resolved,
+    bHex,
+    promoHex,
+    bonusHex,
+    glowShadow: rgbaString(hexToRgb(bHex), 0.22),
+    base: basePalette,
+    dark: darkPalette
+  };
+}
+
+function buildBonusDarkMediaStyle(darkTokens, includePillRule = false) {
+  const pillRule = includePillRule
+    ? `\n    .gh-bn-pill { background-color: ${darkTokens.pillBgHex} !important; }\n    .gh-bn-div { background-color: ${darkTokens.dividerHex} !important; }`
+    : '';
+
+  return `<style>
+  @media (prefers-color-scheme: dark) {
+    .gh-bn-surf { background-color: ${darkTokens.bgHex} !important; }
+    .gh-bn-sub { background-color: ${darkTokens.subBgHex} !important; }
+    .gh-bn-hi { background-color: ${darkTokens.tierHiBgHex} !important; }${pillRule}
+    .gh-bn-bdr { border-color: ${darkTokens.dividerHex} !important; }
+    .gh-bn-main { color: ${darkTokens.mainHex} !important; }
+    .gh-bn-muted { color: ${darkTokens.mutedHex} !important; }
+  }
+</style>`;
+}
+
+function getTiersTableHtml(bonusHex, palette, bottomRadiusPx) {
+  const { mainHex, mutedHex, dividerHex, tierHiBgHex } = palette;
   return `            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%;">
               <tr>
-                <td align="center" width="33%" style="padding: 12px 5px 0; font-family:'Roboto',sans-serif; font-size: 11px; color: #888899; text-transform: uppercase;">Deposit</td>
-                <td align="center" width="33%" style="padding: 12px 5px 0; font-family:'Roboto',sans-serif; font-size: 11px; color: #888899; text-transform: uppercase;">Bonus</td>
-                <td align="center" width="33%" style="padding: 12px 5px 0; font-family:'Roboto',sans-serif; font-size: 11px; color: #888899; text-transform: uppercase;">Up to</td>
+                <td class="gh-bn-muted" align="center" width="33%" style="padding: 12px 5px 0; font-family:'Roboto',sans-serif; font-size: 11px; color: ${mutedHex}; text-transform: uppercase;">Deposit</td>
+                <td class="gh-bn-muted" align="center" width="33%" style="padding: 12px 5px 0; font-family:'Roboto',sans-serif; font-size: 11px; color: ${mutedHex}; text-transform: uppercase;">Bonus</td>
+                <td class="gh-bn-muted" align="center" width="33%" style="padding: 12px 5px 0; font-family:'Roboto',sans-serif; font-size: 11px; color: ${mutedHex}; text-transform: uppercase;">Up to</td>
               </tr>
               <tr>
-                <td class="tier-cell" align="center" style="padding: 12px 5px; border-right: 1px solid #383852; font-family:'Roboto',sans-serif; font-size: 16px; color: ${mainHex}; font-weight: 700;">$150</td>
-                <td class="tier-cell" align="center" style="padding: 12px 5px; border-right: 1px solid #383852; font-family:'Roboto',sans-serif; font-size: 16px; color: ${bonusHex}; font-weight: 700;">50%</td>
-                <td class="tier-cell" align="center" style="padding: 12px 5px; font-family:'Roboto',sans-serif; font-size: 16px; color: ${mainHex}; font-weight: 700;">$1,500</td>
+                <td class="tier-cell gh-bn-bdr gh-bn-main" align="center" style="padding: 12px 5px; border-right: 1px solid ${dividerHex}; font-family:'Roboto',sans-serif; font-size: 16px; color: ${mainHex}; font-weight: 700;">$150</td>
+                <td class="tier-cell gh-bn-bdr" align="center" style="padding: 12px 5px; border-right: 1px solid ${dividerHex}; font-family:'Roboto',sans-serif; font-size: 16px; color: ${bonusHex}; font-weight: 700;">50%</td>
+                <td class="tier-cell gh-bn-main" align="center" style="padding: 12px 5px; font-family:'Roboto',sans-serif; font-size: 16px; color: ${mainHex}; font-weight: 700;">$1,500</td>
               </tr>
               <tr>
-                <td class="tier-cell" align="center" style="padding: 12px 5px; border-right: 1px solid #383852; border-top: 1px solid #383852; font-family:'Roboto',sans-serif; font-size: 16px; color: ${mainHex}; font-weight: 700;">$300</td>
-                <td class="tier-cell" align="center" style="padding: 12px 5px; border-right: 1px solid #383852; border-top: 1px solid #383852; font-family:'Roboto',sans-serif; font-size: 16px; color: ${bonusHex}; font-weight: 700;">75%</td>
-                <td class="tier-cell" align="center" style="padding: 12px 5px; border-top: 1px solid #383852; font-family:'Roboto',sans-serif; font-size: 16px; color: ${mainHex}; font-weight: 700;">$2,250</td>
+                <td class="tier-cell gh-bn-bdr gh-bn-main" align="center" style="padding: 12px 5px; border-right: 1px solid ${dividerHex}; border-top: 1px solid ${dividerHex}; font-family:'Roboto',sans-serif; font-size: 16px; color: ${mainHex}; font-weight: 700;">$300</td>
+                <td class="tier-cell gh-bn-bdr" align="center" style="padding: 12px 5px; border-right: 1px solid ${dividerHex}; border-top: 1px solid ${dividerHex}; font-family:'Roboto',sans-serif; font-size: 16px; color: ${bonusHex}; font-weight: 700;">75%</td>
+                <td class="tier-cell gh-bn-bdr gh-bn-main" align="center" style="padding: 12px 5px; border-top: 1px solid ${dividerHex}; font-family:'Roboto',sans-serif; font-size: 16px; color: ${mainHex}; font-weight: 700;">$2,250</td>
               </tr>
               <tr>
-                <td class="tier-cell" align="center" style="padding: 14px 5px; border-right: 1px solid #383852; border-top: 1px solid #383852; background-color: ${tintRgba10}; border-radius: 0 0 0 ${bottomRadiusPx}px; font-family:'Roboto',sans-serif; font-size: 16px; color: ${mainHex}; font-weight: 700;">$450</td>
-                <td class="tier-cell" align="center" style="padding: 14px 5px; border-right: 1px solid #383852; border-top: 1px solid #383852; background-color: ${tintRgba10}; font-family:'Roboto',sans-serif; font-size: 18px; color: ${bonusHex}; font-weight: 900;">100%</td>
-                <td class="tier-cell" align="center" style="padding: 14px 5px; border-top: 1px solid #383852; background-color: ${tintRgba10}; border-radius: 0 0 ${bottomRadiusPx}px 0; font-family:'Roboto',sans-serif; font-size: 16px; color: ${bonusHex}; font-weight: 700;">$3,000</td>
+                <td class="tier-cell gh-bn-hi gh-bn-bdr gh-bn-main" align="center" bgcolor="${tierHiBgHex}" style="padding: 14px 5px; border-right: 1px solid ${dividerHex}; border-top: 1px solid ${dividerHex}; background-color: ${tierHiBgHex}; border-radius: 0 0 0 ${bottomRadiusPx}px; font-family:'Roboto',sans-serif; font-size: 16px; color: ${mainHex}; font-weight: 700;">$450</td>
+                <td class="tier-cell gh-bn-hi gh-bn-bdr" align="center" bgcolor="${tierHiBgHex}" style="padding: 14px 5px; border-right: 1px solid ${dividerHex}; border-top: 1px solid ${dividerHex}; background-color: ${tierHiBgHex}; font-family:'Roboto',sans-serif; font-size: 18px; color: ${bonusHex}; font-weight: 900;">100%</td>
+                <td class="tier-cell gh-bn-hi gh-bn-bdr" align="center" bgcolor="${tierHiBgHex}" style="padding: 14px 5px; border-top: 1px solid ${dividerHex}; background-color: ${tierHiBgHex}; border-radius: 0 0 ${bottomRadiusPx}px 0; font-family:'Roboto',sans-serif; font-size: 16px; color: ${bonusHex}; font-weight: 700;">$3,000</td>
               </tr>
             </table>`;
 }
 
 function buildBonusEmailHtml(forPreview = false) {
-  const bHex = stateBonus.borderColor.toUpperCase();
-  const promoHex = stateBonus.promoColor.toUpperCase();
-  const bonusHex = stateBonus.bonusTextColor.toUpperCase();
-  const mainHex = stateBonus.mainTextColor.toUpperCase();
-  const bgHex = stateBonus.cardBgColor.toUpperCase();
+  const tokens = computeBonusColorTokens();
+  const { bHex, promoHex, bonusHex, glowShadow } = tokens;
+  const activePalette = (forPreview && stateBonus.previewTheme === 'dark')
+    ? tokens.dark
+    : tokens.base;
+
+  const {
+    bgHex,
+    subBgHex,
+    pillBgHex,
+    pillBorderHex,
+    dividerHex,
+    mutedHex
+  } = activePalette;
+
+  const extraCardCls = tokens.dark.cardClass ? ` ${tokens.dark.cardClass}` : '';
   const bottomPad = Math.max(0, parseInt(stateBonus.bottomPadding, 10) || 0);
   const safePromoCode = escapeHtmlText(stateBonus.promoText.trim() || 'TOPVIP');
-
   const effectiveWrap = forPreview ? 'table' : stateBonus.wrapMode;
-
-  const borderRgb = hexToRgb(bHex);
-  const promoRgb = hexToRgb(promoHex);
-  const bonusRgb = hexToRgb(bonusHex);
-
-  const glowShadow = rgbaString(borderRgb, 0.22);
-  const bonusRgba05 = rgbaString(bonusRgb, 0.05);
-  const bonusRgba10 = rgbaString(bonusRgb, 0.10);
-  const promoRgba10 = rgbaString(promoRgb, 0.10);
-  const promoRgba55 = rgbaString(promoRgb, 0.55);
 
   const transparentSpacerRow = (effectiveWrap === 'table' && bottomPad > 0)
     ? `\n  <tr>\n    <td height="${bottomPad}" style="font-size: 0; line-height: 0; height: ${bottomPad}px;">&nbsp;</td>\n  </tr>`
@@ -436,19 +580,19 @@ function buildBonusEmailHtml(forPreview = false) {
     core480Table = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; max-width: 480px; margin: 0 auto; border-collapse: separate;">
   <tr>
     <td bgcolor="${bHex}" background="${gifUrl}" style="padding: ${pad}px; border-radius: 16px; background-color: ${bHex}; background-image: url('${gifUrl}'); background-size: 100% 100%; background-position: center; background-repeat: no-repeat; box-shadow: 0 0 24px ${glowShadow};">
-      <div style="background-color: ${bgHex}; background-image: linear-gradient(${bgHex}, ${bgHex}); border-radius: ${innerRadius}px; overflow: hidden;">
+      <div class="gh-bn-surf${extraCardCls}" style="background-color: ${bgHex}; border-radius: ${innerRadius}px; overflow: hidden;">
 
         <!-- НАЧАЛО КОНТЕНТА ПРОЕКТА -->
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${bgHex}" style="width: 100%; background-color: ${bgHex}; background-image: linear-gradient(${bgHex}, ${bgHex});">
+        <table class="gh-bn-surf${extraCardCls}" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${bgHex}" style="width: 100%; background-color: ${bgHex};">
           <tr>
             <td align="center" style="padding: 15px 5px; border-radius: ${innerRadius}px ${innerRadius}px 0 0;">
-              <div style="font-family:'Roboto',sans-serif; font-size: 11px; color: #888899; text-transform: uppercase; margin-bottom: 4px;">Deposit Code</div>
+              <div class="gh-bn-muted" style="font-family:'Roboto',sans-serif; font-size: 11px; color: ${mutedHex}; text-transform: uppercase; margin-bottom: 4px;">Deposit Code</div>
               <div style="font-family:'Roboto',sans-serif; font-size: 20px; color: ${promoHex}; font-weight: 700; letter-spacing: 1px;">${safePromoCode}</div>
             </td>
           </tr>
           <tr>
-            <td align="center" style="background-color: ${bonusRgba05}; border-top: 1px solid #383852; padding: 0; border-radius: 0 0 ${innerRadius}px ${innerRadius}px;">
-${getTiersTableHtml(bonusHex, mainHex, bonusRgba10, innerRadius)}
+            <td class="gh-bn-sub gh-bn-bdr" align="center" bgcolor="${subBgHex}" style="background-color: ${subBgHex}; border-top: 1px solid ${dividerHex}; padding: 0; border-radius: 0 0 ${innerRadius}px ${innerRadius}px;">
+${getTiersTableHtml(bonusHex, activePalette, innerRadius)}
             </td>
           </tr>
         </table>
@@ -472,15 +616,15 @@ ${getTiersTableHtml(bonusHex, mainHex, bonusRgba10, innerRadius)}
 
     core480Table = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; max-width: 480px; margin: 0 auto; border-collapse: separate;">
   <tr>
-    <td bgcolor="${bgHex}" style="padding: 0; background-color: ${bgHex}; background-image: linear-gradient(${bgHex}, ${bgHex}); border: 1px solid ${bHex}; border-radius: 16px; box-shadow: 0 0 24px ${glowShadow}; overflow: hidden;">
+    <td class="gh-bn-surf${extraCardCls}" bgcolor="${bgHex}" style="padding: 0; background-color: ${bgHex}; border: 1px solid ${bHex}; border-radius: 16px; box-shadow: 0 0 24px ${glowShadow}; overflow: hidden;">
       <div style="border-radius: 15px; overflow: hidden;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%;">
+        <table class="gh-bn-surf${extraCardCls}" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${bgHex}" style="width: 100%; background-color: ${bgHex};">
 
           <!-- ПОРТАБЕЛЬНАЯ ШАПКА С ПРОМОКОДОМ -->
           <tr>
             <td align="center" style="padding: 16px 10px 14px 10px; border-radius: 15px 15px 0 0;">
-              <div style="font-family:'Roboto',sans-serif; font-size: 11px; color: #888899; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px;">Deposit Code</div>
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto; border-collapse: separate; background-color: ${promoRgba10}; border: 1px dashed ${promoRgba55}; border-radius: 8px;">
+              <div class="gh-bn-muted" style="font-family:'Roboto',sans-serif; font-size: 11px; color: ${mutedHex}; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px;">Deposit Code</div>
+              <table class="gh-bn-pill" role="presentation" cellpadding="0" cellspacing="0" border="0" bgcolor="${pillBgHex}" style="margin: 0 auto; border-collapse: separate; background-color: ${pillBgHex}; border: 1px dashed ${pillBorderHex}; border-radius: 8px;">
                 <tr>
                   <td valign="middle" style="padding: 6px 6px 6px 14px; font-size: 0; line-height: 0;">
                     <img src="${spkUrl}" width="18" height="18" alt="✨" style="display: block; width: 18px; min-width: 18px; max-width: 18px; height: 18px; border: 0;" />
@@ -495,7 +639,7 @@ ${getTiersTableHtml(bonusHex, mainHex, bonusRgba10, innerRadius)}
 
           <!-- Анимированный световой разделитель -->
           <tr>
-            <td bgcolor="#383852" height="2" style="font-size: 0; line-height: 0; background-color: #383852;">
+            <td class="gh-bn-div" bgcolor="${dividerHex}" height="2" style="font-size: 0; line-height: 0; background-color: ${dividerHex};">
               <img src="${divUrl}" width="480" height="2" alt="" style="display: block; width: 100%; max-width: 480px; height: 2px; border: 0;" />
             </td>
           </tr>
@@ -503,8 +647,8 @@ ${getTiersTableHtml(bonusHex, mainHex, bonusRgba10, innerRadius)}
 
           <!-- НАЧАЛО КОНТЕНТА ПРОЕКТА -->
           <tr>
-            <td align="center" style="background-color: ${bonusRgba05}; padding: 0; border-radius: 0 0 15px 15px;">
-${getTiersTableHtml(bonusHex, mainHex, bonusRgba10, 15)}
+            <td class="gh-bn-sub" align="center" bgcolor="${subBgHex}" style="background-color: ${subBgHex}; padding: 0; border-radius: 0 0 15px 15px;">
+${getTiersTableHtml(bonusHex, activePalette, 15)}
             </td>
           </tr>
           <!-- КОНЕЦ КОНТЕНТА ПРОЕКТА -->
@@ -518,16 +662,19 @@ ${getTiersTableHtml(bonusHex, mainHex, bonusRgba10, 15)}
 
   if (forPreview) return core480Table;
 
+  const darkStyleBlock = buildBonusDarkMediaStyle(tokens.dark, stateBonus.tab === 2);
+
   if (effectiveWrap === 'trtd') {
     return `${headerComment}
 <tr>
   <td align="center" style="padding: 0 5% ${bottomPad}px 5%;">
+${indentBlock(darkStyleBlock, 4)}
 ${indentBlock(core480Table, 4)}
   </td>
 </tr>`;
   }
 
-  return `${headerComment}\n${core480Table}`;
+  return `${headerComment}\n${darkStyleBlock}\n${core480Table}`;
 }
 
 /* =========================================================================
@@ -538,6 +685,9 @@ function rebuildBonusGifsAndRender() {
   setRenderStatus('Генерация...');
   try {
     clearManagedBlobs('bonus');
+    const resolved = getResolvedBonusTheme();
+    stateBonus.cardBgColor = resolved.cardBgColor;
+
     const colors = {
       borderRgb: hexToRgb(stateBonus.borderColor),
       shimmerRgb: hexToRgb(stateBonus.shimmerColor),
@@ -710,15 +860,44 @@ function updateBonusUiViews(rebuildAssetCards = false) {
 
   updateDurationBadge();
 
+  const resolved = getResolvedBonusTheme();
+  const isDarkPreview = stateBonus.previewTheme === 'dark';
+  const effectiveOuterBg = isDarkPreview
+    ? (resolved.darkTheme.emailBg || stateBonus.previewEmailBg)
+    : stateBonus.previewEmailBg;
+  const displaySurfaceBg = isDarkPreview
+    ? (resolved.darkTheme.cardBgColor || stateBonus.cardBgColor)
+    : stateBonus.cardBgColor;
+
+  const cardBgPickerEl = document.getElementById('cardBgPicker');
+  const cardBgHexEl = document.getElementById('cardBgHex');
+  if (cardBgPickerEl) cardBgPickerEl.value = displaySurfaceBg;
+  if (cardBgHexEl) cardBgHexEl.value = displaySurfaceBg;
+
+  const previewKickerEl = document.getElementById('bonusPreviewKicker');
+  if (previewKickerEl) {
+    previewKickerEl.style.color = stateBonus.borderColor;
+  }
+
   const inlineCodeEl = document.getElementById('previewInlineCode');
   if (inlineCodeEl) {
     inlineCodeEl.style.color = stateBonus.promoColor;
     inlineCodeEl.textContent = stateBonus.promoText.trim() || 'TOPVIP';
   }
 
+  const previewLinkEl = document.getElementById('bonusPreviewLink');
+  if (previewLinkEl) {
+    previewLinkEl.style.color = stateBonus.bonusTextColor;
+  }
+
   const outerBgEl = document.getElementById('emailOuterBg');
   if (outerBgEl) {
-    outerBgEl.style.backgroundColor = stateBonus.previewEmailBg;
+    outerBgEl.style.backgroundColor = effectiveOuterBg;
+  }
+  highlightBgGroup('.testbg-btn', 'data-testbg', effectiveOuterBg);
+
+  if (presetDropdownInstance) {
+    presetDropdownInstance.update();
   }
 
   const slot = document.getElementById('previewCardSlot');
@@ -737,33 +916,69 @@ function updateBonusUiViews(rebuildAssetCards = false) {
 }
 
 /* =========================================================================
-   5. СИНХРОНИЗАЦИЯ КОНТРОЛОВ И ОБРАБОТЧИКИ СОБЫТИЙ
+   5. СИНХРОНИЗАЦИЯ КОНТРОЛОВ, ВЫПАДАЮЩЕГО МЕНЮ ПРЕСЕТОВ И СОБЫТИЙ
    ========================================================================= */
 
-function syncMatchingPresetChip() {
-  let matchedBtn = null;
-  document.querySelectorAll('.preset-btn').forEach(btn => {
-    const key = btn.getAttribute('data-preset');
-    const p = BONUS_PRESETS[key];
-    if (!p) return;
-    const isExact = p.borderColor.toUpperCase() === stateBonus.borderColor.toUpperCase()
-      && p.shimmerColor.toUpperCase() === stateBonus.shimmerColor.toUpperCase()
-      && p.cardBgColor.toUpperCase() === stateBonus.cardBgColor.toUpperCase()
-      && p.promoColor.toUpperCase() === stateBonus.promoColor.toUpperCase();
-    if (isExact) matchedBtn = btn;
+function applyBonusPresetSelection(selectedKey) {
+  if (!BONUS_PRESETS[selectedKey]) return;
+  debouncedRebuildBonusGifs.cancel();
+
+  stateBonus.presetKey = selectedKey;
+  if (PROJECT_PRESET_KEYS.includes(selectedKey)) {
+    stateBonus.baseProjectKey = selectedKey;
+  }
+
+  const resolved = getResolvedBonusTheme();
+  stateBonus.borderColor = resolved.borderColor;
+  stateBonus.shimmerColor = resolved.shimmerColor;
+  stateBonus.borderDarkColor = resolved.borderDarkColor;
+  stateBonus.promoColor = resolved.promoColor;
+  stateBonus.bonusTextColor = resolved.bonusTextColor;
+  stateBonus.mainTextColor = resolved.mainTextColor;
+  stateBonus.cardBgColor = resolved.cardBgColor;
+  stateBonus.previewEmailBg = resolved.previewEmailBg;
+
+  applyPresetCdnUrls(stateBonus.cdnUrls, resolved.cdnUrls, BONUS_PRESETS);
+
+  syncBonusControlsFromState();
+  rebuildBonusGifsAndRender();
+}
+
+function initBonusPresetDropdown() {
+  if (presetDropdownInstance) return;
+  presetDropdownInstance = mountPresetDropdown({
+    containerId: 'bonusPresetMount',
+    presetsMap: BONUS_PRESETS,
+    getState: () => {
+      const resolved = getResolvedBonusTheme();
+      const surfaceHex = stateBonus.previewTheme === 'dark'
+        ? (resolved.darkTheme.cardBgColor || resolved.cardBgColor)
+        : resolved.cardBgColor;
+      return {
+        presetKey: stateBonus.presetKey,
+        baseProjectKey: stateBonus.baseProjectKey,
+        isCustom: isBonusPaletteCustom(resolved),
+        accentHex: stateBonus.borderColor,
+        surfaceHex
+      };
+    },
+    onSelect: (chosenKey) => {
+      applyBonusPresetSelection(chosenKey);
+    }
   });
-  activatePresetChip('.preset-btn', matchedBtn);
 }
 
 function syncBonusControlsFromState() {
+  const resolved = getResolvedBonusTheme();
+  stateBonus.cardBgColor = resolved.cardBgColor;
+
   const bonusPairs = [
     ['borderPicker', 'borderHex', 'borderColor'],
     ['shimmerPicker', 'shimmerHex', 'shimmerColor'],
     ['borderDarkPicker', 'borderDarkHex', 'borderDarkColor'],
     ['promoPicker', 'promoHex', 'promoColor'],
     ['bonusTextPicker', 'bonusTextHex', 'bonusTextColor'],
-    ['mainTextPicker', 'mainTextHex', 'mainTextColor'],
-    ['cardBgPicker', 'cardBgHex', 'cardBgColor']
+    ['mainTextPicker', 'mainTextHex', 'mainTextColor']
   ];
 
   bonusPairs.forEach(([pId, hId, key]) => {
@@ -773,6 +988,14 @@ function syncBonusControlsFromState() {
     if (hEl) hEl.value = stateBonus[key];
   });
 
+  const displaySurfaceBg = stateBonus.previewTheme === 'dark'
+    ? (resolved.darkTheme.cardBgColor || stateBonus.cardBgColor)
+    : stateBonus.cardBgColor;
+  const cardBgPickerEl = document.getElementById('cardBgPicker');
+  const cardBgHexEl = document.getElementById('cardBgHex');
+  if (cardBgPickerEl) cardBgPickerEl.value = displaySurfaceBg;
+  if (cardBgHexEl) cardBgHexEl.value = displaySurfaceBg;
+
   const promoInp = document.getElementById('promoTextInput');
   if (promoInp) promoInp.value = stateBonus.promoText;
 
@@ -781,8 +1004,11 @@ function syncBonusControlsFromState() {
   if (padRange) padRange.value = stateBonus.bottomPadding;
   if (padNum) padNum.value = stateBonus.bottomPadding;
 
+  const effectiveOuterBg = stateBonus.previewTheme === 'dark'
+    ? (resolved.darkTheme.emailBg || stateBonus.previewEmailBg)
+    : stateBonus.previewEmailBg;
   const testBgCustom = document.getElementById('testBgCustom');
-  if (testBgCustom) testBgCustom.value = stateBonus.previewEmailBg;
+  if (testBgCustom) testBgCustom.value = effectiveOuterBg;
 
   const thkLabel = document.getElementById('thicknessLabel');
   if (thkLabel) thkLabel.textContent = `${stateBonus.thickness}px`;
@@ -793,9 +1019,12 @@ function syncBonusControlsFromState() {
   syncSegmentedGroup('.style-btn', 'data-style', stateBonus.style, 'style-btn rounded-[6px] text-xs font-medium transition cursor-pointer');
   syncSegmentedGroup('.thk-btn', 'data-thickness', stateBonus.thickness, 'thk-btn rounded-[6px] text-xs font-medium transition cursor-pointer');
   syncSegmentedGroup('.wrap-mode-btn', 'data-wrap', stateBonus.wrapMode, 'wrap-mode-btn px-3 py-1.5 rounded-[6px] text-xs font-medium transition cursor-pointer');
+  syncSegmentedGroup('.bonus-prevtheme-btn', 'data-bonus-prevtheme', stateBonus.previewTheme, 'bonus-prevtheme-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer');
 
-  highlightBgGroup('.testbg-btn', 'data-testbg', stateBonus.previewEmailBg);
-  syncMatchingPresetChip();
+  highlightBgGroup('.testbg-btn', 'data-testbg', effectiveOuterBg);
+  if (presetDropdownInstance) {
+    presetDropdownInstance.update();
+  }
 }
 
 function bindBonusEvents() {
@@ -803,13 +1032,13 @@ function bindBonusEvents() {
   listenersBound = true;
 
   const onGifColorInput = () => {
-    syncMatchingPresetChip();
+    if (presetDropdownInstance) presetDropdownInstance.update();
     updateBonusUiViews(false);
     debouncedRebuildBonusGifs();
   };
 
   const onHtmlOnlyColorInput = () => {
-    syncMatchingPresetChip();
+    if (presetDropdownInstance) presetDropdownInstance.update();
     updateBonusUiViews(false);
   };
 
@@ -817,7 +1046,6 @@ function bindBonusEvents() {
   bindColorPair('shimmerPicker', 'shimmerHex', stateBonus, 'shimmerColor', onGifColorInput);
   bindColorPair('borderDarkPicker', 'borderDarkHex', stateBonus, 'borderDarkColor', onGifColorInput);
   bindColorPair('promoPicker', 'promoHex', stateBonus, 'promoColor', onGifColorInput);
-  bindColorPair('cardBgPicker', 'cardBgHex', stateBonus, 'cardBgColor', onGifColorInput);
   bindColorPair('bonusTextPicker', 'bonusTextHex', stateBonus, 'bonusTextColor', onHtmlOnlyColorInput);
   bindColorPair('mainTextPicker', 'mainTextHex', stateBonus, 'mainTextColor', onHtmlOnlyColorInput);
 
@@ -829,37 +1057,23 @@ function bindBonusEvents() {
     });
   }
 
-  document.querySelectorAll('.preset-btn').forEach(btn => {
+  document.querySelectorAll('.bonus-prevtheme-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      const key = btn.getAttribute('data-preset');
-      const p = BONUS_PRESETS[key];
-      if (!p) return;
-
-      debouncedRebuildBonusGifs.cancel();
-
-      stateBonus.borderColor = p.borderColor;
-      stateBonus.shimmerColor = p.shimmerColor;
-      stateBonus.borderDarkColor = p.borderDarkColor;
-      stateBonus.promoColor = p.promoColor;
-      stateBonus.bonusTextColor = p.bonusTextColor;
-      stateBonus.mainTextColor = p.mainTextColor;
-      stateBonus.cardBgColor = p.cardBgColor;
-      stateBonus.previewEmailBg = p.previewEmailBg;
-
-      applyPresetCdnUrls(stateBonus.cdnUrls, p.cdnUrls, BONUS_PRESETS);
-
+      stateBonus.previewTheme = sanitizeEnum(
+        btn.getAttribute('data-bonus-prevtheme'),
+        VALID_PREVIEW_THEMES,
+        'base'
+      );
       syncBonusControlsFromState();
-      activatePresetChip('.preset-btn', btn);
-      rebuildBonusGifsAndRender();
+      updateBonusUiViews(false);
     });
   });
 
   document.querySelectorAll('.testbg-btn').forEach(btn => {
     btn.addEventListener('click', () => {
+      stateBonus.previewTheme = 'base';
       stateBonus.previewEmailBg = sanitizeHex(btn.getAttribute('data-testbg'), '#1B1B33');
-      const customInp = document.getElementById('testBgCustom');
-      if (customInp) customInp.value = stateBonus.previewEmailBg;
-      highlightBgGroup('.testbg-btn', 'data-testbg', stateBonus.previewEmailBg);
+      syncBonusControlsFromState();
       updateBonusUiViews(false);
     });
   });
@@ -867,8 +1081,9 @@ function bindBonusEvents() {
   const testBgCustom = document.getElementById('testBgCustom');
   if (testBgCustom) {
     testBgCustom.addEventListener('input', (e) => {
+      stateBonus.previewTheme = 'base';
       stateBonus.previewEmailBg = sanitizeHex(e.target.value, '#1B1B33');
-      highlightBgGroup('.testbg-btn', 'data-testbg', stateBonus.previewEmailBg);
+      syncBonusControlsFromState();
       updateBonusUiViews(false);
     });
   }
@@ -951,6 +1166,7 @@ export const borderTab = {
 
   init() {
     loadBonusState();
+    initBonusPresetDropdown();
     syncBonusControlsFromState();
     bindBonusEvents();
     rebuildBonusGifsAndRender();
