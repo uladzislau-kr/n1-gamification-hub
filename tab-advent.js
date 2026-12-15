@@ -6,10 +6,10 @@
  *   - Карточка сегодняшнего оффера (бейдж, заголовок, подзаголовок, опциональный промокод)
  *     + структурированный блок условий оффера (до 3 ключевых параметров + текстовая сноска правил)
  * Подтипы (20 FPS, delayCs = 5, все GIF < 100 КБ):
- *   1. spotlight — «Сияние даты» (advent-day-aura-140x140.gif на активной дате + прозрачный advent-divider-480x2.gif)
+ *   1. spotlight — «Сияние даты» (advent-day-aura-140x140.gif на активной дате + advent-divider-480x2.gif)
  *   2. showcase  — «Витрина оффера» (advent-card-200x200.gif вокруг карточки + advent-sparkle-36x36.gif у бейджа)
- *   3. festive   — «Festive» (прозрачная праздничная шапка 480×18 без сжатия на мобильных и без голубой линии
- *                  + праздничная иконка 36×36 у бейджа + зимние акценты ленты дат без падающего снега)
+ *   3. festive   — «Festive» (праздничная шапка 480×18 с мягким свечением гирлянды / матовым лежащим снегом / кантом
+ *                  без сжатия на мобильных + праздничная иконка 36×36 у бейджа + зимние акценты ленты дат)
  * Dark Mode & Кросс-клиентская защита:
  *   - border-collapse: separate !important; на всех таблицах со скруглениями (защита от глобального CSS в Retrobet).
  *   - Умная поверхность по пресету: при lockDarkSurface = true (RollXO, Jet4bet) удерживает тёмный фон через
@@ -202,68 +202,72 @@ function build7BitGradientPalette(stops) {
 }
 
 /**
- * Прозрачная многополосная 7-битная палитра (128 цветов) для праздничной шапки 480×18:
- *   - индекс 0: прозрачный фон (идеально ложится и на тёмную карточку, и на светлую в Gmail iOS)
- *   - 1..32:    чистый жемчужно-серебристый -> белоснежный тон (без сине-голубого оттенка)
- *   - 33..80:   насыщенный градиент borderDark -> accent -> shimmer
- *   - 81..112:  тёплый свет лампочек highlight -> shimmer -> белый
- *   - 113..127: благородная хвоя нити гирлянды
+ * Многополосная 7-битная палитра (128 цветов) для праздничной шапки 480×18:
+ *   - индекс 1: точный cardBgRgb (нулевой шов с карточкой оффера и мягкое сглаживание ореолов)
+ *   - 2..33:    cardBgRgb -> нейтральный жемчужно-матовый тон -> чистый белый снег (без голубого неона)
+ *   - 34..81:   cardBgRgb -> borderDarkRgb -> accentRgb -> shimmerRgb
+ *   - 82..113:  cardBgRgb -> highlightRgb -> тёплый свет лампочек
+ *   - 114..127: cardBgRgb -> хвойная нить гирлянды
  */
 function buildFestiveGarland7BitPalette(colors) {
   const palette = new Array(128);
   palette[0] = [0, 0, 0];
+  palette[1] = [colors.cardBgRgb[0], colors.cardBgRgb[1], colors.cardBgRgb[2]];
 
-  const pearlEdge = lerpColor([194, 200, 214], colors.shimmerRgb, 0.25);
-  const snowSoft = [232, 236, 245];
+  const pearlMid = lerpColor(colors.cardBgRgb, [212, 216, 226], 0.56);
+  const snowMatte = [235, 238, 245];
   const snowPure = [255, 255, 255];
 
   for (let i = 0; i < 32; i++) {
     const t = i / 31;
     let rgb;
-    if (t <= 0.46) {
-      rgb = lerpColor(pearlEdge, snowSoft, t / 0.46);
+    if (t <= 0.48) {
+      rgb = lerpColor(colors.cardBgRgb, pearlMid, t / 0.48);
+    } else if (t <= 0.84) {
+      rgb = lerpColor(pearlMid, snowMatte, (t - 0.48) / 0.36);
     } else {
-      rgb = lerpColor(snowSoft, snowPure, (t - 0.46) / 0.54);
+      rgb = lerpColor(snowMatte, snowPure, (t - 0.84) / 0.16);
     }
-    palette[1 + i] = rgb;
+    palette[2 + i] = rgb;
   }
 
-  const warmEdge = lerpColor(colors.borderDarkRgb, colors.accentRgb, 0.42);
+  const darkBlend = lerpColor(colors.cardBgRgb, colors.borderDarkRgb, 0.84);
   const warmBright = lerpColor(colors.accentRgb, colors.shimmerRgb, 0.68);
 
   for (let i = 0; i < 48; i++) {
     const t = i / 47;
     let rgb;
-    if (t <= 0.34) {
-      rgb = lerpColor(warmEdge, colors.accentRgb, t / 0.34);
-    } else if (t <= 0.76) {
-      rgb = lerpColor(colors.accentRgb, warmBright, (t - 0.34) / 0.42);
+    if (t <= 0.32) {
+      rgb = lerpColor(colors.cardBgRgb, darkBlend, t / 0.32);
+    } else if (t <= 0.66) {
+      rgb = lerpColor(darkBlend, colors.accentRgb, (t - 0.32) / 0.34);
+    } else if (t <= 0.90) {
+      rgb = lerpColor(colors.accentRgb, warmBright, (t - 0.66) / 0.24);
     } else {
-      rgb = lerpColor(warmBright, colors.shimmerRgb, (t - 0.76) / 0.24);
+      rgb = lerpColor(warmBright, colors.shimmerRgb, (t - 0.90) / 0.10);
     }
-    palette[33 + i] = rgb;
+    palette[34 + i] = rgb;
   }
 
-  const hiEdge = lerpColor(colors.borderDarkRgb, colors.highlightRgb, 0.50);
+  const hiMid = lerpColor(colors.borderDarkRgb, colors.highlightRgb, 0.68);
   const hiBright = lerpColor(colors.highlightRgb, [255, 252, 244], 0.72);
   for (let i = 0; i < 32; i++) {
     const t = i / 31;
     let rgb;
     if (t <= 0.38) {
-      rgb = lerpColor(hiEdge, colors.highlightRgb, t / 0.38);
+      rgb = lerpColor(colors.cardBgRgb, hiMid, t / 0.38);
     } else if (t <= 0.78) {
-      rgb = lerpColor(colors.highlightRgb, hiBright, (t - 0.38) / 0.40);
+      rgb = lerpColor(hiMid, hiBright, (t - 0.38) / 0.40);
     } else {
       rgb = lerpColor(hiBright, snowPure, (t - 0.78) / 0.22);
     }
-    palette[81 + i] = rgb;
+    palette[82 + i] = rgb;
   }
 
-  const pineDeep = [24, 68, 48];
-  const pineLit = [68, 144, 104];
-  for (let i = 0; i < 15; i++) {
-    const t = i / 14;
-    palette[113 + i] = lerpColor(pineDeep, pineLit, t);
+  const pineCord = lerpColor(colors.cardBgRgb, [56, 128, 92], 0.78);
+  for (let i = 0; i < 14; i++) {
+    const t = i / 13;
+    palette[114 + i] = lerpColor(colors.cardBgRgb, pineCord, t);
   }
 
   return palette;
@@ -280,9 +284,9 @@ function buildFestiveIconPalette(colors) {
   const palette = new Array(256);
   palette[0] = [0, 0, 0];
 
-  const frostEdge = [164, 186, 214];
-  const frostTint = lerpColor([204, 222, 244], colors.shimmerRgb, 0.22);
-  const snowSoft = [235, 244, 255];
+  const frostEdge = lerpColor(colors.cardBgRgb, [138, 178, 222], 0.78);
+  const frostTint = lerpColor([178, 212, 246], colors.accentRgb, 0.18);
+  const snowSoft = [232, 243, 255];
   const snowPure = [255, 255, 255];
 
   for (let i = 0; i < 64; i++) {
@@ -298,7 +302,7 @@ function buildFestiveIconPalette(colors) {
     palette[1 + i] = rgb;
   }
 
-  const darkEdge = lerpColor(colors.borderDarkRgb, colors.accentRgb, 0.22);
+  const darkEdge = lerpColor(colors.cardBgRgb, colors.borderDarkRgb, 0.88);
   for (let i = 0; i < 80; i++) {
     const t = i / 79;
     let rgb;
@@ -459,28 +463,22 @@ function generatePerimeterShimmerGif(width, height, ringX, ringY, colors, anim) 
   return encoder.finish();
 }
 
-/**
- * Генератор светового разделителя 480×2 с прозрачными краями (Disposal Method 2):
- * Затухающие края прозрачны (индекс 0), поэтому поверх CSS-линии `<td>` не остаётся тёмной полосы в Gmail iOS.
- */
 function generateAdventDivider480x2Gif(colors, anim) {
   const W = 480;
   const H = 2;
   const frameCount = anim.frameCount;
-  const glowEdgeRgb = lerpColor(colors.borderDarkRgb, colors.accentRgb, 0.55);
+  const subtleLineRgb = lerpColor(colors.cardBgRgb, [255, 255, 255], 0.14);
   const palette = buildGradientPalette([
-    { pos: 0.00, rgb: glowEdgeRgb },
-    { pos: 0.45, rgb: colors.accentRgb },
+    { pos: 0.00, rgb: subtleLineRgb },
+    { pos: 0.48, rgb: colors.accentRgb },
     { pos: 1.00, rgb: colors.shimmerRgb }
   ]);
 
   const encoder = new PureGifEncoder(W, H, palette, {
     delayCs: ADVENT_FRAME_DELAY_CS,
-    transparent: true,
-    transparentIndex: 0
+    transparent: false
   });
   const pixels = new Uint8Array(W * H);
-  const alphaCutoff = 0.075;
 
   for (let f = 0; f < frameCount; f++) {
     const phase = f / frameCount;
@@ -498,14 +496,9 @@ function generateAdventDivider480x2Gif(colors, anim) {
       }
 
       const centerCore = Math.exp(-(distFromCenter * distFromCenter) / 0.018) * (0.28 + 0.46 * breath);
-      const ambientTaper = Math.max(0, 1 - distFromCenter * 2.15) * 0.11;
-      const val = clamp01(ambientTaper + waveSum * 0.64 + centerCore);
-
-      let pIdx = 0;
-      if (val > alphaCutoff) {
-        const norm = clamp01((val - alphaCutoff) / (1 - alphaCutoff));
-        pIdx = 1 + Math.min(254, Math.round(norm * 254));
-      }
+      const ambientTaper = Math.max(0, 1 - distFromCenter * 1.85) * 0.12;
+      const val = clamp01(ambientTaper + waveSum * 0.62 + centerCore);
+      const pIdx = 1 + Math.min(254, Math.round(val * 254));
       pixels[x] = pIdx;
       pixels[W + x] = pIdx;
     }
@@ -566,11 +559,10 @@ function generateAdventSparkle36Gif(colors, anim) {
 }
 
 /**
- * Генератор прозрачной праздничной шапки карточки 480×18 (transparentIndex: 0, Disposal Method 2):
- *   - 'lights': чистая хвойная гирлянда БЕЗ сине-голубой полосы сверху + симметричные относительно центра (x=240)
- *               лампочки с чётким контуром, которые не сжимаются на мобильных благодаря background-position: center top
- *   - 'frost':  белоснежно-жемчужная кромка лежащего снега (без голубого оттенка) и мерцающие кристаллы
- *   - 'cane':   праздничный диагональный кант с бегущим сатиновым бликом и тремя искрами в центре
+ * Генератор праздничной шапки карточки 480×18 (на движке плавного сглаживания в cardBgRgb):
+ *   - 'lights': хвойная гирлянда (без сине-голубой линии сверху) с мягкими гауссовыми ореолами и волновым пульсом лампочек
+ *   - 'frost':  спокойный матовый лежащий снег (без внутреннего glow-свечения и без голубого ореола) + 9 мерцающих микрокристаллов
+ *   - 'cane':   праздничный диагональный кант с выразительным сатиновым бликом и вспыхивающим кристаллом
  */
 function generateAdventFestiveGarland480x18Gif(colors, anim) {
   const W = 480;
@@ -581,15 +573,14 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
   const palette = buildFestiveGarland7BitPalette(colors);
   const encoder = new PureGifEncoder(W, H, palette, {
     delayCs: ADVENT_FRAME_DELAY_CS,
-    transparent: true,
-    transparentIndex: 0,
+    transparent: false,
     colorDepth: 7
   });
 
-  const snowIdx = (v) => (v <= 0.08 ? 0 : (1 + Math.min(31, Math.round(clamp01(v) * 31))));
-  const warmIdx = (v) => (v <= 0.08 ? 0 : (33 + Math.min(47, Math.round(clamp01(v) * 47))));
-  const hiIdx = (v) => (v <= 0.08 ? 0 : (81 + Math.min(31, Math.round(clamp01(v) * 31))));
-  const pineIdx = (v) => (v <= 0.08 ? 0 : (113 + Math.min(14, Math.round(clamp01(v) * 14))));
+  const snowIdx = (v) => (v <= 0.03 ? 1 : (2 + Math.min(31, Math.round(clamp01(v) * 31))));
+  const warmIdx = (v) => (v <= 0.03 ? 1 : (34 + Math.min(47, Math.round(clamp01(v) * 47))));
+  const hiIdx = (v) => (v <= 0.03 ? 1 : (82 + Math.min(31, Math.round(clamp01(v) * 31))));
+  const pineIdx = (v) => (v <= 0.03 ? 1 : (114 + Math.min(13, Math.round(clamp01(v) * 13))));
 
   const snowDepth = new Float32Array(W);
   const wireY = new Float32Array(W);
@@ -597,20 +588,19 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
 
   for (let x = 0; x < W; x++) {
     const nx = x / W;
-    const edgeDist = Math.abs(x - 240);
+    const edgeDist = Math.abs(x - 239.5);
     const cornerBoost = edgeDist > 184 ? ((edgeDist - 184) / 56) * 1.15 : 0;
 
     if (decorMode === 'frost') {
-      snowDepth[x] = 2.9 + 0.95 * Math.cos(nx * Math.PI * 6) + 0.45 * Math.cos(nx * Math.PI * 16) + cornerBoost;
+      snowDepth[x] = 3.3 + 1.05 * Math.cos(nx * Math.PI * 6) + 0.50 * Math.sin(nx * Math.PI * 14 + 0.9) + cornerBoost;
       const cell = (x % 24) - 12;
-      const tooth = Math.max(0, 1 - Math.abs(cell) / 3.2);
-      const major = (x % 48) < 24 ? 2.3 : 1.4;
-      const centerSpire = Math.max(0, 1 - edgeDist / 4.2) * 3.4;
+      const tooth = Math.max(0, 1 - Math.abs(cell) / 3.4);
+      const major = (x % 48) < 24 ? 1.55 : 0.95;
+      const centerSpire = Math.max(0, 1 - edgeDist / 4.8) * 2.1;
       frostNotch[x] = Math.max(tooth * major, centerSpire);
     } else {
-      // Симметричные дуги гирлянды с точкой крепления ровно по центру x = 240
       const swagU = ((x % 60) / 60) - 0.5;
-      wireY[x] = 2.0 + (1 - 4 * swagU * swagU) * 4.8;
+      wireY[x] = 3.2 + (1 - 4 * swagU * swagU) * 5.2;
     }
   }
 
@@ -621,16 +611,16 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
       const isCenter = bx === 240;
       bulbs.push({
         x: bx,
-        y: isValley ? 10.0 : (isCenter ? 5.6 : 5.2),
-        coreR: isCenter ? 2.15 : (isValley ? 1.95 : 1.7),
-        haloR: isCenter ? 5.3 : (isValley ? 4.9 : 4.3),
-        kind: idx % 3, // 0: brand accent, 1: warm highlight, 2: pearl white
+        y: isValley ? 9.8 : (isCenter ? 6.0 : 5.4),
+        coreR: isCenter ? 2.2 : (isValley ? 2.0 : 1.65),
+        haloR: isCenter ? 8.0 : (isValley ? 7.4 : 5.8),
+        kind: idx % 3, // 0: warm accent, 1: pearl white, 2: highlight gold
         phaseShift: (idx / 15) * 0.75 + (idx % 2) * 0.25
       });
     }
   }
 
-  const frostStars = [48, 96, 144, 192, 240, 288, 336, 384, 432];
+  const frostStars = [44, 92, 140, 188, 240, 292, 340, 388, 436];
   const pixels = new Uint8Array(W * H);
   const warmBuf = new Float32Array(W * H);
   const snowBuf = new Float32Array(W * H);
@@ -639,41 +629,36 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
   for (let f = 0; f < frameCount; f++) {
     const phase = f / frameCount;
     const theta = phase * Math.PI * 2;
-    pixels.fill(0);
+    pixels.fill(1);
 
     if (decorMode === 'lights') {
       warmBuf.fill(0);
       snowBuf.fill(0);
       hiBuf.fill(0);
 
-      // 1. Хвойная нить гирлянды (без какой-либо снежной/голубой линии сверху)
+      // 1. Хвойная нить гирлянды (чистый верх без светящейся полоски снега над проводом)
       for (let x = 0; x < W; x++) {
         const wy = wireY[x];
-        const yMin = Math.max(0, Math.floor(wy - 1.6));
-        const yMax = Math.min(H - 1, Math.ceil(wy + 1.6));
+        const yMin = Math.max(0, Math.floor(wy - 2));
+        const yMax = Math.min(H - 1, Math.ceil(wy + 2));
         for (let y = yMin; y <= yMax; y++) {
           const dist = Math.abs(y - wy);
-          if (dist <= 1.2) {
-            pixels[y * W + x] = pineIdx(0.28 + (1 - dist / 1.2) * 0.72);
+          if (dist < 1.35) {
+            pixels[y * W + x] = pineIdx((1 - dist / 1.35) * 0.92);
           }
         }
       }
 
-      // 2. Лампочки и цоколи с аккуратным ореолом на прозрачном фоне
+      // 2. Плавный гауссов волновой пульс лампочек (оригинальная физика свечения из old)
       for (let b = 0; b < bulbs.length; b++) {
         const bulb = bulbs[b];
-        const capY = Math.round(bulb.y - bulb.coreR - 0.8);
-        if (capY >= 0 && capY < H) {
-          pixels[capY * W + bulb.x] = pineIdx(0.85);
-        }
-
         const wave = 0.5 - 0.5 * Math.cos(theta - bulb.phaseShift * Math.PI * 2);
-        const pulse = Math.pow(wave, 1.3);
+        const pulse = Math.pow(wave, 1.35);
         const x0 = Math.max(0, Math.floor(bulb.x - bulb.haloR - 1));
         const x1 = Math.min(W - 1, Math.ceil(bulb.x + bulb.haloR + 1));
         const y0 = Math.max(0, Math.floor(bulb.y - bulb.haloR - 1));
         const y1 = Math.min(H - 1, Math.ceil(bulb.y + bulb.haloR + 1));
-        const invSigma = 1 / (bulb.haloR * bulb.haloR * 0.30);
+        const invSigma = 1 / (bulb.haloR * bulb.haloR * 0.34);
 
         for (let y = y0; y <= y1; y++) {
           const dy = y - bulb.y;
@@ -683,23 +668,16 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
             const r = Math.sqrt(rSq);
             if (r > bulb.haloR) continue;
 
-            let val = 0;
-            if (r <= bulb.coreR + 0.55) {
-              const coreCov = clamp01(1 - Math.max(0, r - (bulb.coreR - 0.45)) / 1.0);
-              val = 0.28 + coreCov * (0.24 + 0.48 * pulse);
-            } else {
-              const haloVal = Math.exp(-rSq * invSigma) * (0.12 + 0.74 * pulse);
-              if (haloVal >= 0.18) {
-                val = haloVal;
-              }
+            let val = Math.exp(-rSq * invSigma) * (0.14 + 0.72 * pulse);
+            if (r <= bulb.coreR + 0.7) {
+              const coreCov = clamp01(1 - Math.max(0, r - (bulb.coreR - 0.5)) / 1.2);
+              val = Math.max(val, coreCov * (0.24 + 0.76 * pulse));
             }
-
-            if (val <= 0.14) continue;
-            const qVal = Math.round(val * 22) / 22;
+            const qVal = Math.round(val * 24) / 24;
             const pIdx = y * W + x;
-            if (bulb.kind === 2) {
+            if (bulb.kind === 1) {
               if (qVal > snowBuf[pIdx]) snowBuf[pIdx] = qVal;
-            } else if (bulb.kind === 1) {
+            } else if (bulb.kind === 2) {
               if (qVal > hiBuf[pIdx]) hiBuf[pIdx] = qVal;
             } else if (qVal > warmBuf[pIdx]) {
               warmBuf[pIdx] = qVal;
@@ -708,13 +686,13 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
         }
       }
 
-      // 3. Композитинг огоньков поверх хвойной нити
+      // 3. Композитинг мягких ореолов поверх хвойной нити
       for (let i = 0; i < W * H; i++) {
         const wv = warmBuf[i];
         const sv = snowBuf[i];
         const hv = hiBuf[i];
         const maxV = Math.max(wv, sv, hv);
-        if (maxV > 0.14) {
+        if (maxV > 0.04) {
           if (sv >= wv && sv >= hv) {
             pixels[i] = snowIdx(sv);
           } else if (hv >= wv) {
@@ -725,45 +703,37 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
         }
       }
     } else if (decorMode === 'frost') {
-      // Чистый белоснежно-жемчужный лежащий снег без сине-голубого оттенка
+      // Спокойный плотный матовый лежащий снег (без внутреннего glow-свечения) + мягкое 1px сглаживание кромки
       for (let x = 0; x < W; x++) {
         const nx = x / (W - 1);
         const distCenter = Math.abs(nx - 0.5);
-        let shimmerBeam = 0;
+        let tipGlint = 0;
         for (let w = 0; w < 2; w++) {
           const wPos = (phase + w * 0.5) % 1;
           const env = Math.sin(wPos * Math.PI);
           const diff = distCenter - wPos * 0.50;
-          shimmerBeam += Math.exp(-(diff * diff) / 0.0085) * env;
+          tipGlint += Math.exp(-(diff * diff) / 0.0085) * env;
         }
 
-        const baseSnowH = snowDepth[x];
-        const totalIceH = baseSnowH + frostNotch[x];
+        const totalSnowH = snowDepth[x] + frostNotch[x] * 0.55;
 
         for (let y = 0; y < H; y++) {
           const idx = y * W + x;
-          if (y <= baseSnowH + 0.45) {
-            const cov = clamp01((baseSnowH + 0.45 - y) / 0.95);
-            if (cov >= 0.25) {
-              const baseTone = y < 1.5 ? 0.76 : 0.50;
-              const val = clamp01((baseTone + shimmerBeam * 0.24) * cov);
-              pixels[idx] = snowIdx(Math.round(val * 22) / 22);
-            }
-          } else if (y <= totalIceH + 0.45) {
-            const icicleCov = clamp01((totalIceH + 0.45 - y) / 1.0);
-            if (icicleCov >= 0.28) {
-              const val = clamp01((0.34 + shimmerBeam * 0.62) * icicleCov);
-              pixels[idx] = shimmerBeam > 0.48 && frostNotch[x] > 2.0
-                ? warmIdx(Math.round(val * 20) / 20)
-                : snowIdx(Math.round(val * 20) / 20);
-            }
+          if (y <= totalSnowH + 0.55) {
+            const cov = clamp01((totalSnowH + 0.55 - y) / 0.90);
+            const depthRatio = clamp01(y / Math.max(1.5, totalSnowH));
+            // Плотный матовый снег (#DCE0EA..#EEF1F7) без яркого ядра и без широкого светящегося ореола
+            const matteBody = 0.83 - depthRatio * 0.13 + tipGlint * 0.04;
+            const val = clamp01(matteBody * cov);
+            pixels[idx] = snowIdx(Math.round(val * 24) / 24);
           }
         }
       }
 
+      // 9 изящных микро-кристаллов под снежной шапкой с плавным мерцанием из old
       for (let s = 0; s < frostStars.length; s++) {
         const sx = frostStars[s];
-        const sy = s === 4 ? 11.2 : (s % 2 === 0 ? 10.4 : 9.4);
+        const sy = s === 4 ? 11.4 : (s % 2 === 0 ? 10.7 : 9.6);
         const distCenter = Math.abs((sx / (W - 1)) - 0.5);
         const rawPulse = 0.5 - 0.5 * Math.cos(theta - distCenter * Math.PI * 3.4);
         const pulse = Math.pow(rawPulse, 1.4);
@@ -776,17 +746,18 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
 
         for (let y = y0; y <= y1; y++) {
           for (let x = x0; x <= x1; x++) {
-            if (y <= snowDepth[x] + 0.3) continue;
+            const localSnowEdge = snowDepth[x] + frostNotch[x] * 0.55 + 0.45;
+            if (y <= localSnowEdge) continue;
             const st = fourPointStarField(x, y, sx, sy, rScale, rScale);
-            if (st > 0.08) {
-              const norm = clamp01((st / 0.50) * (0.28 + 0.72 * pulse));
+            if (st > 0.04) {
+              const norm = clamp01((st / 0.50) * (0.22 + 0.78 * pulse));
               pixels[y * W + x] = (s === 4 || s % 2 === 1) ? warmIdx(norm) : snowIdx(norm);
             }
           }
         }
       }
     } else {
-      // 'cane': праздничный диагональный кант сверху + прозрачный фон под ним
+      // 'cane': благородный праздничный кант из old (статичные полосы + бегущий сатиновый блик + 3 кристалла)
       const breath = 0.5 - 0.5 * Math.cos(theta);
 
       for (let x = 0; x < W; x++) {
@@ -800,38 +771,46 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
           sheen += Math.exp(-(diff * diff) / 0.008) * env;
         }
 
-        for (let y = 0; y < 5; y++) {
-          const satinCyl = 0.74 + 0.26 * Math.sin(((y + 0.6) / 5) * Math.PI);
+        for (let y = 0; y < 6; y++) {
+          const satinCyl = 0.72 + 0.28 * Math.sin(((y + 0.6) / 6) * Math.PI);
           const u = ((x + y * 1.5) % 20) / 20;
           const idx = y * W + x;
 
-          if (u < 0.38) {
-            const edgeSoft = Math.min(u / 0.06, (0.38 - u) / 0.06, 1);
-            const v = clamp01((0.50 + 0.48 * sheen) * satinCyl * (0.58 + 0.42 * edgeSoft));
-            pixels[idx] = snowIdx(Math.round(v * 22) / 22);
+          if (u < 0.36) {
+            const edgeSoft = Math.min(u / 0.06, (0.36 - u) / 0.06, 1);
+            const v = clamp01((0.46 + 0.52 * sheen) * satinCyl * (0.55 + 0.45 * edgeSoft));
+            pixels[idx] = snowIdx(Math.round(v * 24) / 24);
+          } else if (u >= 0.44 && u < 0.86) {
+            const edgeSoft = Math.min((u - 0.44) / 0.06, (0.86 - u) / 0.06, 1);
+            const v = clamp01((0.36 + 0.60 * sheen) * satinCyl * (0.48 + 0.52 * edgeSoft));
+            pixels[idx] = warmIdx(Math.round(v * 24) / 24);
           } else {
-            const edgeSoft = Math.min(Math.max(0, u - 0.38) / 0.06, (1.0 - u) / 0.06, 1);
-            const v = clamp01((0.38 + 0.58 * sheen) * satinCyl * (0.48 + 0.52 * edgeSoft));
-            pixels[idx] = warmIdx(Math.round(v * 22) / 22);
+            pixels[idx] = warmIdx(0.18 + 0.24 * sheen);
           }
         }
 
-        pixels[5 * W + x] = warmIdx(clamp01(0.28 + 0.68 * sheen));
+        pixels[6 * W + x] = warmIdx(clamp01(0.24 + 0.68 * sheen));
+        for (let y = 7; y <= 11; y++) {
+          const fade = (1 - (y - 6) / 6) * (0.12 + 0.32 * sheen);
+          if (fade > 0.04) {
+            pixels[y * W + x] = warmIdx(Math.round(fade * 20) / 20);
+          }
+        }
       }
 
       const ornaments = [
-        { x: 216, y: 11.0, r: 3.5, warm: false },
+        { x: 214, y: 11.0, r: 3.4, warm: false },
         { x: 240, y: 11.5, r: 5.0, warm: true },
-        { x: 264, y: 11.0, r: 3.5, warm: false }
+        { x: 266, y: 11.0, r: 3.4, warm: false }
       ];
       for (let o = 0; o < ornaments.length; o++) {
         const orn = ornaments[o];
         const rNow = orn.r * (0.65 + 0.35 * breath);
-        for (let y = 6; y < H; y++) {
+        for (let y = 7; y < H; y++) {
           for (let x = orn.x - 6; x <= orn.x + 6; x++) {
             const st = fourPointStarField(x, y, orn.x, orn.y, rNow, rNow);
-            if (st > 0.08) {
-              const norm = clamp01((st / 0.50) * (0.32 + 0.68 * breath));
+            if (st > 0.04) {
+              const norm = clamp01((st / 0.50) * (0.30 + 0.70 * breath));
               pixels[y * W + x] = orn.warm ? hiIdx(norm) : snowIdx(norm);
             }
           }
@@ -1383,8 +1362,8 @@ function buildSingleAdventSurfacePalette(params) {
   const mutedRgb = hexToRgb(mutedHex);
   const dividerRgb = hexToRgb(dividerHex);
 
-  const frostTintRgb = lerpColor(rawAccentRgb, [224, 236, 250], 0.30);
-  const frostBadgeTintRgb = lerpColor(textAccentRgb, [224, 236, 250], 0.32);
+  const frostTintRgb = lerpColor(rawAccentRgb, [232, 236, 244], 0.30);
+  const frostBadgeTintRgb = lerpColor(textAccentRgb, [232, 236, 244], 0.32);
 
   const pastBgHex = isLightSurface
     ? rgbToHex(lerpColor(bgRgb, [246, 247, 251], 0.45))
@@ -1426,26 +1405,26 @@ function buildSingleAdventSurfacePalette(params) {
     futureBorderHex: rgbToHex(lerpColor(bgRgb, dividerRgb, 0.62)),
     futureNumHex,
     futureSubHex,
-    frostEdgeHex: rgbToHex(lerpColor([222, 232, 246], rawAccentRgb, 0.14)),
+    frostEdgeHex: rgbToHex(lerpColor([232, 236, 244], rawAccentRgb, 0.12)),
     frostMutedBorderHex: isLightSurface
       ? rgbToHex(lerpColor(bgRgb, dividerRgb, 0.78))
-      : rgbToHex(lerpColor(bgRgb, [202, 220, 244], 0.22)),
+      : rgbToHex(lerpColor(bgRgb, [216, 224, 238], 0.22)),
     frostFutureBorderHex: isLightSurface
       ? rgbToHex(lerpColor(bgRgb, dividerRgb, 0.68))
-      : rgbToHex(lerpColor(bgRgb, [192, 212, 238], 0.20)),
+      : rgbToHex(lerpColor(bgRgb, [206, 216, 232], 0.20)),
     frostTextMutedHex: isLightSurface
-      ? rgbToHex(lerpColor(mutedRgb, [110, 126, 152], 0.35))
-      : rgbToHex(lerpColor(mutedRgb, [188, 212, 240], 0.26)),
+      ? rgbToHex(lerpColor(mutedRgb, [112, 122, 142], 0.35))
+      : rgbToHex(lerpColor(mutedRgb, [204, 216, 234], 0.24)),
     frostAccentHex: isLightSurface
-      ? adaptAccentForLightBg(rgbToHex(lerpColor([150, 176, 212], textAccentRgb, 0.55)))
-      : rgbToHex(lerpColor([206, 224, 246], rawAccentRgb, 0.42)),
+      ? adaptAccentForLightBg(rgbToHex(lerpColor([164, 178, 204], textAccentRgb, 0.55)))
+      : rgbToHex(lerpColor([218, 226, 240], rawAccentRgb, 0.42)),
     cardStaticBorder: deriveSolidTintHex(bgHex, rawAccentHex, 0.50),
     festiveCardBorder: rgbToHex(lerpColor(bgRgb, frostTintRgb, 0.52)),
     festiveBadgeBg: deriveSolidTintHex(bgHex, rawAccentHex, 0.12),
     festiveBadgeBorder: rgbToHex(lerpColor(bgRgb, frostBadgeTintRgb, 0.42)),
     festiveRuleColor: isLightSurface
       ? rgbToHex(lerpColor(bgRgb, dividerRgb, 0.80))
-      : rgbToHex(lerpColor(bgRgb, [214, 228, 246], 0.20)),
+      : rgbToHex(lerpColor(bgRgb, [222, 228, 240], 0.20)),
     promoPillBg: isCustomHighlight
       ? deriveSolidTintHex(bgHex, highlightHex, 0.11)
       : (presetPillHex || deriveSolidTintHex(bgHex, highlightHex, 0.11)).toUpperCase(),
@@ -1643,7 +1622,7 @@ function buildTimelineStripHtml(forPreview, paletteTokens, lockSurface, hasNativ
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate !important; border-spacing: 0;">
               <tr>
                 <td${todayClsAttr} align="center" bgcolor="${paletteTokens.todayBgHex}" style="padding: 0; ${todayBgCss} border: 1.5px solid ${paletteTokens.accentHex}; border-radius: 12px; box-shadow: 0 0 16px ${paletteTokens.glowShadow}; overflow: hidden;">
-                  <div style="height: 3px; font-size: 0; line-height: 0; background-color: #F4F7FC; background-image: linear-gradient(90deg, ${paletteTokens.frostEdgeHex}, #FFFFFF, ${paletteTokens.frostEdgeHex}); border-radius: 10px 10px 0 0;">&nbsp;</div>
+                  <div style="height: 3px; font-size: 0; line-height: 0; background-color: #EEF1F6; background-image: linear-gradient(90deg, ${paletteTokens.frostEdgeHex}, #F7F8FB, ${paletteTokens.frostEdgeHex}); border-radius: 10px 10px 0 0;">&nbsp;</div>
                   <div style="padding: 8px 4px 10px 4px;">
                     <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.1; color: ${paletteTokens.textAccentHex}; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 3px;">${item.todayBadgeText}</div>
                     <div${titleClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '21px' : '17px'}; line-height: 1.1; color: ${paletteTokens.titleHex}; font-weight: 900;">${item.mainText}</div>${subLineToday}
@@ -1901,7 +1880,7 @@ function buildAdventEmailHtml(forPreview = false) {
           </tr>`;
   }
 
-  // Праздничная шапка 480×18: прозрачный GIF в масштабе 1:1 по центру без сжатия на мобильных экранах
+  // Праздничная шапка 480×18: рендерится в масштабе 1:1 по центру (480px 18px) без сжатия по горизонтали на мобильных экранах
   let festiveTopGarlandRowHtml = '';
   if (isFestive) {
     const garlandUrl = forPreview
@@ -1909,13 +1888,13 @@ function buildAdventEmailHtml(forPreview = false) {
       : (stateAdvent.cdnUrls.festiveGarland.trim() || 'URL_GIF_ADVENT_FESTIVE_TOP_480x18');
 
     festiveTopGarlandRowHtml = `          <tr>
-            <td align="center" height="18" style="height: 18px; padding: 0; font-size: 0; line-height: 0;">
-              <div style="width: 100%; height: 18px; line-height: 18px; font-size: 1px; background-image: url('${garlandUrl}'); background-repeat: no-repeat; background-position: center top; background-size: 480px 18px; border-radius: ${innerRadius}px ${innerRadius}px 0 0;">&nbsp;</div>
+            <td${surfClsAttr} align="center" bgcolor="${bgHex}" height="18" style="height: 18px; padding: 0; font-size: 0; line-height: 0; ${bgCss} border-radius: ${innerRadius}px ${innerRadius}px 0 0;">
+              <div style="width: 100%; height: 18px; line-height: 18px; font-size: 1px; background-image: url('${garlandUrl}'); background-repeat: no-repeat; background-position: center top; background-size: 480px 18px; border-radius: ${innerRadius}px ${innerRadius}px 0 0; overflow: hidden;">&nbsp;</div>
             </td>
           </tr>\n`;
   }
 
-  const mainCellPad = isFestive ? '6px 16px 15px 16px' : '18px 16px 16px 16px';
+  const mainCellPad = isFestive ? '8px 16px 15px 16px' : '18px 16px 16px 16px';
   const mainCellRadiusStyle = isFestive ? '' : ` border-radius: ${innerRadius}px ${innerRadius}px 0 0;`;
 
   const offerInnerTable = `        <table${surfClsAttr} role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${bgHex}" style="width: 100%; border-collapse: separate !important; border-spacing: 0; ${bgCss}">
@@ -2171,7 +2150,7 @@ function renderAdventAssetCards() {
       <div class="space-y-2.5">
         <div class="bg-[#090A0D] border ${garlandBorderCls} rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
           <div class="flex items-center gap-3 sm:w-60 shrink-0">
-            <div class="w-10 h-10 rounded-lg checkerboard border border-[#242735] overflow-hidden flex flex-col justify-between shrink-0" style="background-color: ${escapeHtmlText(stateAdvent.cardBgColor)};">
+            <div class="w-10 h-10 rounded-lg border border-[#242735] overflow-hidden flex flex-col justify-between shrink-0" style="background-color: ${escapeHtmlText(stateAdvent.cardBgColor)};">
               <div class="w-full h-[14px]" style="background-image: url('${garland.dataUrl}'); background-repeat: no-repeat; background-position: center top; background-size: 374px 14px;"></div>
               <div class="pb-1.5 text-center text-[9px] font-bold text-white/75 mono">GIFT</div>
             </div>
