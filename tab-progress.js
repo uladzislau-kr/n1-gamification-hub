@@ -4,10 +4,11 @@
  *   1. wave   — «Бегущий импульс» (320×12 → 6px, мягкая волна + живой поток + микроспарклы)
  *   2. tip    — «Свечение острия» (320×12 → 6px, дыхание острия + живой поток + микроспарклы)
  *   3. plasma — «Энергопоток» (112×12 → 56×6px repeat-x, переплетённые плазменные нити + диагональный каскад + кометные искры)
- * Dark Mode:
- *   - Вариант А для Gmail (Web / iOS / Android): сплошной проектный HEX-фон подложки трека без linear-gradient лока
- *     для синхронной адаптации с фоном родительского письма.
- *   - @media (prefers-color-scheme: dark) по зашитой в пресет проекта палитре darkTheme.
+ * Dark Mode & Кросс-клиентская защита:
+ *   - border-collapse: separate !important; на таблице трека (защита скруглений от глобального CSS в Retrobet и аналогах).
+ *   - Умная подложка трека: при lockDarkSurface = true (RollXO, Jet4bet) удерживает тёмный трек через linear-gradient;
+ *     при lockDarkSurface = false (остальные 15 проектов) — сплошной проектный HEX для синхронной адаптации в Gmail.
+ *   - Нативный @media (prefers-color-scheme: dark) генерируется только при наличии nativeDarkOverride в шаблоне проекта.
  * Экспорт: progressTab (контракт вкладки для index.html)
  */
 
@@ -46,6 +47,9 @@ import {
   SUBTYPE_TITLES,
   PROJECT_PRESET_KEYS,
   ALL_PRESET_KEYS,
+  surfaceBgStyle,
+  adaptAccentForLightBg,
+  syncPreviewOuterDemoText,
   inferProjectKeyByBg,
   resolvePresetTheme,
   applyPresetCdnUrls,
@@ -463,7 +467,7 @@ function loadProgressState() {
 }
 
 /* =========================================================================
-   3. ПАЛИТРА БЛОКА (BASE + DARK THEME ПРОЕКТА) И СБОРКА EMAIL HTML
+   3. ПАЛИТРА БЛОКА (BASE + DARK MODE) И СБОРКА ТАБЛИЧНОГО EMAIL HTML
    ========================================================================= */
 
 function computeMissionPercentage() {
@@ -477,39 +481,59 @@ function computeProgressColorTokens() {
   const resolved = getResolvedProgressTheme();
   const textHex = stateProgress.textColor.toUpperCase();
   const barHex = stateProgress.barColor.toUpperCase();
+  const lockSurface = Boolean(resolved.lockDarkSurface);
 
   const basePalette = {
+    textHex,
+    barHex,
+    promoTextHex: barHex,
     trackHex: (resolved.trackColor || '#282A36').toUpperCase(),
     subtitleHex: (resolved.subtitleColor || '#B0B1BA').toUpperCase(),
     mainHex: '#FFFFFF',
     emailBg: (resolved.previewEmailBg || '#1A1A22').toUpperCase()
   };
 
+  let nativeDark = null;
+  if (resolved.nativeDarkOverride) {
+    const nd = resolved.nativeDarkOverride;
+    nativeDark = {
+      trackHex: (nd.trackColor || basePalette.trackHex).toUpperCase(),
+      subtitleHex: (nd.subtitleColor || basePalette.subtitleHex).toUpperCase(),
+      mainHex: (nd.mainTextColor || '#FFFFFF').toUpperCase()
+    };
+  }
+
   const dt = resolved.darkTheme || {};
-  const darkPalette = {
+  const isLightInv = Boolean(dt.isLightInverted) && !lockSurface;
+  const previewDarkPalette = {
+    isLightInverted: isLightInv,
+    textHex: isLightInv ? adaptAccentForLightBg(textHex) : textHex,
+    barHex,
+    promoTextHex: isLightInv ? adaptAccentForLightBg(barHex) : barHex,
     trackHex: (dt.trackColor || basePalette.trackHex).toUpperCase(),
     subtitleHex: (dt.subtitleColor || basePalette.subtitleHex).toUpperCase(),
-    mainHex: (dt.mainTextColor || '#FFFFFF').toUpperCase(),
+    mainHex: (dt.mainTextColor || '#1C1D24').toUpperCase(),
     emailBg: (dt.emailBg || basePalette.emailBg).toUpperCase()
   };
 
   return {
     resolved,
-    textHex,
-    barHex,
+    lockSurface,
     base: basePalette,
-    dark: darkPalette
+    nativeDark,
+    previewDark: previewDarkPalette
   };
 }
 
-function buildProgressDarkMediaStyle(darkTokens, includeDemoCopyRules = false) {
+function buildProgressNativeDarkStyle(nativeDark, includeDemoCopyRules = false) {
+  if (!nativeDark) return '';
   const demoRules = includeDemoCopyRules
-    ? `\n    .gh-pb-copy { color: ${darkTokens.subtitleHex} !important; }\n    .gh-pb-main { color: ${darkTokens.mainHex} !important; }`
+    ? `\n    .gh-pb-copy { color: ${nativeDark.subtitleHex} !important; }\n    .gh-pb-main { color: ${nativeDark.mainHex} !important; }`
     : '';
 
   return `<style>
   @media (prefers-color-scheme: dark) {
-    .gh-pb-track { background-color: ${darkTokens.trackHex} !important; }${demoRules}
+    .gh-pb-track { background-color: ${nativeDark.trackHex} !important; }${demoRules}
   }
 </style>`;
 }
@@ -520,12 +544,25 @@ function buildProgressEmailHtml(forPreview = false) {
   const safeLabel = escapeHtmlText(rawLabel);
 
   const tokens = computeProgressColorTokens();
-  const { textHex, barHex } = tokens;
-  const activePalette = (forPreview && stateProgress.previewTheme === 'dark')
-    ? tokens.dark
-    : tokens.base;
+  const usePreviewDark = forPreview && stateProgress.previewTheme === 'dark';
+  const activePalette = usePreviewDark ? tokens.previewDark : tokens.base;
+  const lockSurface = forPreview ? false : tokens.lockSurface;
+  const hasNativeDark = !forPreview && Boolean(tokens.nativeDark);
 
-  const { trackHex, subtitleHex, mainHex } = activePalette;
+  const {
+    textHex,
+    barHex,
+    promoTextHex,
+    trackHex,
+    subtitleHex,
+    mainHex
+  } = activePalette;
+
+  const trackBgCss = surfaceBgStyle(trackHex, lockSurface);
+  const trackClsAttr = hasNativeDark ? ' class="gh-pb-track"' : '';
+  const copyClsAttr = hasNativeDark ? ' class="gh-pb-copy"' : '';
+  const mainClsAttr = hasNativeDark ? ' class="gh-pb-main"' : '';
+
   const bottomPad = Math.max(0, parseInt(stateProgress.bottomPadding, 10) || 0);
   const animStyle = stateProgress.animStyle;
   const isTiledPlasma = animStyle === 'plasma';
@@ -562,7 +599,7 @@ function buildProgressEmailHtml(forPreview = false) {
     }
   }
 
-  const barMarkup = `      <table class="gh-pb-track" role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${trackHex}" style="width: 100%; border-collapse: separate; border-spacing: 0; background-color: ${trackHex}; border-radius: 4px; overflow: hidden;">
+  const barMarkup = `      <table${trackClsAttr} role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${trackHex}" style="width: 100%; border-collapse: separate !important; border-spacing: 0; ${trackBgCss} border-radius: 4px; overflow: hidden;">
         <tr>
 ${cells}
         </tr>
@@ -570,9 +607,9 @@ ${cells}
 
   const demoCopyBlock = (!forPreview && stateProgress.includeDemoCopy)
     ? `\n  <tr>
-    <td class="gh-pb-copy" align="left" style="padding: 0; font-family: 'Roboto', 'Segoe UI', Arial, sans-serif; color: ${subtitleHex}; font-size: 13px; line-height: 1.55;">
-      <div style="margin: 0 0 8px 0;">${safeLabel} ${curM} is calling, and another <span class="gh-pb-main" style="color: ${mainHex}; font-weight: 700;">Diamond Spin</span> is up for grabs!</div>
-      <div style="margin: 0;">Make <span class="gh-pb-main" style="color: ${mainHex}; font-weight: 700;">5+ deposits of 80 &euro;/$ or more</span>, activate code <span style="color: ${barHex}; font-weight: 700;">DIAMONDWEEK</span>, and unlock your next shot at prizes worth up to <span class="gh-pb-main" style="color: ${mainHex}; font-weight: 700;">200,000 &euro;/$</span>!</div>
+    <td${copyClsAttr} align="left" style="padding: 0; font-family: 'Roboto', 'Segoe UI', Arial, sans-serif; color: ${subtitleHex}; font-size: 13px; line-height: 1.55;">
+      <div style="margin: 0 0 8px 0;">${safeLabel} ${curM} is calling, and another <span${mainClsAttr} style="color: ${mainHex}; font-weight: 700;">Diamond Spin</span> is up for grabs!</div>
+      <div style="margin: 0;">Make <span${mainClsAttr} style="color: ${mainHex}; font-weight: 700;">5+ deposits of 80 &euro;/$ or more</span>, activate code <span style="color: ${promoTextHex}; font-weight: 700;">DIAMONDWEEK</span>, and unlock your next shot at prizes worth up to <span${mainClsAttr} style="color: ${mainHex}; font-weight: 700;">200,000 &euro;/$</span>!</div>
     </td>
   </tr>`
     : '';
@@ -600,21 +637,22 @@ ${barMarkup}
     plasma: 'ЭНЕРГОПОТОК'
   };
   const commentTitle = animTitleMap[animStyle] || 'ПРОГРЕСС-БАР';
-  const darkStyleBlock = buildProgressDarkMediaStyle(tokens.dark, stateProgress.includeDemoCopy);
+  const nativeDarkStyleBlock = buildProgressNativeDarkStyle(tokens.nativeDark, stateProgress.includeDemoCopy);
+  const innerPayload = nativeDarkStyleBlock
+    ? `${nativeDarkStyleBlock}\n${coreProgressTable}`
+    : coreProgressTable;
 
   if (effectiveWrap === 'trtd') {
     return `<!-- ПРОГРЕСС-БАР: ${commentTitle} (С <tr><td>) -->
 <tr>
   <td align="left" style="padding: 0 5% ${bottomPad}px 5%;">
-${indentBlock(darkStyleBlock, 4)}
-${indentBlock(coreProgressTable, 4)}
+${indentBlock(innerPayload, 4)}
   </td>
 </tr>`;
   }
 
   return `<!-- ПРОГРЕСС-БАР: ${commentTitle} (БЕЗ <tr><td>) -->
-${darkStyleBlock}
-${coreProgressTable}`;
+${innerPayload}`;
 }
 
 /* =========================================================================
@@ -748,9 +786,10 @@ function updateProgressUiViews(rebuildAssetCard = false) {
   const { curM, maxM, pct } = computeMissionPercentage();
   const tokens = computeProgressColorTokens();
   const isDarkPreview = stateProgress.previewTheme === 'dark';
-  const activePalette = isDarkPreview ? tokens.dark : tokens.base;
+  const isLightInv = isDarkPreview && tokens.previewDark.isLightInverted;
+  const activePalette = isDarkPreview ? tokens.previewDark : tokens.base;
   const effectiveOuterBg = isDarkPreview
-    ? (tokens.dark.emailBg || stateProgress.previewEmailBg)
+    ? tokens.previewDark.emailBg
     : stateProgress.previewEmailBg;
 
   const titleEl = document.getElementById('progressPageTitle');
@@ -776,6 +815,7 @@ function updateProgressUiViews(rebuildAssetCard = false) {
   const outerBg = document.getElementById('pbEmailOuterBg');
   if (outerBg) {
     outerBg.style.backgroundColor = effectiveOuterBg;
+    syncPreviewOuterDemoText(outerBg, 'pbPreviewSlot', isLightInv);
   }
   highlightBgGroup('.pb-testbg-btn', 'data-pb-testbg', effectiveOuterBg);
 
@@ -792,7 +832,9 @@ function updateProgressUiViews(rebuildAssetCard = false) {
 
   const demoPromo = document.getElementById('pbDemoPromoHighlight');
   if (demoPromo) {
-    demoPromo.style.color = stateProgress.barColor;
+    demoPromo.style.color = isLightInv
+      ? tokens.previewDark.promoTextHex
+      : stateProgress.barColor;
   }
 
   if (presetDropdownInstance) {
