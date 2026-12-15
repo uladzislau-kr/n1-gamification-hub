@@ -10,6 +10,10 @@
  *   2. showcase  — «Витрина оффера» (advent-card-200x200.gif вокруг карточки + advent-sparkle-36x36.gif у бейджа)
  *   3. festive   — «Festive» (ненавязчивая праздничная шапка 480×18 со статичным лежащим снегом/гирляндой/кантом
  *                  + праздничная иконка 36×36 у бейджа + зимние акценты ленты дат без падающего снега)
+ * Dark Mode:
+ *   - Вариант А для Gmail (Web / iOS / Android): сплошные проектные HEX-фоны без linear-gradient лока
+ *     на текстовых контейнерах и без сырых rgba(...) для синхронной адаптации с родительским письмом.
+ *   - @media (prefers-color-scheme: dark) по зашитой в пресет проекта палитре darkTheme.
  * Экспорт: adventTab (контракт вкладки для index.html)
  */
 
@@ -40,15 +44,20 @@ import {
   setRenderStatus,
   syncSegmentedGroup,
   highlightBgGroup,
-  activatePresetChip,
   bindColorPair
 } from './core.js';
 
 import {
   ADVENT_PRESETS,
   SUBTYPE_TITLES,
+  PROJECT_PRESET_KEYS,
+  ALL_PRESET_KEYS,
+  deriveSolidTintHex,
+  inferProjectKeyByBg,
+  resolvePresetTheme,
   applyPresetCdnUrls,
-  seedDefaultCdnUrls
+  seedDefaultCdnUrls,
+  mountPresetDropdown
 } from './presets.js';
 
 const ADVENT_FRAME_DELAY_CS = 5; // Честные 20 FPS (50 мс/кадр)
@@ -62,6 +71,8 @@ const VALID_WRAPS = ['trtd', 'table'];
 const VALID_FESTIVE_DECORS = ['lights', 'frost', 'cane'];
 const VALID_FESTIVE_ICONS = ['snowflake', 'gift', 'tree', 'bauble'];
 const VALID_FESTIVE_SNOW = ['on', 'minimal'];
+const VALID_PREVIEW_THEMES = ['base', 'dark'];
+const REMOVED_LEGACY_BG_HEXES = new Set(['#19162B', '#132226', '#1F1724']);
 
 const SPEED_PROFILES = {
   calm: { frames: 54, fullCycleSec: '5.4с', subCycleSec: '2.7с', label: 'Спокойно' },
@@ -75,6 +86,9 @@ const MONTHS_RU = ['ЯНВ', 'ФЕВ', 'МАР', 'АПР', 'МАЙ', 'ИЮН', '
 const stateAdvent = {
   subtype: 'spotlight',
   wrapMode: 'trtd',
+  presetKey: 'spirit',
+  baseProjectKey: 'spirit',
+  previewTheme: 'base',
   daysWindow: 5,
   currentDateIso: '2026-12-11',
   dateFormat: 'en',
@@ -123,9 +137,29 @@ const stateAdvent = {
 };
 
 let listenersBound = false;
+let presetDropdownInstance = null;
 
 function getSpeedProfile(speedKey) {
   return SPEED_PROFILES[speedKey] || SPEED_PROFILES.calm;
+}
+
+function getResolvedAdventTheme() {
+  return resolvePresetTheme(
+    ADVENT_PRESETS,
+    stateAdvent.presetKey,
+    stateAdvent.baseProjectKey,
+    'spirit'
+  );
+}
+
+function isAdventPaletteCustom(resolved = getResolvedAdventTheme()) {
+  return (
+    stateAdvent.accentColor.toUpperCase() !== resolved.accentColor.toUpperCase() ||
+    stateAdvent.shimmerColor.toUpperCase() !== resolved.shimmerColor.toUpperCase() ||
+    stateAdvent.borderDarkColor.toUpperCase() !== resolved.borderDarkColor.toUpperCase() ||
+    stateAdvent.offerTitleColor.toUpperCase() !== resolved.offerTitleColor.toUpperCase() ||
+    stateAdvent.highlightColor.toUpperCase() !== resolved.highlightColor.toUpperCase()
+  );
 }
 
 function sanitizeIsoDate(val, fallback = '2026-12-11') {
@@ -561,7 +595,6 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
       const centerSpire = Math.max(0, 1 - edgeDist / 4.5) * 3.6;
       frostNotch[x] = Math.max(tooth * major, centerSpire);
     } else {
-      // Компактный лежащий снежок по верхнему краю (1.6..3.2px), чтобы не закрывать лампочки гирлянды
       snowDepth[x] = 2.05 + 0.65 * Math.cos(nx * Math.PI * 8) + 0.35 * Math.cos(nx * Math.PI * 20 + 0.6) + cornerBoost * 0.45;
       const swagU = ((x % 60) / 60) - 0.5;
       wireY[x] = 4.6 + (1 - 4 * swagU * swagU) * 5.2;
@@ -578,7 +611,7 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
         y: isValley ? 11.4 : (isCenter ? 7.6 : 7.0),
         coreR: isCenter ? 2.2 : (isValley ? 2.0 : 1.65),
         haloR: isCenter ? 8.2 : (isValley ? 7.5 : 5.8),
-        kind: idx % 3, // 0: warm accent, 1: frost white, 2: highlight gold
+        kind: idx % 3,
         phaseShift: (idx / 16) * 0.75 + (idx % 2) * 0.25
       });
     }
@@ -600,7 +633,6 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
       snowBuf.fill(0);
       hiBuf.fill(0);
 
-      // 1. Хвойная нить гирлянды
       for (let x = 0; x < W; x++) {
         const wy = wireY[x];
         const yMin = Math.max(0, Math.floor(wy - 2));
@@ -613,7 +645,6 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
         }
       }
 
-      // 2. Выразительный волновой пульс лампочек (от приглушённого 0.14 до яркого 1.0)
       for (let b = 0; b < bulbs.length; b++) {
         const bulb = bulbs[b];
         const wave = 0.5 - 0.5 * Math.cos(theta - bulb.phaseShift * Math.PI * 2);
@@ -651,7 +682,6 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
         }
       }
 
-      // 3. Композитинг огоньков + статичный лежащий снег по верхнему краю
       for (let y = 0; y < H; y++) {
         for (let x = 0; x < W; x++) {
           const idx = y * W + x;
@@ -680,7 +710,6 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
         }
       }
     } else if (decorMode === 'frost') {
-      // Статичный лежащий снег и морозные кристаллы с контрастным переливом блика
       for (let x = 0; x < W; x++) {
         const nx = x / (W - 1);
         const distCenter = Math.abs(nx - 0.5);
@@ -712,7 +741,6 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
         }
       }
 
-      // Неподвижные морозные микро-кристаллы под снежной шапкой с яркой вспышкой
       for (let s = 0; s < frostStars.length; s++) {
         const sx = frostStars[s];
         const sy = s === 4 ? 11.2 : (s % 2 === 0 ? 10.6 : 9.4);
@@ -738,7 +766,6 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
         }
       }
     } else {
-      // 'cane': благородный праздничный кант (статичные полосы + бегущий сатиновый блик)
       const breath = 0.5 - 0.5 * Math.cos(theta);
 
       for (let x = 0; x < W; x++) {
@@ -886,7 +913,6 @@ function generateAdventFestiveIcon36Gif(colors, anim) {
         for (let x = 0; x < W; x++) {
           const idx = y * W + x;
 
-          // Яркая пульсирующая искорка в правом верхнем углу
           const spkPulse = 0.55 + 0.45 * breathAlt;
           const spk = fourPointStarField(x, y, 29.5, 7.5, 7.2 * spkPulse, 7.2 * spkPulse);
           if (spk > 0.03) {
@@ -1180,6 +1206,9 @@ function saveAdventState() {
   writeSectionState('advent', {
     subtype: stateAdvent.subtype,
     wrapMode: stateAdvent.wrapMode,
+    presetKey: stateAdvent.presetKey,
+    baseProjectKey: stateAdvent.baseProjectKey,
+    previewTheme: stateAdvent.previewTheme,
     daysWindow: stateAdvent.daysWindow,
     currentDateIso: stateAdvent.currentDateIso,
     dateFormat: stateAdvent.dateFormat,
@@ -1225,6 +1254,7 @@ function loadAdventState() {
   if (saved && typeof saved === 'object') {
     stateAdvent.subtype = sanitizeEnum(saved.subtype, VALID_SUBTYPES, 'spotlight');
     stateAdvent.wrapMode = sanitizeEnum(saved.wrapMode, VALID_WRAPS, 'trtd');
+    stateAdvent.previewTheme = sanitizeEnum(saved.previewTheme, VALID_PREVIEW_THEMES, 'base');
     stateAdvent.daysWindow = sanitizeEnum(parseInt(saved.daysWindow, 10), VALID_DAY_COUNTS, 5);
     stateAdvent.currentDateIso = sanitizeIsoDate(saved.currentDateIso, '2026-12-11');
     stateAdvent.dateFormat = sanitizeEnum(saved.dateFormat, VALID_DATE_FORMATS, 'en');
@@ -1241,13 +1271,6 @@ function loadAdventState() {
     stateAdvent.term3Value = sanitizeStr(saved.term3Value, 24, '24 Hours');
     stateAdvent.termsNote = sanitizeStr(saved.termsNote, 140, 'Activate code at deposit. Offer expires today at 23:59 UTC.');
 
-    stateAdvent.accentColor = sanitizeHex(saved.accentColor, '#FCB853');
-    stateAdvent.shimmerColor = sanitizeHex(saved.shimmerColor, '#FFF7D6');
-    stateAdvent.borderDarkColor = sanitizeHex(saved.borderDarkColor, '#8C4A27');
-    stateAdvent.cardBgColor = sanitizeHex(saved.cardBgColor, '#1A1A2E');
-    stateAdvent.offerTitleColor = sanitizeHex(saved.offerTitleColor, '#FFFFFF');
-    stateAdvent.highlightColor = sanitizeHex(saved.highlightColor, '#FCB853');
-    stateAdvent.previewEmailBg = sanitizeHex(saved.previewEmailBg, '#1B1B33');
     stateAdvent.bottomPadding = sanitizeInt(saved.bottomPadding, 0, 48, 20);
     stateAdvent.speedKey = sanitizeEnum(saved.speedKey, VALID_SPEED_KEYS, 'calm');
     stateAdvent.glowStyle = sanitizeEnum(saved.glowStyle, VALID_GLOW_STYLES, 'conic');
@@ -1256,6 +1279,52 @@ function loadAdventState() {
     stateAdvent.festiveDecor = sanitizeEnum(saved.festiveDecor, VALID_FESTIVE_DECORS, 'lights');
     stateAdvent.festiveIcon = sanitizeEnum(saved.festiveIcon, VALID_FESTIVE_ICONS, 'snowflake');
     stateAdvent.festiveSnow = sanitizeEnum(saved.festiveSnow, VALID_FESTIVE_SNOW, 'on');
+
+    const rawCardBg = sanitizeHex(saved.cardBgColor, '#1A1A2E');
+    const rawEmailBg = sanitizeHex(saved.previewEmailBg, '#1B1B33');
+
+    // Мягкая миграция старого ключа 'n1' (#20202A -> N1Bet) и удалённых демо-пресетов
+    const migratedSavedKey = (saved.presetKey === 'n1' && !saved.baseProjectKey && rawCardBg === '#20202A')
+      ? 'n1bet'
+      : saved.presetKey;
+
+    const wasRemovedLegacyPreset =
+      (migratedSavedKey && !ALL_PRESET_KEYS.includes(migratedSavedKey)) ||
+      REMOVED_LEGACY_BG_HEXES.has(rawCardBg);
+
+    if (wasRemovedLegacyPreset) {
+      const def = ADVENT_PRESETS.spirit;
+      stateAdvent.presetKey = 'spirit';
+      stateAdvent.baseProjectKey = 'spirit';
+      stateAdvent.accentColor = def.accentColor;
+      stateAdvent.shimmerColor = def.shimmerColor;
+      stateAdvent.borderDarkColor = def.borderDarkColor;
+      stateAdvent.cardBgColor = def.cardBgColor;
+      stateAdvent.offerTitleColor = def.offerTitleColor;
+      stateAdvent.highlightColor = def.highlightColor;
+      stateAdvent.previewEmailBg = def.previewEmailBg;
+    } else {
+      const inferredProject = PROJECT_PRESET_KEYS.includes(saved.baseProjectKey)
+        ? saved.baseProjectKey
+        : inferProjectKeyByBg(ADVENT_PRESETS, rawCardBg, rawEmailBg, 'spirit');
+
+      const activeKey = ALL_PRESET_KEYS.includes(migratedSavedKey)
+        ? migratedSavedKey
+        : inferredProject;
+
+      stateAdvent.baseProjectKey = inferredProject;
+      stateAdvent.presetKey = activeKey;
+
+      const resolved = getResolvedAdventTheme();
+      stateAdvent.accentColor = sanitizeHex(saved.accentColor, resolved.accentColor);
+      stateAdvent.shimmerColor = sanitizeHex(saved.shimmerColor, resolved.shimmerColor);
+      stateAdvent.borderDarkColor = sanitizeHex(saved.borderDarkColor, resolved.borderDarkColor);
+      stateAdvent.offerTitleColor = sanitizeHex(saved.offerTitleColor, resolved.offerTitleColor);
+      stateAdvent.highlightColor = sanitizeHex(saved.highlightColor, resolved.highlightColor);
+      // Фон карточки всегда наследует поверхность выбранного проекта (нередактируемое поле)
+      stateAdvent.cardBgColor = resolved.cardBgColor;
+      stateAdvent.previewEmailBg = rawCardBg === '#20202A' ? resolved.previewEmailBg : rawEmailBg;
+    }
 
     if (saved.cdnUrls && typeof saved.cdnUrls === 'object') {
       stateAdvent.cdnUrls.dayAura = sanitizeUrl(saved.cdnUrls.dayAura);
@@ -1267,11 +1336,12 @@ function loadAdventState() {
     }
   }
 
-  seedDefaultCdnUrls(stateAdvent.cdnUrls, ADVENT_PRESETS.spirit);
+  const activePreset = ADVENT_PRESETS[stateAdvent.presetKey] || ADVENT_PRESETS.spirit;
+  seedDefaultCdnUrls(stateAdvent.cdnUrls, activePreset);
 }
 
 /* =========================================================================
-   4. СБОРКА ТАБЛИЧНОГО EMAIL HTML (GMAIL DARK MODE SAFE + 3/5 ДНЕЙ + УСЛОВИЯ)
+   4. ПАЛИТРА БЛОКА (BASE + DARK THEME ПРОЕКТА) И СБОРКА EMAIL HTML
    ========================================================================= */
 
 function getFestiveIconAlt(iconKind) {
@@ -1279,6 +1349,140 @@ function getFestiveIconAlt(iconKind) {
   if (iconKind === 'tree') return '🎄';
   if (iconKind === 'bauble') return '✨';
   return '❄️';
+}
+
+function buildSingleAdventSurfacePalette(params) {
+  const {
+    bgHex,
+    rawSubHex,
+    presetPillHex,
+    dividerHex,
+    mutedHex,
+    subtitleHex,
+    titleHex,
+    accentHex,
+    highlightHex,
+    isCustomHighlight
+  } = params;
+
+  const bgRgb = hexToRgb(bgHex);
+  const accentRgb = hexToRgb(accentHex);
+  const mutedRgb = hexToRgb(mutedHex);
+  const dividerRgb = hexToRgb(dividerHex);
+
+  const frostTintRgb = lerpColor(accentRgb, [214, 234, 255], 0.30);
+  const frostBadgeTintRgb = lerpColor(accentRgb, [218, 236, 255], 0.34);
+
+  return {
+    accentHex,
+    bgHex,
+    titleHex,
+    highlightHex,
+    dividerHex,
+    mutedHex,
+    subtitleHex,
+    subBgHex: deriveSolidTintHex(rawSubHex, accentHex, 0.05),
+    pastBgHex: rgbToHex(lerpColor(bgRgb, [10, 11, 16], 0.34)),
+    pastBorderHex: rgbToHex(lerpColor(bgRgb, dividerRgb, 0.72)),
+    pastCheckHex: rgbToHex(lerpColor(accentRgb, mutedRgb, 0.55)),
+    pastNumHex: rgbToHex(lerpColor(mutedRgb, bgRgb, 0.16)),
+    pastSubHex: rgbToHex(lerpColor(mutedRgb, bgRgb, 0.36)),
+    todayBgHex: deriveSolidTintHex(bgHex, accentHex, 0.14),
+    futureBgHex: rgbToHex(lerpColor(bgRgb, [7, 8, 12], 0.48)),
+    futureBorderHex: rgbToHex(lerpColor(bgRgb, dividerRgb, 0.62)),
+    futureNumHex: rgbToHex(lerpColor(mutedRgb, bgRgb, 0.40)),
+    futureSubHex: rgbToHex(lerpColor(mutedRgb, bgRgb, 0.50)),
+    frostEdgeHex: rgbToHex(lerpColor([198, 224, 252], accentRgb, 0.16)),
+    frostMutedBorderHex: rgbToHex(lerpColor(bgRgb, [186, 218, 252], 0.22)),
+    frostFutureBorderHex: rgbToHex(lerpColor(bgRgb, [176, 210, 248], 0.20)),
+    frostTextMutedHex: rgbToHex(lerpColor(mutedRgb, [168, 204, 244], 0.28)),
+    frostAccentHex: rgbToHex(lerpColor([190, 220, 252], accentRgb, 0.42)),
+    cardStaticBorder: deriveSolidTintHex(bgHex, accentHex, 0.50),
+    festiveCardBorder: rgbToHex(lerpColor(bgRgb, frostTintRgb, 0.52)),
+    festiveBadgeBg: deriveSolidTintHex(bgHex, accentHex, 0.12),
+    festiveBadgeBorder: rgbToHex(lerpColor(bgRgb, frostBadgeTintRgb, 0.42)),
+    festiveRuleColor: rgbToHex(lerpColor(bgRgb, [202, 224, 250], 0.20)),
+    promoPillBg: isCustomHighlight
+      ? deriveSolidTintHex(bgHex, highlightHex, 0.11)
+      : (presetPillHex || deriveSolidTintHex(bgHex, highlightHex, 0.11)).toUpperCase(),
+    promoPillBorder: deriveSolidTintHex(bgHex, highlightHex, 0.58),
+    glowShadow: rgbaString(accentRgb, 0.22),
+    glowShadowStrong: rgbaString(accentRgb, 0.30)
+  };
+}
+
+function computeAdventColorTokens() {
+  const resolved = getResolvedAdventTheme();
+  const accentHex = stateAdvent.accentColor.toUpperCase();
+  const highlightHex = stateAdvent.highlightColor.toUpperCase();
+  const userTitleHex = stateAdvent.offerTitleColor.toUpperCase();
+  const isCustomHighlight = highlightHex !== resolved.highlightColor.toUpperCase();
+  const isDefaultTitle = userTitleHex === resolved.offerTitleColor.toUpperCase();
+
+  const baseBgHex = resolved.cardBgColor.toUpperCase();
+  const basePalette = buildSingleAdventSurfacePalette({
+    bgHex: baseBgHex,
+    rawSubHex: (resolved.subBgColor || baseBgHex).toUpperCase(),
+    presetPillHex: resolved.pillBgColor,
+    dividerHex: (resolved.dividerColor || '#383852').toUpperCase(),
+    mutedHex: (resolved.mutedTextColor || '#8E91A6').toUpperCase(),
+    subtitleHex: (resolved.subtitleColor || '#C2C4D2').toUpperCase(),
+    titleHex: userTitleHex,
+    accentHex,
+    highlightHex,
+    isCustomHighlight
+  });
+
+  const dt = resolved.darkTheme || {};
+  const darkBgHex = (dt.cardBgColor || baseBgHex).toUpperCase();
+  const darkPalette = buildSingleAdventSurfacePalette({
+    bgHex: darkBgHex,
+    rawSubHex: (dt.subBgColor || darkBgHex).toUpperCase(),
+    presetPillHex: dt.pillBgColor,
+    dividerHex: (dt.dividerColor || basePalette.dividerHex).toUpperCase(),
+    mutedHex: (dt.mutedTextColor || basePalette.mutedHex).toUpperCase(),
+    subtitleHex: (dt.subtitleColor || basePalette.subtitleHex).toUpperCase(),
+    titleHex: isDefaultTitle ? (dt.mainTextColor || '#FFFFFF').toUpperCase() : userTitleHex,
+    accentHex,
+    highlightHex,
+    isCustomHighlight
+  });
+
+  darkPalette.emailBg = (dt.emailBg || resolved.previewEmailBg).toUpperCase();
+  darkPalette.cardClass = dt.cardClass ? String(dt.cardClass).trim() : '';
+
+  return {
+    resolved,
+    base: basePalette,
+    dark: darkPalette
+  };
+}
+
+function buildAdventDarkMediaStyle(darkPalette) {
+  const isFestive = stateAdvent.subtype === 'festive';
+  const hasDateSnow = isFestive && stateAdvent.festiveSnow === 'on';
+  const darkPastBorder = hasDateSnow ? darkPalette.frostMutedBorderHex : darkPalette.pastBorderHex;
+  const darkFutureBorder = hasDateSnow ? darkPalette.frostFutureBorderHex : darkPalette.futureBorderHex;
+
+  const festiveRules = isFestive
+    ? `\n    .gh-adv-fbadge { background-color: ${darkPalette.festiveBadgeBg} !important; border-color: ${darkPalette.festiveBadgeBorder} !important; }\n    .gh-adv-frule { background-color: ${darkPalette.festiveRuleColor} !important; }`
+    : '';
+
+  return `<style>
+  @media (prefers-color-scheme: dark) {
+    .gh-adv-surf { background-color: ${darkPalette.bgHex} !important; }
+    .gh-adv-sub { background-color: ${darkPalette.subBgHex} !important; }
+    .gh-adv-past { background-color: ${darkPalette.pastBgHex} !important; border-color: ${darkPastBorder} !important; }
+    .gh-adv-today { background-color: ${darkPalette.todayBgHex} !important; }
+    .gh-adv-future { background-color: ${darkPalette.futureBgHex} !important; border-color: ${darkFutureBorder} !important; }
+    .gh-adv-pill { background-color: ${darkPalette.promoPillBg} !important; }
+    .gh-adv-div { background-color: ${darkPalette.dividerHex} !important; }
+    .gh-adv-bdr { border-color: ${darkPalette.dividerHex} !important; }
+    .gh-adv-title { color: ${darkPalette.titleHex} !important; }
+    .gh-adv-copy { color: ${darkPalette.subtitleHex} !important; }
+    .gh-adv-muted { color: ${darkPalette.mutedHex} !important; }${festiveRules}
+  }
+</style>`;
 }
 
 function buildTimelineStripHtml(forPreview, paletteTokens) {
@@ -1299,27 +1503,27 @@ function buildTimelineStripHtml(forPreview, paletteTokens) {
   const pastBorderColor = hasDateSnow ? paletteTokens.frostMutedBorderHex : paletteTokens.pastBorderHex;
   const futureBorderColor = hasDateSnow ? paletteTokens.frostFutureBorderHex : paletteTokens.futureBorderHex;
   const futureBadgeColor = isFestive
-    ? (hasDateSnow ? paletteTokens.frostTextMutedHex : '#5E637A')
-    : '#505468';
+    ? (hasDateSnow ? paletteTokens.frostTextMutedHex : paletteTokens.futureSubHex)
+    : paletteTokens.futureSubHex;
 
   const cellsHtml = days.map(item => {
     const subLinePast = item.subText
-      ? `\n                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.15; color: #5C6075; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px;">${item.subText}</div>`
+      ? `\n                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.15; color: ${paletteTokens.pastSubHex}; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px;">${item.subText}</div>`
       : '';
     const subLineToday = item.subText
       ? `\n                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1.15; color: ${paletteTokens.accentHex}; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; margin-top: 2px;">${item.subText}</div>`
       : '';
     const subLineFuture = item.subText
-      ? `\n                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.15; color: #464A5E; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px;">${item.subText}</div>`
+      ? `\n                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.15; color: ${paletteTokens.futureSubHex}; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px;">${item.subText}</div>`
       : '';
 
     if (item.statusKind === 'past') {
       return `          <td width="${sideWidthPct}%" valign="middle" style="width: ${sideWidthPct}%; padding: 0 3px; vertical-align: middle;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate;">
               <tr>
-                <td align="center" bgcolor="${paletteTokens.pastBgHex}" style="padding: 7px 2px; background-color: ${paletteTokens.pastBgHex}; background-image: linear-gradient(${paletteTokens.pastBgHex}, ${paletteTokens.pastBgHex}); border: 1px solid ${pastBorderColor}; border-radius: 10px;">
+                <td class="gh-adv-past" align="center" bgcolor="${paletteTokens.pastBgHex}" style="padding: 7px 2px; background-color: ${paletteTokens.pastBgHex}; border: 1px solid ${pastBorderColor}; border-radius: 10px;">
                   <div style="font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1; color: ${paletteTokens.pastCheckHex}; font-weight: 700; margin-bottom: 3px;">&#10003;</div>
-                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '15px' : '13px'}; line-height: 1.15; color: #787C91; font-weight: 700;">${item.mainText}</div>${subLinePast}
+                  <div class="gh-adv-muted" style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '15px' : '13px'}; line-height: 1.15; color: ${paletteTokens.pastNumHex}; font-weight: 700;">${item.mainText}</div>${subLinePast}
                 </td>
               </tr>
             </table>
@@ -1332,9 +1536,9 @@ function buildTimelineStripHtml(forPreview, paletteTokens) {
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate;">
               <tr>
                 <td align="center" bgcolor="${paletteTokens.accentHex}" background="${dayAuraUrl}" style="padding: ${pad}px; border-radius: 12px; background-color: ${paletteTokens.accentHex}; background-image: url('${dayAuraUrl}'); background-size: 100% 100%; background-position: center; background-repeat: no-repeat; box-shadow: 0 0 18px ${paletteTokens.glowShadowStrong};">
-                  <div style="background-color: ${paletteTokens.todayBgHex}; background-image: linear-gradient(${paletteTokens.todayBgHex}, ${paletteTokens.todayBgHex}); border-radius: ${todayInnerRadius}px; padding: 9px 4px;">
+                  <div class="gh-adv-today" style="background-color: ${paletteTokens.todayBgHex}; border-radius: ${todayInnerRadius}px; padding: 9px 4px;">
                     <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.1; color: ${paletteTokens.accentHex}; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 3px;">${item.todayBadgeText}</div>
-                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '21px' : '17px'}; line-height: 1.1; color: #FFFFFF; font-weight: 900;">${item.mainText}</div>${subLineToday}
+                    <div class="gh-adv-title" style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '21px' : '17px'}; line-height: 1.1; color: ${paletteTokens.titleHex}; font-weight: 900;">${item.mainText}</div>${subLineToday}
                   </div>
                 </td>
               </tr>
@@ -1346,11 +1550,11 @@ function buildTimelineStripHtml(forPreview, paletteTokens) {
         return `          <td width="${todayWidthPct}%" valign="middle" style="width: ${todayWidthPct}%; padding: 0 4px; vertical-align: middle;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate;">
               <tr>
-                <td align="center" bgcolor="${paletteTokens.todayBgHex}" style="padding: 0; background-color: ${paletteTokens.todayBgHex}; background-image: linear-gradient(${paletteTokens.todayBgHex}, ${paletteTokens.todayBgHex}); border: 1.5px solid ${paletteTokens.accentHex}; border-radius: 12px; box-shadow: 0 0 16px ${paletteTokens.glowShadow}; overflow: hidden;">
+                <td class="gh-adv-today" align="center" bgcolor="${paletteTokens.todayBgHex}" style="padding: 0; background-color: ${paletteTokens.todayBgHex}; border: 1.5px solid ${paletteTokens.accentHex}; border-radius: 12px; box-shadow: 0 0 16px ${paletteTokens.glowShadow}; overflow: hidden;">
                   <div style="height: 3px; font-size: 0; line-height: 0; background-color: #EEF6FF; background-image: linear-gradient(90deg, ${paletteTokens.frostEdgeHex}, #FFFFFF, ${paletteTokens.frostEdgeHex}); border-radius: 10px 10px 0 0;">&nbsp;</div>
                   <div style="padding: 8px 4px 10px 4px;">
                     <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.1; color: ${paletteTokens.accentHex}; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 3px;">${item.todayBadgeText}</div>
-                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '21px' : '17px'}; line-height: 1.1; color: #FFFFFF; font-weight: 900;">${item.mainText}</div>${subLineToday}
+                    <div class="gh-adv-title" style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '21px' : '17px'}; line-height: 1.1; color: ${paletteTokens.titleHex}; font-weight: 900;">${item.mainText}</div>${subLineToday}
                   </div>
                 </td>
               </tr>
@@ -1361,9 +1565,9 @@ function buildTimelineStripHtml(forPreview, paletteTokens) {
       return `          <td width="${todayWidthPct}%" valign="middle" style="width: ${todayWidthPct}%; padding: 0 4px; vertical-align: middle;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate;">
               <tr>
-                <td align="center" bgcolor="${paletteTokens.todayBgHex}" style="padding: 10px 4px; background-color: ${paletteTokens.todayBgHex}; background-image: linear-gradient(${paletteTokens.todayBgHex}, ${paletteTokens.todayBgHex}); border: ${isFestive ? '1.5px' : '2px'} solid ${paletteTokens.accentHex}; border-radius: 12px; box-shadow: 0 0 16px ${paletteTokens.glowShadow};">
+                <td class="gh-adv-today" align="center" bgcolor="${paletteTokens.todayBgHex}" style="padding: 10px 4px; background-color: ${paletteTokens.todayBgHex}; border: ${isFestive ? '1.5px' : '2px'} solid ${paletteTokens.accentHex}; border-radius: 12px; box-shadow: 0 0 16px ${paletteTokens.glowShadow};">
                   <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.1; color: ${paletteTokens.accentHex}; font-weight: 800; text-transform: uppercase; letter-spacing: ${isFestive ? '0.8px' : '1px'}; margin-bottom: 3px;">${item.todayBadgeText}</div>
-                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '21px' : '17px'}; line-height: 1.1; color: #FFFFFF; font-weight: 900;">${item.mainText}</div>${subLineToday}
+                  <div class="gh-adv-title" style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '21px' : '17px'}; line-height: 1.1; color: ${paletteTokens.titleHex}; font-weight: 900;">${item.mainText}</div>${subLineToday}
                 </td>
               </tr>
             </table>
@@ -1373,9 +1577,9 @@ function buildTimelineStripHtml(forPreview, paletteTokens) {
     return `          <td width="${sideWidthPct}%" valign="middle" style="width: ${sideWidthPct}%; padding: 0 3px; vertical-align: middle;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate;">
               <tr>
-                <td align="center" bgcolor="${paletteTokens.futureBgHex}" style="padding: 7px 2px; background-color: ${paletteTokens.futureBgHex}; background-image: linear-gradient(${paletteTokens.futureBgHex}, ${paletteTokens.futureBgHex}); border: 1px dashed ${futureBorderColor}; border-radius: 10px;">
+                <td class="gh-adv-future" align="center" bgcolor="${paletteTokens.futureBgHex}" style="padding: 7px 2px; background-color: ${paletteTokens.futureBgHex}; border: 1px dashed ${futureBorderColor}; border-radius: 10px;">
                   <div style="font-family:'Roboto',Arial,sans-serif; font-size: 8.5px; line-height: 1.15; color: ${futureBadgeColor}; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 3px;">${item.futureBadgeHtml}</div>
-                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '15px' : '13px'}; line-height: 1.15; color: #565A70; font-weight: 600;">${item.mainText}</div>${subLineFuture}
+                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '15px' : '13px'}; line-height: 1.15; color: ${paletteTokens.futureNumHex}; font-weight: 600;">${item.mainText}</div>${subLineFuture}
                 </td>
               </tr>
             </table>
@@ -1406,11 +1610,13 @@ function buildOfferConditionsHtml(paletteTokens, bottomRadiusPx) {
   if (rawTerms.length > 0) {
     const colPct = Math.floor(100 / rawTerms.length);
     const cols = rawTerms.map((t, idx) => {
-      const borderRight = idx < rawTerms.length - 1 ? ' border-right: 1px solid #34364E;' : '';
+      const hasRightBdr = idx < rawTerms.length - 1;
+      const borderRight = hasRightBdr ? ` border-right: 1px solid ${paletteTokens.dividerHex};` : '';
+      const bdrCls = hasRightBdr ? ' class="gh-adv-bdr"' : '';
       const safeLbl = escapeHtmlText(t.label || 'Term');
       const safeVal = escapeHtmlText(t.value);
-      return `                <td align="center" width="${colPct}%" style="width: ${colPct}%; padding: 12px 6px;${borderRight}">
-                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1.2; color: #8A8DA2; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px;">${safeLbl}</div>
+      return `                <td${bdrCls} align="center" width="${colPct}%" style="width: ${colPct}%; padding: 12px 6px;${borderRight}">
+                  <div class="gh-adv-muted" style="font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1.2; color: ${paletteTokens.mutedHex}; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px;">${safeLbl}</div>
                   <div style="font-family:'Roboto',Arial,sans-serif; font-size: 15px; line-height: 1.2; color: ${paletteTokens.highlightHex}; font-weight: 800;">${safeVal}</div>
                 </td>`;
     }).join('\n');
@@ -1422,64 +1628,45 @@ ${cols}
             </table>`;
   }
 
-  const noteTopBorder = rawTerms.length > 0 ? ' border-top: 1px solid #2D2F45;' : '';
+  const noteTopBorder = rawTerms.length > 0 ? ` border-top: 1px solid ${paletteTokens.dividerHex};` : '';
+  const noteCls = rawTerms.length > 0 ? 'gh-adv-muted gh-adv-bdr' : 'gh-adv-muted';
   const noteRowHtml = safeNote
-    ? `            <div style="padding: 9px 16px 12px 16px;${noteTopBorder} font-family:'Roboto',Arial,sans-serif; font-size: 11.5px; line-height: 1.45; color: #8E91A6; text-align: center;">
+    ? `            <div class="${noteCls}" style="padding: 9px 16px 12px 16px;${noteTopBorder} font-family:'Roboto',Arial,sans-serif; font-size: 11.5px; line-height: 1.45; color: ${paletteTokens.mutedHex}; text-align: center;">
               ${safeNote}
             </div>`
     : '';
 
   return `          <tr>
-            <td align="center" style="background-color: ${paletteTokens.termsTintRgba}; padding: 0; border-radius: 0 0 ${bottomRadiusPx}px ${bottomRadiusPx}px;">
+            <td class="gh-adv-sub" align="center" bgcolor="${paletteTokens.subBgHex}" style="background-color: ${paletteTokens.subBgHex}; padding: 0; border-radius: 0 0 ${bottomRadiusPx}px ${bottomRadiusPx}px;">
 ${gridHtml}${gridHtml && noteRowHtml ? '\n' : ''}${noteRowHtml}
             </td>
           </tr>`;
 }
 
 function buildAdventEmailHtml(forPreview = false) {
-  const accentHex = stateAdvent.accentColor.toUpperCase();
-  const bgHex = stateAdvent.cardBgColor.toUpperCase();
-  const titleHex = stateAdvent.offerTitleColor.toUpperCase();
-  const highlightHex = stateAdvent.highlightColor.toUpperCase();
+  const tokens = computeAdventColorTokens();
+  const paletteTokens = (forPreview && stateAdvent.previewTheme === 'dark')
+    ? tokens.dark
+    : tokens.base;
+
+  const {
+    accentHex,
+    bgHex,
+    titleHex,
+    highlightHex,
+    dividerHex,
+    mutedHex,
+    subtitleHex
+  } = paletteTokens;
+
+  const extraCardCls = tokens.dark.cardClass ? ` ${tokens.dark.cardClass}` : '';
   const bottomPad = Math.max(0, parseInt(stateAdvent.bottomPadding, 10) || 0);
   const effectiveWrap = forPreview ? 'table' : stateAdvent.wrapMode;
-
-  const accentRgb = hexToRgb(accentHex);
-  const bgRgb = hexToRgb(bgHex);
-  const highlightRgb = hexToRgb(highlightHex);
 
   const isSpotlight = stateAdvent.subtype === 'spotlight';
   const isShowcase = stateAdvent.subtype === 'showcase';
   const isFestive = stateAdvent.subtype === 'festive';
   const festiveMark = stateAdvent.festiveSnow === 'on' ? '&#10053;' : '&#10022;';
-
-  const paletteTokens = {
-    accentHex,
-    bgHex,
-    titleHex,
-    highlightHex,
-    pastBgHex: rgbToHex(lerpColor(bgRgb, [10, 11, 16], 0.36)),
-    pastBorderHex: rgbToHex(lerpColor(bgRgb, [255, 255, 255], 0.10)),
-    pastCheckHex: rgbToHex(lerpColor(accentRgb, [130, 136, 160], 0.55)),
-    todayBgHex: rgbToHex(lerpColor(bgRgb, accentRgb, 0.14)),
-    futureBgHex: rgbToHex(lerpColor(bgRgb, [7, 8, 12], 0.52)),
-    futureBorderHex: rgbToHex(lerpColor(bgRgb, [255, 255, 255], 0.13)),
-    frostEdgeHex: rgbToHex(lerpColor([198, 224, 252], accentRgb, 0.16)),
-    frostMutedBorderHex: rgbToHex(lerpColor(bgRgb, [186, 218, 252], 0.22)),
-    frostFutureBorderHex: rgbToHex(lerpColor(bgRgb, [176, 210, 248], 0.20)),
-    frostTextMutedHex: '#6E7D98',
-    frostAccentHex: rgbToHex(lerpColor([190, 220, 252], accentRgb, 0.42)),
-    festiveCardBorder: rgbaString(lerpColor(accentRgb, [214, 234, 255], 0.30), 0.52),
-    festiveBadgeBg: rgbaString(accentRgb, 0.10),
-    festiveBadgeBorder: rgbaString(lerpColor(accentRgb, [218, 236, 255], 0.34), 0.40),
-    festiveRuleColor: rgbToHex(lerpColor(bgRgb, [202, 224, 250], 0.18)),
-    glowShadow: rgbaString(accentRgb, 0.22),
-    glowShadowStrong: rgbaString(accentRgb, 0.30),
-    cardStaticBorder: rgbaString(accentRgb, 0.48),
-    promoPillBg: rgbaString(highlightRgb, 0.10),
-    promoPillBorder: rgbaString(highlightRgb, 0.55),
-    termsTintRgba: rgbaString(accentRgb, 0.06)
-  };
 
   const timelineHtml = buildTimelineStripHtml(forPreview, paletteTokens);
 
@@ -1499,7 +1686,7 @@ function buildAdventEmailHtml(forPreview = false) {
     const festiveIconAlt = getFestiveIconAlt(stateAdvent.festiveIcon);
 
     if (safeBadge) {
-      badgeBlockHtml = `              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto 8px auto; border-collapse: separate; background-color: ${paletteTokens.festiveBadgeBg}; border: 1px solid ${paletteTokens.festiveBadgeBorder}; border-radius: 999px;">
+      badgeBlockHtml = `              <table class="gh-adv-fbadge" role="presentation" cellpadding="0" cellspacing="0" border="0" bgcolor="${paletteTokens.festiveBadgeBg}" style="margin: 0 auto 8px auto; border-collapse: separate; background-color: ${paletteTokens.festiveBadgeBg}; border: 1px solid ${paletteTokens.festiveBadgeBorder}; border-radius: 999px;">
                 <tr>
                   <td valign="middle" style="padding: 4px 6px 4px 10px; font-size: 0; line-height: 0;">
                     <img src="${festiveIconUrl}" width="18" height="18" alt="${festiveIconAlt}" style="display: block; width: 18px; min-width: 18px; max-width: 18px; height: 18px; border: 0;" />
@@ -1540,7 +1727,7 @@ function buildAdventEmailHtml(forPreview = false) {
   }
 
   const subtitleBlockHtml = safeSubtitle
-    ? `\n              <div style="font-family:'Roboto',Arial,sans-serif; font-size: 13.5px; line-height: 1.45; color: #C2C4D2; margin-top: 6px;">${safeSubtitle}</div>`
+    ? `\n              <div class="gh-adv-copy" style="font-family:'Roboto',Arial,sans-serif; font-size: 13.5px; line-height: 1.45; color: ${subtitleHex}; margin-top: 6px;">${safeSubtitle}</div>`
     : '';
 
   const promoPrefixHtml = isFestive
@@ -1548,9 +1735,9 @@ function buildAdventEmailHtml(forPreview = false) {
     : '';
 
   const promoBlockHtml = safePromo
-    ? `\n              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 12px auto 0 auto; border-collapse: separate; background-color: ${paletteTokens.promoPillBg}; border: 1px dashed ${paletteTokens.promoPillBorder}; border-radius: 8px;">
+    ? `\n              <table class="gh-adv-pill" role="presentation" cellpadding="0" cellspacing="0" border="0" bgcolor="${paletteTokens.promoPillBg}" style="margin: 12px auto 0 auto; border-collapse: separate; background-color: ${paletteTokens.promoPillBg}; border: 1px dashed ${paletteTokens.promoPillBorder}; border-radius: 8px;">
                 <tr>
-                  <td valign="middle" style="padding: 6px 8px 6px 14px; font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1.1; color: #9497AC; text-transform: uppercase; letter-spacing: 0.8px;">
+                  <td class="gh-adv-muted" valign="middle" style="padding: 6px 8px 6px 14px; font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1.1; color: ${mutedHex}; text-transform: uppercase; letter-spacing: 0.8px;">
                     ${promoPrefixHtml}Code:
                   </td>
                   <td valign="middle" style="padding: 6px 14px 6px 0; font-family:'Roboto',Arial,sans-serif; font-size: 17px; line-height: 1.1; color: ${highlightHex}; font-weight: 800; letter-spacing: 1.4px;">
@@ -1568,7 +1755,7 @@ function buildAdventEmailHtml(forPreview = false) {
       ? (stateAdvent.assets.divider ? stateAdvent.assets.divider.dataUrl : '')
       : (stateAdvent.cdnUrls.divider.trim() || 'URL_GIF_ADVENT_DIVIDER_480x2');
     dividerBetweenOfferAndTerms = `          <tr>
-            <td bgcolor="#34364E" height="2" style="font-size: 0; line-height: 0; background-color: #34364E;">
+            <td class="gh-adv-div" bgcolor="${dividerHex}" height="2" style="font-size: 0; line-height: 0; background-color: ${dividerHex};">
               <img src="${divUrl}" width="480" height="2" alt="" style="display: block; width: 100%; max-width: 480px; height: 2px; border: 0;" />
             </td>
           </tr>`;
@@ -1578,13 +1765,13 @@ function buildAdventEmailHtml(forPreview = false) {
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%;">
                 <tr>
                   <td width="46%" valign="middle" style="font-size: 0; line-height: 0;">
-                    <div style="height: 1px; background-color: ${paletteTokens.festiveRuleColor}; font-size: 0; line-height: 0;">&nbsp;</div>
+                    <div class="gh-adv-frule" style="height: 1px; background-color: ${paletteTokens.festiveRuleColor}; font-size: 0; line-height: 0;">&nbsp;</div>
                   </td>
                   <td width="8%" align="center" valign="middle" style="padding: 0 6px; font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1; color: ${paletteTokens.frostAccentHex};">
                     ${festiveMark}
                   </td>
                   <td width="46%" valign="middle" style="font-size: 0; line-height: 0;">
-                    <div style="height: 1px; background-color: ${paletteTokens.festiveRuleColor}; font-size: 0; line-height: 0;">&nbsp;</div>
+                    <div class="gh-adv-frule" style="height: 1px; background-color: ${paletteTokens.festiveRuleColor}; font-size: 0; line-height: 0;">&nbsp;</div>
                   </td>
                 </tr>
               </table>
@@ -1592,7 +1779,7 @@ function buildAdventEmailHtml(forPreview = false) {
           </tr>`;
   } else if (conditionsRowHtml) {
     dividerBetweenOfferAndTerms = `          <tr>
-            <td height="1" bgcolor="#34364E" style="height: 1px; font-size: 0; line-height: 0; background-color: #34364E;">&nbsp;</td>
+            <td class="gh-adv-div" height="1" bgcolor="${dividerHex}" style="height: 1px; font-size: 0; line-height: 0; background-color: ${dividerHex};">&nbsp;</td>
           </tr>`;
   }
 
@@ -1603,7 +1790,7 @@ function buildAdventEmailHtml(forPreview = false) {
       : (stateAdvent.cdnUrls.festiveGarland.trim() || 'URL_GIF_ADVENT_FESTIVE_TOP_480x18');
 
     festiveTopGarlandRowHtml = `          <tr>
-            <td align="center" bgcolor="${bgHex}" height="18" style="font-size: 0; line-height: 0; background-color: ${bgHex}; background-image: linear-gradient(${bgHex}, ${bgHex}); border-radius: ${innerRadius}px ${innerRadius}px 0 0;">
+            <td class="gh-adv-surf${extraCardCls}" align="center" bgcolor="${bgHex}" height="18" style="font-size: 0; line-height: 0; background-color: ${bgHex}; border-radius: ${innerRadius}px ${innerRadius}px 0 0;">
               <img src="${garlandUrl}" width="480" height="18" alt="" style="display: block; width: 100%; max-width: 480px; height: 18px; border: 0;" />
             </td>
           </tr>\n`;
@@ -1612,10 +1799,10 @@ function buildAdventEmailHtml(forPreview = false) {
   const mainCellPad = isFestive ? '8px 16px 15px 16px' : '18px 16px 16px 16px';
   const mainCellRadiusStyle = isFestive ? '' : ` border-radius: ${innerRadius}px ${innerRadius}px 0 0;`;
 
-  const offerInnerTable = `        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${bgHex}" style="width: 100%; background-color: ${bgHex}; background-image: linear-gradient(${bgHex}, ${bgHex});">
+  const offerInnerTable = `        <table class="gh-adv-surf${extraCardCls}" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${bgHex}" style="width: 100%; background-color: ${bgHex};">
 ${festiveTopGarlandRowHtml}          <tr>
             <td align="center" style="padding: ${mainCellPad};${mainCellRadiusStyle}">
-${badgeBlockHtml}              <div style="font-family:'Roboto',Arial,sans-serif; font-size: 22px; line-height: 1.25; color: ${titleHex}; font-weight: 900; letter-spacing: 0.3px;">${safeTitle}</div>${subtitleBlockHtml}${promoBlockHtml}
+${badgeBlockHtml}              <div class="gh-adv-title" style="font-family:'Roboto',Arial,sans-serif; font-size: 22px; line-height: 1.25; color: ${titleHex}; font-weight: 900; letter-spacing: 0.3px;">${safeTitle}</div>${subtitleBlockHtml}${promoBlockHtml}
             </td>
           </tr>
 ${dividerBetweenOfferAndTerms}${conditionsRowHtml ? '\n' + conditionsRowHtml : ''}
@@ -1624,7 +1811,7 @@ ${dividerBetweenOfferAndTerms}${conditionsRowHtml ? '\n' + conditionsRowHtml : '
   let offerCardOuterTd = '';
   if (isSpotlight || isFestive) {
     const outerBorderColor = isFestive ? paletteTokens.festiveCardBorder : paletteTokens.cardStaticBorder;
-    offerCardOuterTd = `    <td bgcolor="${bgHex}" style="padding: 0; background-color: ${bgHex}; background-image: linear-gradient(${bgHex}, ${bgHex}); border: 1px solid ${outerBorderColor}; border-radius: 16px; box-shadow: 0 0 24px ${paletteTokens.glowShadow}; overflow: hidden;">
+    offerCardOuterTd = `    <td class="gh-adv-surf${extraCardCls}" bgcolor="${bgHex}" style="padding: 0; background-color: ${bgHex}; border: 1px solid ${outerBorderColor}; border-radius: 16px; box-shadow: 0 0 24px ${paletteTokens.glowShadow}; overflow: hidden;">
       <div style="border-radius: 15px; overflow: hidden;">
 ${offerInnerTable}
       </div>
@@ -1635,7 +1822,7 @@ ${offerInnerTable}
       : (stateAdvent.cdnUrls.cardBorder.trim() || 'URL_GIF_ADVENT_CARD_200x200');
 
     offerCardOuterTd = `    <td bgcolor="${accentHex}" background="${cardBorderUrl}" style="padding: ${pad}px; border-radius: 16px; background-color: ${accentHex}; background-image: url('${cardBorderUrl}'); background-size: 100% 100%; background-position: center; background-repeat: no-repeat; box-shadow: 0 0 24px ${paletteTokens.glowShadow};">
-      <div style="background-color: ${bgHex}; background-image: linear-gradient(${bgHex}, ${bgHex}); border-radius: ${innerRadius}px; overflow: hidden;">
+      <div class="gh-adv-surf${extraCardCls}" style="background-color: ${bgHex}; border-radius: ${innerRadius}px; overflow: hidden;">
 ${offerInnerTable}
       </div>
     </td>`;
@@ -1685,16 +1872,19 @@ ${offerCardOuterTd}
     ? `<!-- АДВЕНТ-КАЛЕНДАРЬ: ${subtypeLabel} (С <tr><td>) -->`
     : `<!-- АДВЕНТ-КАЛЕНДАРЬ: ${subtypeLabel} (БЕЗ <tr><td>) -->`;
 
+  const darkStyleBlock = buildAdventDarkMediaStyle(tokens.dark);
+
   if (effectiveWrap === 'trtd') {
     return `${wrapComment}
 <tr>
   <td align="center" style="padding: 0 5% ${bottomPad}px 5%;">
+${indentBlock(darkStyleBlock, 4)}
 ${indentBlock(core480Table, 4)}
   </td>
 </tr>`;
   }
 
-  return `${wrapComment}\n${core480Table}`;
+  return `${wrapComment}\n${darkStyleBlock}\n${core480Table}`;
 }
 
 /* =========================================================================
@@ -1705,6 +1895,9 @@ function rebuildAdventGifsAndRender() {
   setRenderStatus('Генерация...');
   try {
     clearManagedBlobs('advent');
+    const resolved = getResolvedAdventTheme();
+    stateAdvent.cardBgColor = resolved.cardBgColor;
+
     const colors = {
       accentRgb: hexToRgb(stateAdvent.accentColor),
       shimmerRgb: hexToRgb(stateAdvent.shimmerColor),
@@ -1978,14 +2171,33 @@ function updateAdventUiViews(rebuildAssetCards = false) {
     durLabel.textContent = getSpeedProfile(stateAdvent.speedKey).fullCycleSec;
   }
 
+  const resolved = getResolvedAdventTheme();
+  const isDarkPreview = stateAdvent.previewTheme === 'dark';
+  const effectiveOuterBg = isDarkPreview
+    ? (resolved.darkTheme.emailBg || stateAdvent.previewEmailBg)
+    : stateAdvent.previewEmailBg;
+  const displaySurfaceBg = isDarkPreview
+    ? (resolved.darkTheme.cardBgColor || stateAdvent.cardBgColor)
+    : stateAdvent.cardBgColor;
+
+  const cardBgPickerEl = document.getElementById('advCardBgPicker');
+  const cardBgHexEl = document.getElementById('advCardBgHex');
+  if (cardBgPickerEl) cardBgPickerEl.value = displaySurfaceBg;
+  if (cardBgHexEl) cardBgHexEl.value = displaySurfaceBg;
+
   const outerBg = document.getElementById('advEmailOuterBg');
   if (outerBg) {
-    outerBg.style.backgroundColor = stateAdvent.previewEmailBg;
+    outerBg.style.backgroundColor = effectiveOuterBg;
   }
+  highlightBgGroup('.adv-testbg-btn', 'data-adv-testbg', effectiveOuterBg);
 
   const previewKicker = document.getElementById('advPreviewKicker');
   if (previewKicker) {
     previewKicker.style.color = stateAdvent.accentColor;
+  }
+
+  if (presetDropdownInstance) {
+    presetDropdownInstance.update();
   }
 
   const slot = document.getElementById('advPreviewSlot');
@@ -2006,26 +2218,61 @@ function updateAdventUiViews(rebuildAssetCards = false) {
 }
 
 /* =========================================================================
-   6. СИНХРОНИЗАЦИЯ КОНТРОЛОВ И ОБРАБОТЧИКИ СОБЫТИЙ
+   6. СИНХРОНИЗАЦИЯ КОНТРОЛОВ, ВЫПАДАЮЩЕГО МЕНЮ ПРЕСЕТОВ И СОБЫТИЙ
    ========================================================================= */
 
-function syncMatchingAdventPresetChip() {
-  let matchedBtn = null;
-  document.querySelectorAll('.adv-preset-btn').forEach(btn => {
-    const key = btn.getAttribute('data-adv-preset');
-    const p = ADVENT_PRESETS[key];
-    if (!p) return;
-    const isExact = p.accentColor.toUpperCase() === stateAdvent.accentColor.toUpperCase()
-      && p.shimmerColor.toUpperCase() === stateAdvent.shimmerColor.toUpperCase()
-      && p.cardBgColor.toUpperCase() === stateAdvent.cardBgColor.toUpperCase()
-      && p.highlightColor.toUpperCase() === stateAdvent.highlightColor.toUpperCase();
-    if (isExact) matchedBtn = btn;
+function applyAdventPresetSelection(selectedKey) {
+  if (!ADVENT_PRESETS[selectedKey]) return;
+  debouncedRebuildAdventGifs.cancel();
+
+  stateAdvent.presetKey = selectedKey;
+  if (PROJECT_PRESET_KEYS.includes(selectedKey)) {
+    stateAdvent.baseProjectKey = selectedKey;
+  }
+
+  const resolved = getResolvedAdventTheme();
+  stateAdvent.accentColor = resolved.accentColor;
+  stateAdvent.shimmerColor = resolved.shimmerColor;
+  stateAdvent.borderDarkColor = resolved.borderDarkColor;
+  stateAdvent.cardBgColor = resolved.cardBgColor;
+  stateAdvent.offerTitleColor = resolved.offerTitleColor;
+  stateAdvent.highlightColor = resolved.highlightColor;
+  stateAdvent.previewEmailBg = resolved.previewEmailBg;
+
+  applyPresetCdnUrls(stateAdvent.cdnUrls, resolved.cdnUrls, ADVENT_PRESETS);
+
+  syncAdventControlsFromState();
+  rebuildAdventGifsAndRender();
+}
+
+function initAdventPresetDropdown() {
+  if (presetDropdownInstance) return;
+  presetDropdownInstance = mountPresetDropdown({
+    containerId: 'advPresetMount',
+    presetsMap: ADVENT_PRESETS,
+    getState: () => {
+      const resolved = getResolvedAdventTheme();
+      const surfaceHex = stateAdvent.previewTheme === 'dark'
+        ? (resolved.darkTheme.cardBgColor || resolved.cardBgColor)
+        : resolved.cardBgColor;
+      return {
+        presetKey: stateAdvent.presetKey,
+        baseProjectKey: stateAdvent.baseProjectKey,
+        isCustom: isAdventPaletteCustom(resolved),
+        accentHex: stateAdvent.accentColor,
+        surfaceHex
+      };
+    },
+    onSelect: (chosenKey) => {
+      applyAdventPresetSelection(chosenKey);
+    }
   });
-  activatePresetChip('.adv-preset-btn', matchedBtn);
 }
 
 function syncAdventControlsFromState() {
   const isFestive = stateAdvent.subtype === 'festive';
+  const resolved = getResolvedAdventTheme();
+  stateAdvent.cardBgColor = resolved.cardBgColor;
 
   const festiveControls = document.getElementById('advFestiveControls');
   if (festiveControls) {
@@ -2056,7 +2303,6 @@ function syncAdventControlsFromState() {
     ['advAccentPicker', 'advAccentHex', 'accentColor'],
     ['advShimmerPicker', 'advShimmerHex', 'shimmerColor'],
     ['advDarkPicker', 'advDarkHex', 'borderDarkColor'],
-    ['advCardBgPicker', 'advCardBgHex', 'cardBgColor'],
     ['advTitleColorPicker', 'advTitleColorHex', 'offerTitleColor'],
     ['advHighlightPicker', 'advHighlightHex', 'highlightColor']
   ];
@@ -2067,6 +2313,14 @@ function syncAdventControlsFromState() {
     if (pEl) pEl.value = stateAdvent[key];
     if (hEl) hEl.value = stateAdvent[key];
   });
+
+  const displaySurfaceBg = stateAdvent.previewTheme === 'dark'
+    ? (resolved.darkTheme.cardBgColor || stateAdvent.cardBgColor)
+    : stateAdvent.cardBgColor;
+  const cardBgPickerEl = document.getElementById('advCardBgPicker');
+  const cardBgHexEl = document.getElementById('advCardBgHex');
+  if (cardBgPickerEl) cardBgPickerEl.value = displaySurfaceBg;
+  if (cardBgHexEl) cardBgHexEl.value = displaySurfaceBg;
 
   const textInputs = [
     ['advDateInput', 'currentDateIso'],
@@ -2097,8 +2351,11 @@ function syncAdventControlsFromState() {
   const thkLabel = document.getElementById('advThicknessLabel');
   if (thkLabel) thkLabel.textContent = `${stateAdvent.thickness}px`;
 
+  const effectiveOuterBg = stateAdvent.previewTheme === 'dark'
+    ? (resolved.darkTheme.emailBg || stateAdvent.previewEmailBg)
+    : stateAdvent.previewEmailBg;
   const testBgCustom = document.getElementById('advTestBgCustom');
-  if (testBgCustom) testBgCustom.value = stateAdvent.previewEmailBg;
+  if (testBgCustom) testBgCustom.value = effectiveOuterBg;
 
   syncSegmentedGroup('.adv-days-btn', 'data-adv-days', stateAdvent.daysWindow, 'adv-days-btn rounded-[6px] text-xs font-medium transition cursor-pointer');
   syncSegmentedGroup('.adv-fmt-btn', 'data-adv-fmt', stateAdvent.dateFormat, 'adv-fmt-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer');
@@ -2109,9 +2366,12 @@ function syncAdventControlsFromState() {
   syncSegmentedGroup('.adv-festive-decor-btn', 'data-adv-decor', stateAdvent.festiveDecor, 'adv-festive-decor-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer');
   syncSegmentedGroup('.adv-festive-icon-btn', 'data-adv-icon', stateAdvent.festiveIcon, 'adv-festive-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer');
   syncSegmentedGroup('.adv-festive-snow-btn', 'data-adv-snow', stateAdvent.festiveSnow, 'adv-festive-snow-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer');
+  syncSegmentedGroup('.adv-prevtheme-btn', 'data-adv-prevtheme', stateAdvent.previewTheme, 'adv-prevtheme-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer');
 
-  highlightBgGroup('.adv-testbg-btn', 'data-adv-testbg', stateAdvent.previewEmailBg);
-  syncMatchingAdventPresetChip();
+  highlightBgGroup('.adv-testbg-btn', 'data-adv-testbg', effectiveOuterBg);
+  if (presetDropdownInstance) {
+    presetDropdownInstance.update();
+  }
 }
 
 function bindAdventEvents() {
@@ -2119,52 +2379,27 @@ function bindAdventEvents() {
   listenersBound = true;
 
   const onGifColorChange = () => {
-    syncMatchingAdventPresetChip();
+    if (presetDropdownInstance) presetDropdownInstance.update();
     updateAdventUiViews(false);
     debouncedRebuildAdventGifs();
   };
 
   const onHtmlOnlyColorChange = () => {
-    syncMatchingAdventPresetChip();
+    if (presetDropdownInstance) presetDropdownInstance.update();
     updateAdventUiViews(false);
   };
 
   bindColorPair('advAccentPicker', 'advAccentHex', stateAdvent, 'accentColor', onGifColorChange);
   bindColorPair('advShimmerPicker', 'advShimmerHex', stateAdvent, 'shimmerColor', onGifColorChange);
   bindColorPair('advDarkPicker', 'advDarkHex', stateAdvent, 'borderDarkColor', onGifColorChange);
-  bindColorPair('advCardBgPicker', 'advCardBgHex', stateAdvent, 'cardBgColor', onGifColorChange);
   bindColorPair('advHighlightPicker', 'advHighlightHex', stateAdvent, 'highlightColor', () => {
-    syncMatchingAdventPresetChip();
+    if (presetDropdownInstance) presetDropdownInstance.update();
     updateAdventUiViews(false);
     if (stateAdvent.subtype === 'showcase' || stateAdvent.subtype === 'festive') {
       debouncedRebuildAdventGifs();
     }
   });
   bindColorPair('advTitleColorPicker', 'advTitleColorHex', stateAdvent, 'offerTitleColor', onHtmlOnlyColorChange);
-
-  document.querySelectorAll('.adv-preset-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const key = btn.getAttribute('data-adv-preset');
-      const p = ADVENT_PRESETS[key];
-      if (!p) return;
-
-      debouncedRebuildAdventGifs.cancel();
-
-      stateAdvent.accentColor = p.accentColor;
-      stateAdvent.shimmerColor = p.shimmerColor;
-      stateAdvent.borderDarkColor = p.borderDarkColor;
-      stateAdvent.cardBgColor = p.cardBgColor;
-      stateAdvent.offerTitleColor = p.offerTitleColor;
-      stateAdvent.highlightColor = p.highlightColor;
-      stateAdvent.previewEmailBg = p.previewEmailBg;
-
-      applyPresetCdnUrls(stateAdvent.cdnUrls, p.cdnUrls, ADVENT_PRESETS);
-
-      syncAdventControlsFromState();
-      activatePresetChip('.adv-preset-btn', btn);
-      rebuildAdventGifsAndRender();
-    });
-  });
 
   // 3 дня vs 5 дней
   document.querySelectorAll('.adv-days-btn').forEach(btn => {
@@ -2296,13 +2531,24 @@ function bindAdventEvents() {
     });
   }
 
-  // Тестовый фон превью
+  // Переключатель превью Обычная / Dark и тестовый фон
+  document.querySelectorAll('.adv-prevtheme-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      stateAdvent.previewTheme = sanitizeEnum(
+        btn.getAttribute('data-adv-prevtheme'),
+        VALID_PREVIEW_THEMES,
+        'base'
+      );
+      syncAdventControlsFromState();
+      updateAdventUiViews(false);
+    });
+  });
+
   document.querySelectorAll('.adv-testbg-btn').forEach(btn => {
     btn.addEventListener('click', () => {
+      stateAdvent.previewTheme = 'base';
       stateAdvent.previewEmailBg = sanitizeHex(btn.getAttribute('data-adv-testbg'), '#1B1B33');
-      const customInp = document.getElementById('advTestBgCustom');
-      if (customInp) customInp.value = stateAdvent.previewEmailBg;
-      highlightBgGroup('.adv-testbg-btn', 'data-adv-testbg', stateAdvent.previewEmailBg);
+      syncAdventControlsFromState();
       updateAdventUiViews(false);
     });
   });
@@ -2310,8 +2556,9 @@ function bindAdventEvents() {
   const testBgCustom = document.getElementById('advTestBgCustom');
   if (testBgCustom) {
     testBgCustom.addEventListener('input', (e) => {
+      stateAdvent.previewTheme = 'base';
       stateAdvent.previewEmailBg = sanitizeHex(e.target.value, '#1B1B33');
-      highlightBgGroup('.adv-testbg-btn', 'data-adv-testbg', stateAdvent.previewEmailBg);
+      syncAdventControlsFromState();
       updateAdventUiViews(false);
     });
   }
@@ -2351,6 +2598,7 @@ export const adventTab = {
 
   init() {
     loadAdventState();
+    initAdventPresetDropdown();
     syncAdventControlsFromState();
     bindAdventEvents();
     rebuildAdventGifsAndRender();
