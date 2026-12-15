@@ -4,6 +4,10 @@
  *   1. wave   — «Бегущий импульс» (320×12 → 6px, мягкая волна + живой поток + микроспарклы)
  *   2. tip    — «Свечение острия» (320×12 → 6px, дыхание острия + живой поток + микроспарклы)
  *   3. plasma — «Энергопоток» (112×12 → 56×6px repeat-x, переплетённые плазменные нити + диагональный каскад + кометные искры)
+ * Dark Mode:
+ *   - Вариант А для Gmail (Web / iOS / Android): сплошной проектный HEX-фон подложки трека без linear-gradient лока
+ *     для синхронной адаптации с фоном родительского письма.
+ *   - @media (prefers-color-scheme: dark) по зашитой в пресет проекта палитре darkTheme.
  * Экспорт: progressTab (контракт вкладки для index.html)
  */
 
@@ -34,20 +38,26 @@ import {
   setRenderStatus,
   syncSegmentedGroup,
   highlightBgGroup,
-  activatePresetChip,
   bindColorPair
 } from './core.js';
 
 import {
   PROGRESS_PRESETS,
   SUBTYPE_TITLES,
+  PROJECT_PRESET_KEYS,
+  ALL_PRESET_KEYS,
+  inferProjectKeyByBg,
+  resolvePresetTheme,
   applyPresetCdnUrls,
-  seedDefaultCdnUrls
+  seedDefaultCdnUrls,
+  mountPresetDropdown
 } from './presets.js';
 
 const VALID_ANIM_STYLES = ['wave', 'tip', 'plasma'];
 const VALID_WRAPS = ['table', 'trtd'];
 const VALID_FRAMES = [84, 60, 42];
+const VALID_PREVIEW_THEMES = ['base', 'dark'];
+const REMOVED_LEGACY_BAR_HEXES = new Set(['#E11D48', '#10B981', '#A855F7']);
 
 const PROGRESS_TITLES = {
   wave: 'Бегущий импульс',
@@ -78,11 +88,14 @@ const PLASMA_COMETS = [
 const stateProgress = {
   animStyle: 'wave',
   wrapMode: 'table',
+  presetKey: 'n1bet',
+  baseProjectKey: 'n1bet',
+  previewTheme: 'base',
   labelText: 'Mission',
   currentMission: 2,
   maxMissions: 7,
-  textColor: '#FF3324',
-  barColor: '#FF3324',
+  textColor: '#FF3B24',
+  barColor: '#FF230A',
   bottomPadding: 12,
   includeDemoCopy: false,
   frameCount: 84,
@@ -99,6 +112,23 @@ const stateProgress = {
 };
 
 let listenersBound = false;
+let presetDropdownInstance = null;
+
+function getResolvedProgressTheme() {
+  return resolvePresetTheme(
+    PROGRESS_PRESETS,
+    stateProgress.presetKey,
+    stateProgress.baseProjectKey,
+    'n1bet'
+  );
+}
+
+function isProgressPaletteCustom(resolved = getResolvedProgressTheme()) {
+  return (
+    stateProgress.textColor.toUpperCase() !== resolved.textColor.toUpperCase() ||
+    stateProgress.barColor.toUpperCase() !== resolved.barColor.toUpperCase()
+  );
+}
 
 /* =========================================================================
    1. GIF89a ГЕНЕРАТОРЫ ПРОГРЕСС-БАРА (20 FPS: WAVE, TIP, PLASMA)
@@ -331,6 +361,9 @@ function saveProgressState() {
   writeSectionState('progress', {
     animStyle: stateProgress.animStyle,
     wrapMode: stateProgress.wrapMode,
+    presetKey: stateProgress.presetKey,
+    baseProjectKey: stateProgress.baseProjectKey,
+    previewTheme: stateProgress.previewTheme,
     labelText: stateProgress.labelText,
     currentMission: stateProgress.currentMission,
     maxMissions: stateProgress.maxMissions,
@@ -354,16 +387,69 @@ function loadProgressState() {
   if (saved && typeof saved === 'object') {
     stateProgress.animStyle = normalizeSubtypeKey(saved.animStyle);
     stateProgress.wrapMode = sanitizeEnum(saved.wrapMode, VALID_WRAPS, 'table');
+    stateProgress.previewTheme = sanitizeEnum(saved.previewTheme, VALID_PREVIEW_THEMES, 'base');
     stateProgress.labelText = sanitizeStr(saved.labelText, 32, 'Mission');
     stateProgress.maxMissions = sanitizeInt(saved.maxMissions, 1, 30, 7);
     stateProgress.currentMission = sanitizeInt(saved.currentMission, 0, stateProgress.maxMissions, 2);
-    stateProgress.textColor = sanitizeHex(saved.textColor, '#FF3324');
-    stateProgress.barColor = sanitizeHex(saved.barColor, '#FF3324');
     stateProgress.bottomPadding = sanitizeInt(saved.bottomPadding, 0, 36, 12);
     stateProgress.includeDemoCopy = Boolean(saved.includeDemoCopy);
     stateProgress.frameCount = sanitizeEnum(parseInt(saved.frameCount, 10), VALID_FRAMES, 84);
     stateProgress.speedName = sanitizeStr(saved.speedName, 24, 'Спокойно');
-    stateProgress.previewEmailBg = sanitizeHex(saved.previewEmailBg, '#1A1A22');
+
+    const rawBar = sanitizeHex(saved.barColor, '#FF230A');
+    const rawText = sanitizeHex(saved.textColor, '#FF3B24');
+    const rawEmailBg = sanitizeHex(saved.previewEmailBg, '#1A1A22');
+
+    // Мягкая миграция: старый ключ 'n1' в прежней версии означал N1Bet (#FF3324)
+    const migratedSavedPresetKey = (saved.presetKey === 'n1' && !saved.baseProjectKey && rawBar === '#FF3324')
+      ? 'n1bet'
+      : saved.presetKey;
+
+    const wasRemovedLegacyPreset =
+      (migratedSavedPresetKey && !ALL_PRESET_KEYS.includes(migratedSavedPresetKey)) ||
+      (!migratedSavedPresetKey && REMOVED_LEGACY_BAR_HEXES.has(rawBar));
+
+    if (wasRemovedLegacyPreset) {
+      const def = PROGRESS_PRESETS.n1bet;
+      stateProgress.presetKey = 'n1bet';
+      stateProgress.baseProjectKey = 'n1bet';
+      stateProgress.textColor = def.textColor;
+      stateProgress.barColor = def.barColor;
+      stateProgress.previewEmailBg = def.previewEmailBg;
+    } else if (!migratedSavedPresetKey) {
+      let inferredProject = 'n1bet';
+      if (rawBar === '#FCB853') {
+        inferredProject = 'spirit';
+      } else if (rawBar === '#FF3324') {
+        inferredProject = 'n1bet';
+      } else {
+        inferredProject = inferProjectKeyByBg(PROGRESS_PRESETS, '', rawEmailBg, 'n1bet');
+      }
+
+      stateProgress.presetKey = inferredProject;
+      stateProgress.baseProjectKey = inferredProject;
+      const resolved = getResolvedProgressTheme();
+
+      if (inferredProject === 'n1bet' && rawBar === '#FF3324' && rawText === '#FF3324') {
+        stateProgress.textColor = resolved.textColor;
+        stateProgress.barColor = resolved.barColor;
+      } else {
+        stateProgress.textColor = rawText;
+        stateProgress.barColor = rawBar;
+      }
+      stateProgress.previewEmailBg = rawEmailBg;
+    } else {
+      const validBase = PROJECT_PRESET_KEYS.includes(saved.baseProjectKey)
+        ? saved.baseProjectKey
+        : (PROJECT_PRESET_KEYS.includes(migratedSavedPresetKey) ? migratedSavedPresetKey : 'n1bet');
+
+      stateProgress.baseProjectKey = validBase;
+      stateProgress.presetKey = migratedSavedPresetKey;
+      const resolved = getResolvedProgressTheme();
+      stateProgress.textColor = sanitizeHex(saved.textColor, resolved.textColor);
+      stateProgress.barColor = sanitizeHex(saved.barColor, resolved.barColor);
+      stateProgress.previewEmailBg = rawEmailBg;
+    }
 
     if (saved.cdnUrls && typeof saved.cdnUrls === 'object') {
       stateProgress.cdnUrls.wave = sanitizeUrl(saved.cdnUrls.wave);
@@ -372,11 +458,12 @@ function loadProgressState() {
     }
   }
 
-  seedDefaultCdnUrls(stateProgress.cdnUrls, PROGRESS_PRESETS.n1);
+  const activePreset = PROGRESS_PRESETS[stateProgress.presetKey] || PROGRESS_PRESETS.n1bet;
+  seedDefaultCdnUrls(stateProgress.cdnUrls, activePreset);
 }
 
 /* =========================================================================
-   3. СБОРКА ТАБЛИЧНОГО EMAIL HTML (GMAIL DARK MODE SAFE + ОБА РЕЖИМА ОБЁРТКИ)
+   3. ПАЛИТРА БЛОКА (BASE + DARK THEME ПРОЕКТА) И СБОРКА EMAIL HTML
    ========================================================================= */
 
 function computeMissionPercentage() {
@@ -386,13 +473,59 @@ function computeMissionPercentage() {
   return { curM, maxM, pct };
 }
 
+function computeProgressColorTokens() {
+  const resolved = getResolvedProgressTheme();
+  const textHex = stateProgress.textColor.toUpperCase();
+  const barHex = stateProgress.barColor.toUpperCase();
+
+  const basePalette = {
+    trackHex: (resolved.trackColor || '#282A36').toUpperCase(),
+    subtitleHex: (resolved.subtitleColor || '#B0B1BA').toUpperCase(),
+    mainHex: '#FFFFFF',
+    emailBg: (resolved.previewEmailBg || '#1A1A22').toUpperCase()
+  };
+
+  const dt = resolved.darkTheme || {};
+  const darkPalette = {
+    trackHex: (dt.trackColor || basePalette.trackHex).toUpperCase(),
+    subtitleHex: (dt.subtitleColor || basePalette.subtitleHex).toUpperCase(),
+    mainHex: (dt.mainTextColor || '#FFFFFF').toUpperCase(),
+    emailBg: (dt.emailBg || basePalette.emailBg).toUpperCase()
+  };
+
+  return {
+    resolved,
+    textHex,
+    barHex,
+    base: basePalette,
+    dark: darkPalette
+  };
+}
+
+function buildProgressDarkMediaStyle(darkTokens, includeDemoCopyRules = false) {
+  const demoRules = includeDemoCopyRules
+    ? `\n    .gh-pb-copy { color: ${darkTokens.subtitleHex} !important; }\n    .gh-pb-main { color: ${darkTokens.mainHex} !important; }`
+    : '';
+
+  return `<style>
+  @media (prefers-color-scheme: dark) {
+    .gh-pb-track { background-color: ${darkTokens.trackHex} !important; }${demoRules}
+  }
+</style>`;
+}
+
 function buildProgressEmailHtml(forPreview = false) {
   const { curM, maxM, pct } = computeMissionPercentage();
   const rawLabel = stateProgress.labelText.trim() || 'Mission';
   const safeLabel = escapeHtmlText(rawLabel);
-  const textHex = stateProgress.textColor.toUpperCase();
-  const barHex = stateProgress.barColor.toUpperCase();
-  const trackHex = '#282A34';
+
+  const tokens = computeProgressColorTokens();
+  const { textHex, barHex } = tokens;
+  const activePalette = (forPreview && stateProgress.previewTheme === 'dark')
+    ? tokens.dark
+    : tokens.base;
+
+  const { trackHex, subtitleHex, mainHex } = activePalette;
   const bottomPad = Math.max(0, parseInt(stateProgress.bottomPadding, 10) || 0);
   const animStyle = stateProgress.animStyle;
   const isTiledPlasma = animStyle === 'plasma';
@@ -429,7 +562,7 @@ function buildProgressEmailHtml(forPreview = false) {
     }
   }
 
-  const barMarkup = `      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${trackHex}" style="width: 100%; border-collapse: separate; border-spacing: 0; background-color: ${trackHex}; background-image: linear-gradient(${trackHex}, ${trackHex}); border-radius: 4px; overflow: hidden;">
+  const barMarkup = `      <table class="gh-pb-track" role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${trackHex}" style="width: 100%; border-collapse: separate; border-spacing: 0; background-color: ${trackHex}; border-radius: 4px; overflow: hidden;">
         <tr>
 ${cells}
         </tr>
@@ -437,9 +570,9 @@ ${cells}
 
   const demoCopyBlock = (!forPreview && stateProgress.includeDemoCopy)
     ? `\n  <tr>
-    <td align="left" style="padding: 0; font-family: 'Roboto', 'Segoe UI', Arial, sans-serif; color: #b0b1ba; font-size: 13px; line-height: 1.55;">
-      <div style="margin: 0 0 8px 0;">${safeLabel} ${curM} is calling, and another <span style="color: #ffffff; font-weight: 700;">Diamond Spin</span> is up for grabs!</div>
-      <div style="margin: 0;">Make <span style="color: #ffffff; font-weight: 700;">5+ deposits of 80 &euro;/$ or more</span>, activate code <span style="color: ${barHex}; font-weight: 700;">DIAMONDWEEK</span>, and unlock your next shot at prizes worth up to <span style="color: #ffffff; font-weight: 700;">200,000 &euro;/$</span>!</div>
+    <td class="gh-pb-copy" align="left" style="padding: 0; font-family: 'Roboto', 'Segoe UI', Arial, sans-serif; color: ${subtitleHex}; font-size: 13px; line-height: 1.55;">
+      <div style="margin: 0 0 8px 0;">${safeLabel} ${curM} is calling, and another <span class="gh-pb-main" style="color: ${mainHex}; font-weight: 700;">Diamond Spin</span> is up for grabs!</div>
+      <div style="margin: 0;">Make <span class="gh-pb-main" style="color: ${mainHex}; font-weight: 700;">5+ deposits of 80 &euro;/$ or more</span>, activate code <span style="color: ${barHex}; font-weight: 700;">DIAMONDWEEK</span>, and unlock your next shot at prizes worth up to <span class="gh-pb-main" style="color: ${mainHex}; font-weight: 700;">200,000 &euro;/$</span>!</div>
     </td>
   </tr>`
     : '';
@@ -467,17 +600,20 @@ ${barMarkup}
     plasma: 'ЭНЕРГОПОТОК'
   };
   const commentTitle = animTitleMap[animStyle] || 'ПРОГРЕСС-БАР';
+  const darkStyleBlock = buildProgressDarkMediaStyle(tokens.dark, stateProgress.includeDemoCopy);
 
   if (effectiveWrap === 'trtd') {
     return `<!-- ПРОГРЕСС-БАР: ${commentTitle} (С <tr><td>) -->
 <tr>
   <td align="left" style="padding: 0 5% ${bottomPad}px 5%;">
+${indentBlock(darkStyleBlock, 4)}
 ${indentBlock(coreProgressTable, 4)}
   </td>
 </tr>`;
   }
 
   return `<!-- ПРОГРЕСС-БАР: ${commentTitle} (БЕЗ <tr><td>) -->
+${darkStyleBlock}
 ${coreProgressTable}`;
 }
 
@@ -610,6 +746,12 @@ function updateProgressCodeOutput() {
 
 function updateProgressUiViews(rebuildAssetCard = false) {
   const { curM, maxM, pct } = computeMissionPercentage();
+  const tokens = computeProgressColorTokens();
+  const isDarkPreview = stateProgress.previewTheme === 'dark';
+  const activePalette = isDarkPreview ? tokens.dark : tokens.base;
+  const effectiveOuterBg = isDarkPreview
+    ? (tokens.dark.emailBg || stateProgress.previewEmailBg)
+    : stateProgress.previewEmailBg;
 
   const titleEl = document.getElementById('progressPageTitle');
   if (titleEl) {
@@ -633,7 +775,13 @@ function updateProgressUiViews(rebuildAssetCard = false) {
 
   const outerBg = document.getElementById('pbEmailOuterBg');
   if (outerBg) {
-    outerBg.style.backgroundColor = stateProgress.previewEmailBg;
+    outerBg.style.backgroundColor = effectiveOuterBg;
+  }
+  highlightBgGroup('.pb-testbg-btn', 'data-pb-testbg', effectiveOuterBg);
+
+  const contextCopyTd = document.querySelector('#pbContextCopyRow td');
+  if (contextCopyTd) {
+    contextCopyTd.style.color = activePalette.subtitleHex;
   }
 
   const demoTitle = document.getElementById('pbDemoMissionTitle');
@@ -645,6 +793,10 @@ function updateProgressUiViews(rebuildAssetCard = false) {
   const demoPromo = document.getElementById('pbDemoPromoHighlight');
   if (demoPromo) {
     demoPromo.style.color = stateProgress.barColor;
+  }
+
+  if (presetDropdownInstance) {
+    presetDropdownInstance.update();
   }
 
   syncAutoPaletteBarPreview();
@@ -663,7 +815,7 @@ function updateProgressUiViews(rebuildAssetCard = false) {
 }
 
 /* =========================================================================
-   5. СИНХРОНИЗАЦИЯ САЙДБАРА, КОНТРОЛОВ И ОБРАБОТЧИКОВ СОБЫТИЙ
+   5. СИНХРОНИЗАЦИЯ САЙДБАРА, ВЫПАДАЮЩЕГО МЕНЮ ПРЕСЕТОВ И СОБЫТИЙ
    ========================================================================= */
 
 function syncSidebarAndLegacyPanelDom() {
@@ -690,20 +842,53 @@ function syncSidebarAndLegacyPanelDom() {
   }
 }
 
-function syncMatchingProgressPresetChip() {
-  let matchedBtn = null;
-  document.querySelectorAll('.pb-preset-btn').forEach(btn => {
-    const key = btn.getAttribute('data-pb-preset');
-    const p = PROGRESS_PRESETS[key];
-    if (!p) return;
-    const isExact = p.textColor.toUpperCase() === stateProgress.textColor.toUpperCase()
-      && p.barColor.toUpperCase() === stateProgress.barColor.toUpperCase();
-    if (isExact) matchedBtn = btn;
+function applyProgressPresetSelection(selectedKey) {
+  if (!PROGRESS_PRESETS[selectedKey]) return;
+  debouncedRebuildProgressGif.cancel();
+
+  stateProgress.presetKey = selectedKey;
+  if (PROJECT_PRESET_KEYS.includes(selectedKey)) {
+    stateProgress.baseProjectKey = selectedKey;
+  }
+
+  const resolved = getResolvedProgressTheme();
+  stateProgress.textColor = resolved.textColor;
+  stateProgress.barColor = resolved.barColor;
+  stateProgress.previewEmailBg = resolved.previewEmailBg;
+
+  applyPresetCdnUrls(stateProgress.cdnUrls, resolved.cdnUrls, PROGRESS_PRESETS);
+
+  syncProgressControlsFromState();
+  rebuildProgressGifAndRender();
+}
+
+function initProgressPresetDropdown() {
+  if (presetDropdownInstance) return;
+  presetDropdownInstance = mountPresetDropdown({
+    containerId: 'pbPresetMount',
+    presetsMap: PROGRESS_PRESETS,
+    getState: () => {
+      const resolved = getResolvedProgressTheme();
+      const surfaceHex = stateProgress.previewTheme === 'dark'
+        ? (resolved.darkTheme.cardBgColor || resolved.cardBgColor)
+        : resolved.cardBgColor;
+      return {
+        presetKey: stateProgress.presetKey,
+        baseProjectKey: stateProgress.baseProjectKey,
+        isCustom: isProgressPaletteCustom(resolved),
+        accentHex: stateProgress.barColor,
+        surfaceHex
+      };
+    },
+    onSelect: (chosenKey) => {
+      applyProgressPresetSelection(chosenKey);
+    }
   });
-  activatePresetChip('.pb-preset-btn', matchedBtn);
 }
 
 function syncProgressControlsFromState() {
+  const resolved = getResolvedProgressTheme();
+
   const lblInp = document.getElementById('pbLabelInput');
   if (lblInp) lblInp.value = stateProgress.labelText;
 
@@ -741,8 +926,11 @@ function syncProgressControlsFromState() {
   const demoChk = document.getElementById('pbIncludeDemoCopyChk');
   if (demoChk) demoChk.checked = Boolean(stateProgress.includeDemoCopy);
 
+  const effectiveOuterBg = stateProgress.previewTheme === 'dark'
+    ? (resolved.darkTheme.emailBg || stateProgress.previewEmailBg)
+    : stateProgress.previewEmailBg;
   const testBgCustom = document.getElementById('pbTestBgCustom');
-  if (testBgCustom) testBgCustom.value = stateProgress.previewEmailBg;
+  if (testBgCustom) testBgCustom.value = effectiveOuterBg;
 
   const durLabel = document.getElementById('pbDurationLabel');
   if (durLabel) {
@@ -751,9 +939,12 @@ function syncProgressControlsFromState() {
 
   syncSegmentedGroup('.pb-dur-btn', 'data-pb-frames', stateProgress.frameCount, 'pb-dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer');
   syncSegmentedGroup('.pb-wrap-btn', 'data-pb-wrap', stateProgress.wrapMode, 'pb-wrap-btn px-3 py-1.5 rounded-[6px] text-xs font-medium transition cursor-pointer');
+  syncSegmentedGroup('.pb-prevtheme-btn', 'data-pb-prevtheme', stateProgress.previewTheme, 'pb-prevtheme-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer');
 
-  highlightBgGroup('.pb-testbg-btn', 'data-pb-testbg', stateProgress.previewEmailBg);
-  syncMatchingProgressPresetChip();
+  highlightBgGroup('.pb-testbg-btn', 'data-pb-testbg', effectiveOuterBg);
+  if (presetDropdownInstance) {
+    presetDropdownInstance.update();
+  }
 }
 
 function bindProgressEvents() {
@@ -761,34 +952,14 @@ function bindProgressEvents() {
   listenersBound = true;
 
   bindColorPair('pbTextPicker', 'pbTextHex', stateProgress, 'textColor', () => {
-    syncMatchingProgressPresetChip();
+    if (presetDropdownInstance) presetDropdownInstance.update();
     updateProgressUiViews(false);
   });
 
   bindColorPair('pbBarPicker', 'pbBarHex', stateProgress, 'barColor', () => {
-    syncMatchingProgressPresetChip();
+    if (presetDropdownInstance) presetDropdownInstance.update();
     updateProgressUiViews(false);
     debouncedRebuildProgressGif();
-  });
-
-  document.querySelectorAll('.pb-preset-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const key = btn.getAttribute('data-pb-preset');
-      const p = PROGRESS_PRESETS[key];
-      if (!p) return;
-
-      debouncedRebuildProgressGif.cancel();
-
-      stateProgress.textColor = p.textColor;
-      stateProgress.barColor = p.barColor;
-      stateProgress.previewEmailBg = p.previewEmailBg;
-
-      applyPresetCdnUrls(stateProgress.cdnUrls, p.cdnUrls, PROGRESS_PRESETS);
-
-      syncProgressControlsFromState();
-      activatePresetChip('.pb-preset-btn', btn);
-      rebuildProgressGifAndRender();
-    });
   });
 
   const lblInp = document.getElementById('pbLabelInput');
@@ -878,12 +1049,23 @@ function bindProgressEvents() {
     });
   });
 
+  document.querySelectorAll('.pb-prevtheme-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      stateProgress.previewTheme = sanitizeEnum(
+        btn.getAttribute('data-pb-prevtheme'),
+        VALID_PREVIEW_THEMES,
+        'base'
+      );
+      syncProgressControlsFromState();
+      updateProgressUiViews(false);
+    });
+  });
+
   document.querySelectorAll('.pb-testbg-btn').forEach(btn => {
     btn.addEventListener('click', () => {
+      stateProgress.previewTheme = 'base';
       stateProgress.previewEmailBg = sanitizeHex(btn.getAttribute('data-pb-testbg'), '#1A1A22');
-      const customInp = document.getElementById('pbTestBgCustom');
-      if (customInp) customInp.value = stateProgress.previewEmailBg;
-      highlightBgGroup('.pb-testbg-btn', 'data-pb-testbg', stateProgress.previewEmailBg);
+      syncProgressControlsFromState();
       updateProgressUiViews(false);
     });
   });
@@ -891,8 +1073,9 @@ function bindProgressEvents() {
   const testBgCustom = document.getElementById('pbTestBgCustom');
   if (testBgCustom) {
     testBgCustom.addEventListener('input', (e) => {
+      stateProgress.previewTheme = 'base';
       stateProgress.previewEmailBg = sanitizeHex(e.target.value, '#1A1A22');
-      highlightBgGroup('.pb-testbg-btn', 'data-pb-testbg', stateProgress.previewEmailBg);
+      syncProgressControlsFromState();
       updateProgressUiViews(false);
     });
   }
@@ -932,6 +1115,7 @@ export const progressTab = {
   init() {
     syncSidebarAndLegacyPanelDom();
     loadProgressState();
+    initProgressPresetDropdown();
     syncProgressControlsFromState();
     bindProgressEvents();
     rebuildProgressGifAndRender();
