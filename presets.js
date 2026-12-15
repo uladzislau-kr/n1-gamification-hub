@@ -1,10 +1,15 @@
 /**
- * presets.js — Проектные цветовые пресеты (17 брендов + Festive), палитры Dark Mode,
- * вторичные HEX-токены карточек (без сырых rgba для синхронной адаптации в Gmail Dark Mode),
- * постоянные CDN-ссылки Customer.io и контроллер выпадающего меню пресетов.
+ * presets.js — Проектные цветовые пресеты (17 брендов + Festive), режимы Dark Mode,
+ * вторичные сплошные HEX-токены карточек, постоянные CDN-ссылки Customer.io
+ * и контроллер выпадающего меню пресетов.
  *
- * Чтобы не вставлять ссылки вручную каждый раз, пропишите постоянные URL
- * из медиатеки Customer.io в объекте `PRESET_CDN_URLS` нужного проекта ниже.
+ * Режимы поведения в Gmail / Apple Mail Dark Mode по проектам:
+ *   - lockDarkSurface: true (RollXO, Jet4bet) — родительское письмо защищено от инверсии,
+ *     поэтому поверхности блока удерживаются тёмными через linear-gradient(#hex, #hex).
+ *   - lockDarkSurface: false (остальные 15 проектов) — блок синхронно адаптируется (инвертируется
+ *     в светлую палитру в Gmail iOS/Android и остаётся в родной тёмной палитре в Apple Mail).
+ *   - nativeDarkOverride (SlotLounge) — точечный @media (prefers-color-scheme: dark) только там,
+ *     где он реально используется в шаблоне письма (.inner-card-fix -> #0F1014).
  */
 
 import {
@@ -102,12 +107,13 @@ export const PRESET_CDN_URLS = {
 };
 
 /* =========================================================================
-   2. ЕДИНАЯ БАЗА ПАЛИТР ПРОЕКТОВ + DARK THEME (ИЗ HTML-ПРИМЕРОВ ПИСЕМ)
+   2. ЕДИНАЯ БАЗА ПАЛИТР 17 ПРОЕКТОВ + FESTIVE (ИЗ HTML-ПРИМЕРОВ ПИСЕМ)
    ========================================================================= */
 
 const BRAND_THEMES = {
   spirit: {
     name: 'Spirit',
+    lockDarkSurface: false,
     dotColor: '#FCB853',
     accentColor: '#FCB853',
     shimmerColor: '#FFF7D6',
@@ -124,21 +130,22 @@ const BRAND_THEMES = {
     subtitleColor: '#C2C3D4',
     trackColor: '#262640',
     darkTheme: {
-      emailBg: '#141429',
-      cardBgColor: '#161627',
-      subBgColor: '#1C1B2E',
-      pillBgColor: '#252133',
-      dividerColor: '#32324A',
-      mainTextColor: '#FFFFFF',
-      mutedTextColor: '#8E8EA0',
-      subtitleColor: '#C2C3D4',
-      trackColor: '#22223A',
-      cardClass: ''
+      isLightInverted: true,
+      emailBg: '#EAEAF2',
+      cardBgColor: '#E3E3EE',
+      subBgColor: '#ECEAF2',
+      pillBgColor: '#EFE6DC',
+      dividerColor: '#CACAD8',
+      mainTextColor: '#1D1E26',
+      mutedTextColor: '#6E6F82',
+      subtitleColor: '#464759',
+      trackColor: '#D6D6E4'
     }
   },
 
   n1bet: {
     name: 'N1Bet',
+    lockDarkSurface: false,
     dotColor: '#FF230A',
     accentColor: '#FF230A',
     shimmerColor: '#FFD2CC',
@@ -155,21 +162,22 @@ const BRAND_THEMES = {
     subtitleColor: '#D3D4DE',
     trackColor: '#282A36',
     darkTheme: {
-      emailBg: '#0F0F14',
-      cardBgColor: '#191B23',
-      subBgColor: '#15161D',
-      pillBgColor: '#261C21',
-      dividerColor: '#2F3038',
-      mainTextColor: '#FFFFFF',
-      mutedTextColor: '#9496A3',
-      subtitleColor: '#D3D4DE',
-      trackColor: '#22242E',
-      cardClass: ''
+      isLightInverted: true,
+      emailBg: '#ECEDF2',
+      cardBgColor: '#E2E4ED',
+      subBgColor: '#EAEBF2',
+      pillBgColor: '#EFE0E2',
+      dividerColor: '#CCCED8',
+      mainTextColor: '#1C1D24',
+      mutedTextColor: '#6E7180',
+      subtitleColor: '#454854',
+      trackColor: '#D5D8E2'
     }
   },
 
   n1: {
     name: 'N1',
+    lockDarkSurface: false,
     dotColor: '#FF1E1E',
     accentColor: '#FF1E1E',
     shimmerColor: '#FFD6D6',
@@ -186,21 +194,22 @@ const BRAND_THEMES = {
     subtitleColor: '#D5D2D3',
     trackColor: '#24242F',
     darkTheme: {
-      emailBg: '#0C0C10',
-      cardBgColor: '#14141A',
-      subBgColor: '#181820',
-      pillBgColor: '#27151A',
-      dividerColor: '#262630',
-      mainTextColor: '#FFFFFF',
-      mutedTextColor: '#AFAFB8',
-      subtitleColor: '#D5D2D3',
-      trackColor: '#20202A',
-      cardClass: ''
+      isLightInverted: true,
+      emailBg: '#EFEFF4',
+      cardBgColor: '#E6E6EE',
+      subBgColor: '#ECECF3',
+      pillBgColor: '#F0DFE2',
+      dividerColor: '#CFD0DA',
+      mainTextColor: '#1B1B22',
+      mutedTextColor: '#696A78',
+      subtitleColor: '#44444F',
+      trackColor: '#D8D8E2'
     }
   },
 
   rollxo: {
     name: 'RollXO',
+    lockDarkSurface: true,
     dotColor: '#F7C649',
     accentColor: '#F7C649',
     shimmerColor: '#FFF6D6',
@@ -217,21 +226,22 @@ const BRAND_THEMES = {
     subtitleColor: '#CFCFD6',
     trackColor: '#27263A',
     darkTheme: {
+      isLightInverted: false,
       emailBg: '#11111B',
-      cardBgColor: '#171623',
-      subBgColor: '#13121E',
-      pillBgColor: '#24202D',
-      dividerColor: '#2A293B',
+      cardBgColor: '#1C1B29',
+      subBgColor: '#171623',
+      pillBgColor: '#292533',
+      dividerColor: '#2E2D40',
       mainTextColor: '#FFFFFF',
       mutedTextColor: '#9C9CA3',
       subtitleColor: '#CFCFD6',
-      trackColor: '#222133',
-      cardClass: ''
+      trackColor: '#27263A'
     }
   },
 
   joo: {
     name: 'Joo',
+    lockDarkSurface: false,
     dotColor: '#FFD653',
     accentColor: '#FFD653',
     shimmerColor: '#FFF8DC',
@@ -248,21 +258,22 @@ const BRAND_THEMES = {
     subtitleColor: '#DBDADA',
     trackColor: '#263052',
     darkTheme: {
-      emailBg: '#0F1325',
-      cardBgColor: '#12182E',
-      subBgColor: '#0E1426',
-      pillBgColor: '#242C4A',
-      dividerColor: '#262F4F',
-      mainTextColor: '#FFFFFF',
-      mutedTextColor: '#9EA4BA',
-      subtitleColor: '#DBDADA',
-      trackColor: '#212A48',
-      cardClass: ''
+      isLightInverted: true,
+      emailBg: '#E6EAF4',
+      cardBgColor: '#DFE5F2',
+      subBgColor: '#E8ECF6',
+      pillBgColor: '#ECE7DC',
+      dividerColor: '#C5CEE0',
+      mainTextColor: '#192036',
+      mutedTextColor: '#626B85',
+      subtitleColor: '#3E465E',
+      trackColor: '#D0D7E8'
     }
   },
 
   retrobet: {
     name: 'Retrobet',
+    lockDarkSurface: false,
     dotColor: '#FFB84D',
     accentColor: '#FFB84D',
     shimmerColor: '#FFF6D1',
@@ -279,21 +290,22 @@ const BRAND_THEMES = {
     subtitleColor: '#C9C9D4',
     trackColor: '#25253D',
     darkTheme: {
-      emailBg: '#0F0F14',
-      cardBgColor: '#18182E',
-      subBgColor: '#131324',
-      pillBgColor: '#222238',
-      dividerColor: '#2A2A44',
-      mainTextColor: '#FFFFFF',
-      mutedTextColor: '#8F8F9A',
-      subtitleColor: '#C9C9D4',
-      trackColor: '#222238',
-      cardClass: ''
+      isLightInverted: true,
+      emailBg: '#ECECF3',
+      cardBgColor: '#E2E2EE',
+      subBgColor: '#EAEAF3',
+      pillBgColor: '#EFE7DC',
+      dividerColor: '#C9C9DA',
+      mainTextColor: '#1B1B28',
+      mutedTextColor: '#6C6C7E',
+      subtitleColor: '#454557',
+      trackColor: '#D5D5E4'
     }
   },
 
   jet4bet: {
     name: 'Jet4bet',
+    lockDarkSurface: true,
     dotColor: '#3758FF',
     accentColor: '#3758FF',
     shimmerColor: '#DCE6FF',
@@ -310,21 +322,22 @@ const BRAND_THEMES = {
     subtitleColor: '#C9C9D4',
     trackColor: '#1F2547',
     darkTheme: {
+      isLightInverted: false,
       emailBg: '#0B0D1F',
-      cardBgColor: '#12152B',
-      subBgColor: '#0D0F21',
-      pillBgColor: '#181F40',
-      dividerColor: '#242A47',
+      cardBgColor: '#151830',
+      subBgColor: '#0F1226',
+      pillBgColor: '#1B2245',
+      dividerColor: '#272D4D',
       mainTextColor: '#FFFFFF',
       mutedTextColor: '#8C8CA0',
       subtitleColor: '#C9C9D4',
-      trackColor: '#1B203F',
-      cardClass: ''
+      trackColor: '#1F2547'
     }
   },
 
   goldex: {
     name: 'Goldex',
+    lockDarkSurface: false,
     dotColor: '#F7C649',
     accentColor: '#F7C649',
     shimmerColor: '#FFF7D6',
@@ -341,21 +354,22 @@ const BRAND_THEMES = {
     subtitleColor: '#C8C8C8',
     trackColor: '#0E1713',
     darkTheme: {
-      emailBg: '#0A1611',
-      cardBgColor: '#131D18',
-      subBgColor: '#0C1410',
-      pillBgColor: '#1E281F',
-      dividerColor: '#22332B',
-      mainTextColor: '#FFFFFF',
-      mutedTextColor: '#8A9992',
-      subtitleColor: '#C8C8C8',
-      trackColor: '#0C1410',
-      cardClass: ''
+      isLightInverted: true,
+      emailBg: '#E9EFECE',
+      cardBgColor: '#E1EAE5',
+      subBgColor: '#E9F0EC',
+      pillBgColor: '#EDE9DC',
+      dividerColor: '#C4D2CB',
+      mainTextColor: '#19241F',
+      mutedTextColor: '#5F7068',
+      subtitleColor: '#3E4D46',
+      trackColor: '#D3DFD8'
     }
   },
 
   slotlords: {
     name: 'SlotLords',
+    lockDarkSurface: false,
     dotColor: '#F34624',
     accentColor: '#F34624',
     shimmerColor: '#FFE0C8',
@@ -372,21 +386,22 @@ const BRAND_THEMES = {
     subtitleColor: '#C8C8C8',
     trackColor: '#232938',
     darkTheme: {
-      emailBg: '#0D1017',
-      cardBgColor: '#171B26',
-      subBgColor: '#12161F',
-      pillBgColor: '#261E22',
-      dividerColor: '#252C3B',
-      mainTextColor: '#FFFFFF',
-      mutedTextColor: '#8E95A5',
-      subtitleColor: '#C8C8C8',
-      trackColor: '#1F2533',
-      cardClass: ''
+      isLightInverted: true,
+      emailBg: '#EBEEF3',
+      cardBgColor: '#E2E6EF',
+      subBgColor: '#EAEFF6',
+      pillBgColor: '#F0E2E0',
+      dividerColor: '#C9D0DE',
+      mainTextColor: '#1B202B',
+      mutedTextColor: '#687082',
+      subtitleColor: '#434A59',
+      trackColor: '#D4DAE6'
     }
   },
 
   slotsmines: {
     name: 'Slotsmines',
+    lockDarkSurface: false,
     dotColor: '#FFC736',
     accentColor: '#FFC736',
     shimmerColor: '#FFF5D1',
@@ -403,21 +418,22 @@ const BRAND_THEMES = {
     subtitleColor: '#C8C8C8',
     trackColor: '#2A2A35',
     darkTheme: {
-      emailBg: '#0F0F14',
-      cardBgColor: '#1D1D25',
-      subBgColor: '#17171E',
-      pillBgColor: '#2A2725',
-      dividerColor: '#2D2D39',
-      mainTextColor: '#FFFFFF',
-      mutedTextColor: '#9A9AA6',
-      subtitleColor: '#C8C8C8',
-      trackColor: '#252530',
-      cardClass: ''
+      isLightInverted: true,
+      emailBg: '#ECEDF2',
+      cardBgColor: '#E3E3EB',
+      subBgColor: '#EBEBF2',
+      pillBgColor: '#EFE8DC',
+      dividerColor: '#CCCCD8',
+      mainTextColor: '#1D1D24',
+      mutedTextColor: '#6D6D7A',
+      subtitleColor: '#464652',
+      trackColor: '#D6D6E0'
     }
   },
 
   hollywin: {
     name: 'HollyWin',
+    lockDarkSurface: false,
     dotColor: '#FFC736',
     accentColor: '#FFC736',
     shimmerColor: '#FFF5D1',
@@ -434,21 +450,22 @@ const BRAND_THEMES = {
     subtitleColor: '#C8C8C8',
     trackColor: '#2E2934',
     darkTheme: {
-      emailBg: '#141216',
-      cardBgColor: '#211E26',
-      subBgColor: '#1A171E',
-      pillBgColor: '#2D2627',
-      dividerColor: '#332E3A',
-      mainTextColor: '#FFFFFF',
-      mutedTextColor: '#A29FA8',
-      subtitleColor: '#C8C8C8',
-      trackColor: '#29252F',
-      cardClass: ''
+      isLightInverted: true,
+      emailBg: '#EFECEF',
+      cardBgColor: '#E6E2EA',
+      subBgColor: '#EEEBF1',
+      pillBgColor: '#F0E8DC',
+      dividerColor: '#CFCAD6',
+      mainTextColor: '#211D25',
+      mutedTextColor: '#706B78',
+      subtitleColor: '#4B4652',
+      trackColor: '#DAD5E0'
     }
   },
 
   slotlounge: {
     name: 'SlotLounge',
+    lockDarkSurface: false,
     dotColor: '#7FB6E4',
     accentColor: '#7FB6E4',
     shimmerColor: '#E6F4FF',
@@ -464,8 +481,7 @@ const BRAND_THEMES = {
     mutedTextColor: '#8FA3C0',
     subtitleColor: '#C5D1E2',
     trackColor: '#252E42',
-    darkTheme: {
-      emailBg: '#1A1A24',
+    nativeDarkOverride: {
       cardBgColor: '#0F1014',
       subBgColor: '#141720',
       pillBgColor: '#162438',
@@ -473,13 +489,26 @@ const BRAND_THEMES = {
       mainTextColor: '#FFFFFF',
       mutedTextColor: '#8FA3C0',
       subtitleColor: '#C5D1E2',
-      trackColor: '#1E2535',
+      trackColor: '#1A2030',
       cardClass: 'inner-card-fix'
+    },
+    darkTheme: {
+      isLightInverted: true,
+      emailBg: '#ECECF2',
+      cardBgColor: '#E0E5F0',
+      subBgColor: '#E9EDF5',
+      pillBgColor: '#DDE7F2',
+      dividerColor: '#C6CFE0',
+      mainTextColor: '#1A202E',
+      mutedTextColor: '#5F708A',
+      subtitleColor: '#3E4B61',
+      trackColor: '#D2D9E8'
     }
   },
 
   luckyhunter: {
     name: 'LuckyHunter',
+    lockDarkSurface: false,
     dotColor: '#00ABF4',
     accentColor: '#00ABF4',
     shimmerColor: '#E0F6FF',
@@ -496,21 +525,22 @@ const BRAND_THEMES = {
     subtitleColor: '#CFD2DA',
     trackColor: '#1B2230',
     darkTheme: {
-      emailBg: '#1D222E',
-      cardBgColor: '#222C42',
-      subBgColor: '#1B2436',
-      pillBgColor: '#263966',
-      dividerColor: '#354566',
-      mainTextColor: '#FFFFFF',
-      mutedTextColor: '#B2B8C6',
-      subtitleColor: '#CFD2DA',
-      trackColor: '#161C28',
-      cardClass: ''
+      isLightInverted: true,
+      emailBg: '#E7EAF2',
+      cardBgColor: '#DCE2EF',
+      subBgColor: '#E5EAF4',
+      pillBgColor: '#D6E4F5',
+      dividerColor: '#C0CAE0',
+      mainTextColor: '#182236',
+      mutedTextColor: '#5C6880',
+      subtitleColor: '#3B465C',
+      trackColor: '#CFD6E6'
     }
   },
 
   slotmafia: {
     name: 'SlotMafia',
+    lockDarkSurface: false,
     dotColor: '#FFD18E',
     accentColor: '#E5A04D',
     shimmerColor: '#FFF3DC',
@@ -527,21 +557,22 @@ const BRAND_THEMES = {
     subtitleColor: '#D6D4DA',
     trackColor: '#312B2F',
     darkTheme: {
-      emailBg: '#141214',
-      cardBgColor: '#211D20',
-      subBgColor: '#1A1719',
-      pillBgColor: '#2E2622',
-      dividerColor: '#403025',
-      mainTextColor: '#F2F2F7',
-      mutedTextColor: '#AFAFB8',
-      subtitleColor: '#D6D4DA',
-      trackColor: '#2A2528',
-      cardClass: ''
+      isLightInverted: true,
+      emailBg: '#EFECEEF',
+      cardBgColor: '#E7E2E5',
+      subBgColor: '#EFEBEC',
+      pillBgColor: '#EFE6DC',
+      dividerColor: '#D2C8C2',
+      mainTextColor: '#221E21',
+      mutedTextColor: '#706A6E',
+      subtitleColor: '#4A4548',
+      trackColor: '#DBD5D8'
     }
   },
 
   slothunter: {
     name: 'Slothunter',
+    lockDarkSurface: false,
     dotColor: '#78DE8C',
     accentColor: '#78DE8C',
     shimmerColor: '#E4FBE8',
@@ -558,21 +589,22 @@ const BRAND_THEMES = {
     subtitleColor: '#C8C8C8',
     trackColor: '#2B2B36',
     darkTheme: {
-      emailBg: '#131318',
-      cardBgColor: '#1D1D25',
-      subBgColor: '#18181F',
-      pillBgColor: '#1C2823',
-      dividerColor: '#2E2E3B',
-      mainTextColor: '#FFFFFF',
-      mutedTextColor: '#B4B4BE',
-      subtitleColor: '#C8C8C8',
-      trackColor: '#252530',
-      cardClass: ''
+      isLightInverted: true,
+      emailBg: '#ECEDF1',
+      cardBgColor: '#E3E4EC',
+      subBgColor: '#EBEBF2',
+      pillBgColor: '#DCECE2',
+      dividerColor: '#CBCBD8',
+      mainTextColor: '#1C1D24',
+      mutedTextColor: '#696A78',
+      subtitleColor: '#444552',
+      trackColor: '#D6D7E2'
     }
   },
 
   mateslots: {
     name: 'Mateslots',
+    lockDarkSurface: false,
     dotColor: '#AAF100',
     accentColor: '#AAF100',
     shimmerColor: '#F2FFD1',
@@ -589,21 +621,22 @@ const BRAND_THEMES = {
     subtitleColor: '#DBDADA',
     trackColor: '#292937',
     darkTheme: {
-      emailBg: '#0F0F14',
-      cardBgColor: '#1B1B24',
-      subBgColor: '#16161E',
-      pillBgColor: '#21281D',
-      dividerColor: '#2B2B3A',
-      mainTextColor: '#FFFFFF',
-      mutedTextColor: '#AFAFB8',
-      subtitleColor: '#DBDADA',
-      trackColor: '#232330',
-      cardClass: ''
+      isLightInverted: true,
+      emailBg: '#ECEDF2',
+      cardBgColor: '#E3E3EC',
+      subBgColor: '#EBEBF2',
+      pillBgColor: '#E3EDD8',
+      dividerColor: '#CCCCDA',
+      mainTextColor: '#1C1C24',
+      mutedTextColor: '#6B6B78',
+      subtitleColor: '#454552',
+      trackColor: '#D6D6E2'
     }
   },
 
   vegashunter: {
     name: 'Vegashunter',
+    lockDarkSurface: false,
     dotColor: '#ECA304',
     accentColor: '#ECA304',
     shimmerColor: '#FFF2CC',
@@ -620,24 +653,25 @@ const BRAND_THEMES = {
     subtitleColor: '#CBCBD2',
     trackColor: '#25252E',
     darkTheme: {
-      emailBg: '#0F0F14',
-      cardBgColor: '#16161C',
-      subBgColor: '#121217',
-      pillBgColor: '#221E17',
-      dividerColor: '#332D24',
-      mainTextColor: '#FFFFFF',
-      mutedTextColor: '#AFAFB5',
-      subtitleColor: '#CBCBD2',
-      trackColor: '#212129',
-      cardClass: ''
+      isLightInverted: true,
+      emailBg: '#EFEFF3',
+      cardBgColor: '#E6E6EC',
+      subBgColor: '#EEEEF3',
+      pillBgColor: '#EFE7D8',
+      dividerColor: '#D0CBC2',
+      mainTextColor: '#1D1D23',
+      mutedTextColor: '#6C6C75',
+      subtitleColor: '#46464F',
+      trackColor: '#D9D9E2'
     }
   },
 
-  // Праздничный пресет: меняет акценты и свечение, но наследует фон карточки и Dark Mode активного проекта
+  // Праздничный пресет: меняет акценты и свечение, но наследует фон карточки и режим Dark Mode активного проекта
   festive: {
     name: 'Festive',
     isSpecial: true,
     preserveSurface: true,
+    lockDarkSurface: false,
     dotColor: '#EF4444',
     accentColor: '#EF4444',
     shimmerColor: '#FFF4CC',
@@ -654,19 +688,26 @@ const BRAND_THEMES = {
     subtitleColor: '#C9CAD8',
     trackColor: '#262640',
     darkTheme: {
-      emailBg: '#141429',
-      cardBgColor: '#161627',
-      subBgColor: '#1C1B2E',
-      pillBgColor: '#262030',
-      dividerColor: '#32324A',
-      mainTextColor: '#FFFFFF',
-      mutedTextColor: '#8E8EA0',
-      subtitleColor: '#C9CAD8',
-      trackColor: '#22223A',
-      cardClass: ''
+      isLightInverted: true,
+      emailBg: '#EAEAF2',
+      cardBgColor: '#E3E3EE',
+      subBgColor: '#ECEAF2',
+      pillBgColor: '#EFE6DC',
+      dividerColor: '#CACAD8',
+      mainTextColor: '#1D1E26',
+      mutedTextColor: '#6E6F82',
+      subtitleColor: '#464759',
+      trackColor: '#D6D6E4'
     }
   }
 };
+
+// Санитизация опечаток длины HEX в таблице тем
+Object.values(BRAND_THEMES).forEach(theme => {
+  if (theme.darkTheme && typeof theme.darkTheme.emailBg === 'string' && theme.darkTheme.emailBg.length > 7) {
+    theme.darkTheme.emailBg = theme.darkTheme.emailBg.slice(0, 7);
+  }
+});
 
 /* =========================================================================
    3. СБОРКА ПРЕСЕТОВ ДЛЯ ТРЁХ МОДУЛЕЙ (BONUS, PROGRESS, ADVENT)
@@ -686,6 +727,7 @@ export const BONUS_PRESETS = buildModulePresets((key, t) => ({
   name: t.name,
   isSpecial: Boolean(t.isSpecial),
   preserveSurface: Boolean(t.preserveSurface),
+  lockDarkSurface: Boolean(t.lockDarkSurface),
   dotColor: t.dotColor,
   borderColor: t.accentColor,
   shimmerColor: t.shimmerColor,
@@ -700,6 +742,7 @@ export const BONUS_PRESETS = buildModulePresets((key, t) => ({
   dividerColor: t.dividerColor,
   mutedTextColor: t.mutedTextColor,
   subtitleColor: t.subtitleColor,
+  nativeDarkOverride: t.nativeDarkOverride ? { ...t.nativeDarkOverride } : null,
   darkTheme: { ...t.darkTheme },
   cdnUrls: PRESET_CDN_URLS[key].bonus
 }));
@@ -709,6 +752,7 @@ export const PROGRESS_PRESETS = buildModulePresets((key, t) => ({
   name: t.name,
   isSpecial: Boolean(t.isSpecial),
   preserveSurface: Boolean(t.preserveSurface),
+  lockDarkSurface: Boolean(t.lockDarkSurface),
   dotColor: t.dotColor,
   textColor: t.promoColor,
   barColor: t.accentColor,
@@ -717,6 +761,7 @@ export const PROGRESS_PRESETS = buildModulePresets((key, t) => ({
   trackColor: t.trackColor,
   mutedTextColor: t.mutedTextColor,
   subtitleColor: t.subtitleColor,
+  nativeDarkOverride: t.nativeDarkOverride ? { ...t.nativeDarkOverride } : null,
   darkTheme: { ...t.darkTheme },
   cdnUrls: PRESET_CDN_URLS[key].progress
 }));
@@ -726,6 +771,7 @@ export const ADVENT_PRESETS = buildModulePresets((key, t) => ({
   name: t.name,
   isSpecial: Boolean(t.isSpecial),
   preserveSurface: Boolean(t.preserveSurface),
+  lockDarkSurface: Boolean(t.lockDarkSurface),
   dotColor: t.dotColor,
   accentColor: t.accentColor,
   shimmerColor: t.shimmerColor,
@@ -739,12 +785,13 @@ export const ADVENT_PRESETS = buildModulePresets((key, t) => ({
   dividerColor: t.dividerColor,
   mutedTextColor: t.mutedTextColor,
   subtitleColor: t.subtitleColor,
+  nativeDarkOverride: t.nativeDarkOverride ? { ...t.nativeDarkOverride } : null,
   darkTheme: { ...t.darkTheme },
   cdnUrls: PRESET_CDN_URLS[key].advent
 }));
 
 /* =========================================================================
-   4. ХЕЛПЕРЫ СПЛОШНЫХ HEX-ТОНОВ, РЕЗОЛВА ТЕМЫ И DARK MODE
+   4. ХЕЛПЕРЫ ПОВЕРХНОСТЕЙ, АНТИ-ИНВЕРСИИ И РЕЗОЛВА DARK MODE
    ========================================================================= */
 
 /**
@@ -752,6 +799,74 @@ export const ADVENT_PRESETS = buildModulePresets((key, t) => ({
  */
 export function deriveSolidTintHex(baseHex, tintHex, amount = 0.10) {
   return rgbToHex(lerpColor(hexToRgb(baseHex), hexToRgb(tintHex), amount));
+}
+
+/**
+ * Возвращает inline CSS-заливку поверхности:
+ * - при lockDarkSurface === true (RollXO, Jet4bet) добавляет linear-gradient(#HEX, #HEX),
+ *   удерживая блок тёмным в Gmail Dark Mode вместе с неинвертируемым родительским письмом;
+ * - при lockDarkSurface === false оставляет чистый background-color для синхронной адаптации с письмом.
+ */
+export function surfaceBgStyle(hex, lockDarkSurface = false) {
+  const clean = String(hex || '#1A1A2E').toUpperCase();
+  return lockDarkSurface
+    ? `background-color: ${clean}; background-image: linear-gradient(${clean}, ${clean});`
+    : `background-color: ${clean};`;
+}
+
+/**
+ * Симулирует автоматическое приглушение слишком ярких жёлтых/лаймовых акцентов в Gmail iOS
+ * при инверсии тёмной карточки в светлую (для честного режима Dark в превью генератора).
+ */
+export function adaptAccentForLightBg(hex) {
+  const rgb = hexToRgb(hex);
+  const lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
+  if (lum <= 0.52) return rgbToHex(rgb);
+  const pull = Math.min(0.54, (lum - 0.52) * 1.15);
+  const darkAnchor = [
+    Math.round(rgb[0] * 0.32),
+    Math.round(rgb[1] * 0.32),
+    Math.round(rgb[2] * 0.32)
+  ];
+  return rgbToHex(lerpColor(rgb, darkAnchor, pull));
+}
+
+/**
+ * Синхронизирует демонстрационный текст-обвязку вокруг слота превью при симуляции светлой инверсии Gmail.
+ */
+export function syncPreviewOuterDemoText(outerEl, slotId, isLightInverted) {
+  if (!outerEl) return;
+  const slotEl = slotId ? document.getElementById(slotId) : null;
+
+  outerEl.querySelectorAll('span, p, div').forEach(node => {
+    if (slotEl && (node === slotEl || slotEl.contains(node))) return;
+    const inlineColor = node.style && node.style.color;
+    if (!inlineColor && !node.dataset.ghOrigColor) return;
+
+    if (!node.dataset.ghOrigColor) {
+      node.dataset.ghOrigColor = inlineColor;
+    }
+    const orig = node.dataset.ghOrigColor;
+    const lower = orig.toLowerCase().replace(/\s+/g, '');
+
+    if (!isLightInverted) {
+      node.style.color = orig;
+      return;
+    }
+
+    if (lower === '#ffffff' || lower === '#fff' || lower === 'rgb(255,255,255)') {
+      node.style.color = '#1C1D24';
+    } else if (
+      lower === '#c4c3cb' ||
+      lower === '#afafb5' ||
+      lower === '#b0b1ba' ||
+      lower === 'rgb(196,195,203)' ||
+      lower === 'rgb(175,175,181)' ||
+      lower === 'rgb(176,177,186)'
+    ) {
+      node.style.color = '#555868';
+    }
+  });
 }
 
 /**
@@ -793,8 +908,8 @@ export function inferProjectKeyByBg(presetsMap, cardBgHex, previewBgHex, fallbac
 }
 
 /**
- * Возвращает полную цветовую тему пресета (Light + Dark Mode).
- * Если выбран `festive`, акценты берутся из Festive, а все фоновые/dark-поверхности — из активного `baseProjectKey`.
+ * Возвращает полную цветовую тему пресета (Base + Dark Mode + флаги анти-инверсии).
+ * Если выбран `festive`, акценты берутся из Festive, а поверхности и режим Dark Mode — из `baseProjectKey`.
  */
 export function resolvePresetTheme(presetsMap, presetKey, baseProjectKey, fallbackProjectKey = 'spirit') {
   const safeFallback = PROJECT_PRESET_KEYS.includes(fallbackProjectKey) ? fallbackProjectKey : 'spirit';
@@ -809,6 +924,7 @@ export function resolvePresetTheme(presetsMap, presetKey, baseProjectKey, fallba
   if (!selected.preserveSurface) {
     return {
       ...selected,
+      nativeDarkOverride: selected.nativeDarkOverride ? { ...selected.nativeDarkOverride } : null,
       darkTheme: { ...selected.darkTheme },
       activeKey: validActiveKey,
       baseProjectKey: validActiveKey,
@@ -819,9 +935,16 @@ export function resolvePresetTheme(presetsMap, presetKey, baseProjectKey, fallba
   const festiveTintHex = selected.promoColor || selected.highlightColor || selected.dotColor || '#FFD166';
   const mergedPillBg = deriveSolidTintHex(baseProject.cardBgColor, festiveTintHex, 0.11);
   const mergedDarkPillBg = deriveSolidTintHex(baseProject.darkTheme.cardBgColor, festiveTintHex, 0.11);
+  const mergedNativeOverride = baseProject.nativeDarkOverride
+    ? {
+        ...baseProject.nativeDarkOverride,
+        pillBgColor: deriveSolidTintHex(baseProject.nativeDarkOverride.cardBgColor, festiveTintHex, 0.11)
+      }
+    : null;
 
   return {
     ...selected,
+    lockDarkSurface: Boolean(baseProject.lockDarkSurface),
     cardBgColor: baseProject.cardBgColor,
     previewEmailBg: baseProject.previewEmailBg,
     subBgColor: baseProject.subBgColor,
@@ -830,6 +953,7 @@ export function resolvePresetTheme(presetsMap, presetKey, baseProjectKey, fallba
     mutedTextColor: baseProject.mutedTextColor,
     subtitleColor: baseProject.subtitleColor,
     trackColor: baseProject.trackColor,
+    nativeDarkOverride: mergedNativeOverride,
     darkTheme: {
       ...baseProject.darkTheme,
       pillBgColor: mergedDarkPillBg
@@ -917,11 +1041,6 @@ function ensureGlobalDropdownListeners() {
 
 /**
  * Монтирует кастомное выпадающее меню пресетов (17 брендов в 2 колонки + Festive) в контейнер.
- * @param {Object} config
- * @param {string} config.containerId — ID DOM-контейнера
- * @param {Object} config.presetsMap — BONUS_PRESETS | PROGRESS_PRESETS | ADVENT_PRESETS
- * @param {Function} config.getState — () => ({ presetKey, baseProjectKey, isCustom, accentHex, surfaceHex })
- * @param {Function} config.onSelect — (selectedKey) => void
  */
 export function mountPresetDropdown(config) {
   const rootEl = document.getElementById(config.containerId);
