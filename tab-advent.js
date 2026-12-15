@@ -6,14 +6,15 @@
  *   - Карточка сегодняшнего оффера (бейдж, заголовок, подзаголовок, опциональный промокод)
  *     + структурированный блок условий оффера (до 3 ключевых параметров + текстовая сноска правил)
  * Подтипы (20 FPS, delayCs = 5, все GIF < 100 КБ):
- *   1. spotlight — «Сияние даты» (advent-day-aura-140x140.gif на активной дате + advent-divider-480x2.gif)
+ *   1. spotlight — «Сияние даты» (advent-day-aura-140x140.gif на активной дате + прозрачный advent-divider-480x2.gif)
  *   2. showcase  — «Витрина оффера» (advent-card-200x200.gif вокруг карточки + advent-sparkle-36x36.gif у бейджа)
- *   3. festive   — «Festive» (ненавязчивая праздничная шапка 480×18 со статичным лежащим снегом/гирляндой/кантом
+ *   3. festive   — «Festive» (прозрачная праздничная шапка 480×18 без сжатия на мобильных и без голубой линии
  *                  + праздничная иконка 36×36 у бейджа + зимние акценты ленты дат без падающего снега)
- * Dark Mode:
- *   - Вариант А для Gmail (Web / iOS / Android): сплошные проектные HEX-фоны без linear-gradient лока
- *     на текстовых контейнерах и без сырых rgba(...) для синхронной адаптации с родительским письмом.
- *   - @media (prefers-color-scheme: dark) по зашитой в пресет проекта палитре darkTheme.
+ * Dark Mode & Кросс-клиентская защита:
+ *   - border-collapse: separate !important; на всех таблицах со скруглениями (защита от глобального CSS в Retrobet).
+ *   - Умная поверхность по пресету: при lockDarkSurface = true (RollXO, Jet4bet) удерживает тёмный фон через
+ *     linear-gradient(#hex, #hex); при lockDarkSurface = false (остальные 15 проектов) — сплошные проектные HEX
+ *     без градиентного лока для синхронной адаптации с родительским письмом в Gmail.
  * Экспорт: adventTab (контракт вкладки для index.html)
  */
 
@@ -53,6 +54,9 @@ import {
   PROJECT_PRESET_KEYS,
   ALL_PRESET_KEYS,
   deriveSolidTintHex,
+  surfaceBgStyle,
+  adaptAccentForLightBg,
+  syncPreviewOuterDemoText,
   inferProjectKeyByBg,
   resolvePresetTheme,
   applyPresetCdnUrls,
@@ -198,72 +202,68 @@ function build7BitGradientPalette(stops) {
 }
 
 /**
- * Многополосная 7-битная палитра (128 цветов) для праздничной шапки 480×18:
- *   - индекс 1: точный cardBgRgb (нулевой шов с карточкой оффера)
- *   - 2..33:    cardBgRgb -> приглушённый морозный тон -> искристый белый снег
- *   - 34..81:   cardBgRgb -> borderDarkRgb -> accentRgb -> shimmerRgb
- *   - 82..113:  cardBgRgb -> highlightRgb -> тёплый свет лампочек
- *   - 114..127: cardBgRgb -> хвойная нить гирлянды
+ * Прозрачная многополосная 7-битная палитра (128 цветов) для праздничной шапки 480×18:
+ *   - индекс 0: прозрачный фон (идеально ложится и на тёмную карточку, и на светлую в Gmail iOS)
+ *   - 1..32:    чистый жемчужно-серебристый -> белоснежный тон (без сине-голубого оттенка)
+ *   - 33..80:   насыщенный градиент borderDark -> accent -> shimmer
+ *   - 81..112:  тёплый свет лампочек highlight -> shimmer -> белый
+ *   - 113..127: благородная хвоя нити гирлянды
  */
 function buildFestiveGarland7BitPalette(colors) {
   const palette = new Array(128);
   palette[0] = [0, 0, 0];
-  palette[1] = [colors.cardBgRgb[0], colors.cardBgRgb[1], colors.cardBgRgb[2]];
 
-  const frostMid = lerpColor(colors.cardBgRgb, [138, 182, 228], 0.72);
-  const snowSoft = [216, 232, 250];
+  const pearlEdge = lerpColor([194, 200, 214], colors.shimmerRgb, 0.25);
+  const snowSoft = [232, 236, 245];
   const snowPure = [255, 255, 255];
 
   for (let i = 0; i < 32; i++) {
     const t = i / 31;
     let rgb;
-    if (t <= 0.48) {
-      rgb = lerpColor(colors.cardBgRgb, frostMid, t / 0.48);
-    } else if (t <= 0.82) {
-      rgb = lerpColor(frostMid, snowSoft, (t - 0.48) / 0.34);
+    if (t <= 0.46) {
+      rgb = lerpColor(pearlEdge, snowSoft, t / 0.46);
     } else {
-      rgb = lerpColor(snowSoft, snowPure, (t - 0.82) / 0.18);
+      rgb = lerpColor(snowSoft, snowPure, (t - 0.46) / 0.54);
     }
-    palette[2 + i] = rgb;
+    palette[1 + i] = rgb;
   }
 
-  const darkBlend = lerpColor(colors.cardBgRgb, colors.borderDarkRgb, 0.84);
+  const warmEdge = lerpColor(colors.borderDarkRgb, colors.accentRgb, 0.42);
   const warmBright = lerpColor(colors.accentRgb, colors.shimmerRgb, 0.68);
 
   for (let i = 0; i < 48; i++) {
     const t = i / 47;
     let rgb;
-    if (t <= 0.32) {
-      rgb = lerpColor(colors.cardBgRgb, darkBlend, t / 0.32);
-    } else if (t <= 0.66) {
-      rgb = lerpColor(darkBlend, colors.accentRgb, (t - 0.32) / 0.34);
-    } else if (t <= 0.90) {
-      rgb = lerpColor(colors.accentRgb, warmBright, (t - 0.66) / 0.24);
+    if (t <= 0.34) {
+      rgb = lerpColor(warmEdge, colors.accentRgb, t / 0.34);
+    } else if (t <= 0.76) {
+      rgb = lerpColor(colors.accentRgb, warmBright, (t - 0.34) / 0.42);
     } else {
-      rgb = lerpColor(warmBright, colors.shimmerRgb, (t - 0.90) / 0.10);
+      rgb = lerpColor(warmBright, colors.shimmerRgb, (t - 0.76) / 0.24);
     }
-    palette[34 + i] = rgb;
+    palette[33 + i] = rgb;
   }
 
-  const hiMid = lerpColor(colors.borderDarkRgb, colors.highlightRgb, 0.68);
+  const hiEdge = lerpColor(colors.borderDarkRgb, colors.highlightRgb, 0.50);
   const hiBright = lerpColor(colors.highlightRgb, [255, 252, 244], 0.72);
   for (let i = 0; i < 32; i++) {
     const t = i / 31;
     let rgb;
     if (t <= 0.38) {
-      rgb = lerpColor(colors.cardBgRgb, hiMid, t / 0.38);
+      rgb = lerpColor(hiEdge, colors.highlightRgb, t / 0.38);
     } else if (t <= 0.78) {
-      rgb = lerpColor(hiMid, hiBright, (t - 0.38) / 0.40);
+      rgb = lerpColor(colors.highlightRgb, hiBright, (t - 0.38) / 0.40);
     } else {
       rgb = lerpColor(hiBright, snowPure, (t - 0.78) / 0.22);
     }
-    palette[82 + i] = rgb;
+    palette[81 + i] = rgb;
   }
 
-  const pineCord = lerpColor(colors.cardBgRgb, [56, 128, 92], 0.78);
-  for (let i = 0; i < 14; i++) {
-    const t = i / 13;
-    palette[114 + i] = lerpColor(colors.cardBgRgb, pineCord, t);
+  const pineDeep = [24, 68, 48];
+  const pineLit = [68, 144, 104];
+  for (let i = 0; i < 15; i++) {
+    const t = i / 14;
+    palette[113 + i] = lerpColor(pineDeep, pineLit, t);
   }
 
   return palette;
@@ -271,7 +271,7 @@ function buildFestiveGarland7BitPalette(colors) {
 
 /**
  * 256-цветная прозрачная палитра для праздничных иконок 36×36 (index 0 = прозрачный):
- *   - 1..64:    морозный лёд и чистый снег (для снежинки, ленты и снежных кромок)
+ *   - 1..64:    морозный жемчуг и чистый снег (для снежинки, ленты и снежных кромок)
  *   - 65..144:  фирменный градиент borderDark -> accent -> shimmer -> белый
  *   - 145..204: благородная хвоя (глубокий еловый -> изумрудный -> снежный кончик)
  *   - 205..255: highlight -> золотистый/светлый блик для банта, звезды и огоньков
@@ -280,9 +280,9 @@ function buildFestiveIconPalette(colors) {
   const palette = new Array(256);
   palette[0] = [0, 0, 0];
 
-  const frostEdge = lerpColor(colors.cardBgRgb, [118, 172, 226], 0.78);
-  const frostTint = lerpColor([164, 208, 248], colors.accentRgb, 0.20);
-  const snowSoft = [228, 242, 255];
+  const frostEdge = [164, 186, 214];
+  const frostTint = lerpColor([204, 222, 244], colors.shimmerRgb, 0.22);
+  const snowSoft = [235, 244, 255];
   const snowPure = [255, 255, 255];
 
   for (let i = 0; i < 64; i++) {
@@ -298,7 +298,7 @@ function buildFestiveIconPalette(colors) {
     palette[1 + i] = rgb;
   }
 
-  const darkEdge = lerpColor(colors.cardBgRgb, colors.borderDarkRgb, 0.88);
+  const darkEdge = lerpColor(colors.borderDarkRgb, colors.accentRgb, 0.22);
   for (let i = 0; i < 80; i++) {
     const t = i / 79;
     let rgb;
@@ -459,22 +459,28 @@ function generatePerimeterShimmerGif(width, height, ringX, ringY, colors, anim) 
   return encoder.finish();
 }
 
+/**
+ * Генератор светового разделителя 480×2 с прозрачными краями (Disposal Method 2):
+ * Затухающие края прозрачны (индекс 0), поэтому поверх CSS-линии `<td>` не остаётся тёмной полосы в Gmail iOS.
+ */
 function generateAdventDivider480x2Gif(colors, anim) {
   const W = 480;
   const H = 2;
   const frameCount = anim.frameCount;
-  const subtleLineRgb = lerpColor(colors.cardBgRgb, [255, 255, 255], 0.14);
+  const glowEdgeRgb = lerpColor(colors.borderDarkRgb, colors.accentRgb, 0.55);
   const palette = buildGradientPalette([
-    { pos: 0.00, rgb: subtleLineRgb },
-    { pos: 0.48, rgb: colors.accentRgb },
+    { pos: 0.00, rgb: glowEdgeRgb },
+    { pos: 0.45, rgb: colors.accentRgb },
     { pos: 1.00, rgb: colors.shimmerRgb }
   ]);
 
   const encoder = new PureGifEncoder(W, H, palette, {
     delayCs: ADVENT_FRAME_DELAY_CS,
-    transparent: false
+    transparent: true,
+    transparentIndex: 0
   });
   const pixels = new Uint8Array(W * H);
+  const alphaCutoff = 0.075;
 
   for (let f = 0; f < frameCount; f++) {
     const phase = f / frameCount;
@@ -492,9 +498,14 @@ function generateAdventDivider480x2Gif(colors, anim) {
       }
 
       const centerCore = Math.exp(-(distFromCenter * distFromCenter) / 0.018) * (0.28 + 0.46 * breath);
-      const ambientTaper = Math.max(0, 1 - distFromCenter * 1.85) * 0.12;
-      const val = clamp01(ambientTaper + waveSum * 0.62 + centerCore);
-      const pIdx = 1 + Math.min(254, Math.round(val * 254));
+      const ambientTaper = Math.max(0, 1 - distFromCenter * 2.15) * 0.11;
+      const val = clamp01(ambientTaper + waveSum * 0.64 + centerCore);
+
+      let pIdx = 0;
+      if (val > alphaCutoff) {
+        const norm = clamp01((val - alphaCutoff) / (1 - alphaCutoff));
+        pIdx = 1 + Math.min(254, Math.round(norm * 254));
+      }
       pixels[x] = pIdx;
       pixels[W + x] = pIdx;
     }
@@ -555,10 +566,11 @@ function generateAdventSparkle36Gif(colors, anim) {
 }
 
 /**
- * Генератор праздничной шапки карточки 480×18 (без падающего снега):
- *   - 'lights': статичный лежащий снежный покров сверху + хвойная гирлянда с чётким волновым свечением огоньков
- *   - 'frost':  скульптурные сугробы лежащего снега и морозные кристаллы с контрастным переливом блика
- *   - 'cane':   праздничный диагональный кант с выразительным сатиновым бликом и вспыхивающим кристаллом
+ * Генератор прозрачной праздничной шапки карточки 480×18 (transparentIndex: 0, Disposal Method 2):
+ *   - 'lights': чистая хвойная гирлянда БЕЗ сине-голубой полосы сверху + симметричные относительно центра (x=240)
+ *               лампочки с чётким контуром, которые не сжимаются на мобильных благодаря background-position: center top
+ *   - 'frost':  белоснежно-жемчужная кромка лежащего снега (без голубого оттенка) и мерцающие кристаллы
+ *   - 'cane':   праздничный диагональный кант с бегущим сатиновым бликом и тремя искрами в центре
  */
 function generateAdventFestiveGarland480x18Gif(colors, anim) {
   const W = 480;
@@ -569,14 +581,15 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
   const palette = buildFestiveGarland7BitPalette(colors);
   const encoder = new PureGifEncoder(W, H, palette, {
     delayCs: ADVENT_FRAME_DELAY_CS,
-    transparent: false,
+    transparent: true,
+    transparentIndex: 0,
     colorDepth: 7
   });
 
-  const snowIdx = (v) => (v <= 0.03 ? 1 : (2 + Math.min(31, Math.round(clamp01(v) * 31))));
-  const warmIdx = (v) => (v <= 0.03 ? 1 : (34 + Math.min(47, Math.round(clamp01(v) * 47))));
-  const hiIdx = (v) => (v <= 0.03 ? 1 : (82 + Math.min(31, Math.round(clamp01(v) * 31))));
-  const pineIdx = (v) => (v <= 0.03 ? 1 : (114 + Math.min(13, Math.round(clamp01(v) * 13))));
+  const snowIdx = (v) => (v <= 0.08 ? 0 : (1 + Math.min(31, Math.round(clamp01(v) * 31))));
+  const warmIdx = (v) => (v <= 0.08 ? 0 : (33 + Math.min(47, Math.round(clamp01(v) * 47))));
+  const hiIdx = (v) => (v <= 0.08 ? 0 : (81 + Math.min(31, Math.round(clamp01(v) * 31))));
+  const pineIdx = (v) => (v <= 0.08 ? 0 : (113 + Math.min(14, Math.round(clamp01(v) * 14))));
 
   const snowDepth = new Float32Array(W);
   const wireY = new Float32Array(W);
@@ -584,40 +597,40 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
 
   for (let x = 0; x < W; x++) {
     const nx = x / W;
-    const edgeDist = Math.abs(x - 239.5);
-    const cornerBoost = edgeDist > 184 ? ((edgeDist - 184) / 56) * 1.25 : 0;
+    const edgeDist = Math.abs(x - 240);
+    const cornerBoost = edgeDist > 184 ? ((edgeDist - 184) / 56) * 1.15 : 0;
 
     if (decorMode === 'frost') {
-      snowDepth[x] = 3.2 + 1.05 * Math.cos(nx * Math.PI * 6) + 0.55 * Math.sin(nx * Math.PI * 14 + 0.9) + cornerBoost;
+      snowDepth[x] = 2.9 + 0.95 * Math.cos(nx * Math.PI * 6) + 0.45 * Math.cos(nx * Math.PI * 16) + cornerBoost;
       const cell = (x % 24) - 12;
-      const tooth = Math.max(0, 1 - Math.abs(cell) / 3.4);
-      const major = (x % 48) < 24 ? 2.5 : 1.5;
-      const centerSpire = Math.max(0, 1 - edgeDist / 4.5) * 3.6;
+      const tooth = Math.max(0, 1 - Math.abs(cell) / 3.2);
+      const major = (x % 48) < 24 ? 2.3 : 1.4;
+      const centerSpire = Math.max(0, 1 - edgeDist / 4.2) * 3.4;
       frostNotch[x] = Math.max(tooth * major, centerSpire);
     } else {
-      snowDepth[x] = 2.05 + 0.65 * Math.cos(nx * Math.PI * 8) + 0.35 * Math.cos(nx * Math.PI * 20 + 0.6) + cornerBoost * 0.45;
+      // Симметричные дуги гирлянды с точкой крепления ровно по центру x = 240
       const swagU = ((x % 60) / 60) - 0.5;
-      wireY[x] = 4.6 + (1 - 4 * swagU * swagU) * 5.2;
+      wireY[x] = 2.0 + (1 - 4 * swagU * swagU) * 4.8;
     }
   }
 
   const bulbs = [];
   if (decorMode === 'lights') {
-    for (let bx = 28, idx = 0; bx <= 452; bx += 28, idx++) {
-      const isValley = (bx % 56) === 28;
-      const isCenter = Math.abs(bx - 240) <= 14;
+    for (let bx = 30, idx = 0; bx <= 450; bx += 30, idx++) {
+      const isValley = (bx % 60) === 30;
+      const isCenter = bx === 240;
       bulbs.push({
         x: bx,
-        y: isValley ? 11.4 : (isCenter ? 7.6 : 7.0),
-        coreR: isCenter ? 2.2 : (isValley ? 2.0 : 1.65),
-        haloR: isCenter ? 8.2 : (isValley ? 7.5 : 5.8),
-        kind: idx % 3,
-        phaseShift: (idx / 16) * 0.75 + (idx % 2) * 0.25
+        y: isValley ? 10.0 : (isCenter ? 5.6 : 5.2),
+        coreR: isCenter ? 2.15 : (isValley ? 1.95 : 1.7),
+        haloR: isCenter ? 5.3 : (isValley ? 4.9 : 4.3),
+        kind: idx % 3, // 0: brand accent, 1: warm highlight, 2: pearl white
+        phaseShift: (idx / 15) * 0.75 + (idx % 2) * 0.25
       });
     }
   }
 
-  const frostStars = [44, 92, 140, 188, 240, 292, 340, 388, 436];
+  const frostStars = [48, 96, 144, 192, 240, 288, 336, 384, 432];
   const pixels = new Uint8Array(W * H);
   const warmBuf = new Float32Array(W * H);
   const snowBuf = new Float32Array(W * H);
@@ -626,54 +639,67 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
   for (let f = 0; f < frameCount; f++) {
     const phase = f / frameCount;
     const theta = phase * Math.PI * 2;
-    pixels.fill(1);
+    pixels.fill(0);
 
     if (decorMode === 'lights') {
       warmBuf.fill(0);
       snowBuf.fill(0);
       hiBuf.fill(0);
 
+      // 1. Хвойная нить гирлянды (без какой-либо снежной/голубой линии сверху)
       for (let x = 0; x < W; x++) {
         const wy = wireY[x];
-        const yMin = Math.max(0, Math.floor(wy - 2));
-        const yMax = Math.min(H - 1, Math.ceil(wy + 2));
+        const yMin = Math.max(0, Math.floor(wy - 1.6));
+        const yMax = Math.min(H - 1, Math.ceil(wy + 1.6));
         for (let y = yMin; y <= yMax; y++) {
           const dist = Math.abs(y - wy);
-          if (dist < 1.35) {
-            pixels[y * W + x] = pineIdx((1 - dist / 1.35) * 0.92);
+          if (dist <= 1.2) {
+            pixels[y * W + x] = pineIdx(0.28 + (1 - dist / 1.2) * 0.72);
           }
         }
       }
 
+      // 2. Лампочки и цоколи с аккуратным ореолом на прозрачном фоне
       for (let b = 0; b < bulbs.length; b++) {
         const bulb = bulbs[b];
+        const capY = Math.round(bulb.y - bulb.coreR - 0.8);
+        if (capY >= 0 && capY < H) {
+          pixels[capY * W + bulb.x] = pineIdx(0.85);
+        }
+
         const wave = 0.5 - 0.5 * Math.cos(theta - bulb.phaseShift * Math.PI * 2);
-        const pulse = Math.pow(wave, 1.35);
+        const pulse = Math.pow(wave, 1.3);
         const x0 = Math.max(0, Math.floor(bulb.x - bulb.haloR - 1));
         const x1 = Math.min(W - 1, Math.ceil(bulb.x + bulb.haloR + 1));
         const y0 = Math.max(0, Math.floor(bulb.y - bulb.haloR - 1));
         const y1 = Math.min(H - 1, Math.ceil(bulb.y + bulb.haloR + 1));
-        const invSigma = 1 / (bulb.haloR * bulb.haloR * 0.34);
+        const invSigma = 1 / (bulb.haloR * bulb.haloR * 0.30);
 
         for (let y = y0; y <= y1; y++) {
           const dy = y - bulb.y;
           for (let x = x0; x <= x1; x++) {
-            if (y <= snowDepth[x] + 0.35) continue;
             const dx = x - bulb.x;
             const rSq = dx * dx + dy * dy;
             const r = Math.sqrt(rSq);
             if (r > bulb.haloR) continue;
 
-            let val = Math.exp(-rSq * invSigma) * (0.14 + 0.72 * pulse);
-            if (r <= bulb.coreR + 0.7) {
-              const coreCov = clamp01(1 - Math.max(0, r - (bulb.coreR - 0.5)) / 1.2);
-              val = Math.max(val, coreCov * (0.24 + 0.76 * pulse));
+            let val = 0;
+            if (r <= bulb.coreR + 0.55) {
+              const coreCov = clamp01(1 - Math.max(0, r - (bulb.coreR - 0.45)) / 1.0);
+              val = 0.28 + coreCov * (0.24 + 0.48 * pulse);
+            } else {
+              const haloVal = Math.exp(-rSq * invSigma) * (0.12 + 0.74 * pulse);
+              if (haloVal >= 0.18) {
+                val = haloVal;
+              }
             }
-            const qVal = Math.round(val * 24) / 24;
+
+            if (val <= 0.14) continue;
+            const qVal = Math.round(val * 22) / 22;
             const pIdx = y * W + x;
-            if (bulb.kind === 1) {
+            if (bulb.kind === 2) {
               if (qVal > snowBuf[pIdx]) snowBuf[pIdx] = qVal;
-            } else if (bulb.kind === 2) {
+            } else if (bulb.kind === 1) {
               if (qVal > hiBuf[pIdx]) hiBuf[pIdx] = qVal;
             } else if (qVal > warmBuf[pIdx]) {
               warmBuf[pIdx] = qVal;
@@ -682,34 +708,24 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
         }
       }
 
-      for (let y = 0; y < H; y++) {
-        for (let x = 0; x < W; x++) {
-          const idx = y * W + x;
-          const sd = snowDepth[x];
-
-          if (y <= sd + 0.75) {
-            const edgeAlpha = clamp01((sd + 0.75 - y) / 1.1);
-            const crest = y < 1.3 ? 0.88 : 0.62;
-            pixels[idx] = snowIdx(crest * edgeAlpha);
-            continue;
-          }
-
-          const wv = warmBuf[idx];
-          const sv = snowBuf[idx];
-          const hv = hiBuf[idx];
-          const maxV = Math.max(wv, sv, hv);
-          if (maxV > 0.04) {
-            if (sv >= wv && sv >= hv) {
-              pixels[idx] = snowIdx(sv);
-            } else if (hv >= wv) {
-              pixels[idx] = hiIdx(hv);
-            } else {
-              pixels[idx] = warmIdx(wv);
-            }
+      // 3. Композитинг огоньков поверх хвойной нити
+      for (let i = 0; i < W * H; i++) {
+        const wv = warmBuf[i];
+        const sv = snowBuf[i];
+        const hv = hiBuf[i];
+        const maxV = Math.max(wv, sv, hv);
+        if (maxV > 0.14) {
+          if (sv >= wv && sv >= hv) {
+            pixels[i] = snowIdx(sv);
+          } else if (hv >= wv) {
+            pixels[i] = hiIdx(hv);
+          } else {
+            pixels[i] = warmIdx(wv);
           }
         }
       }
     } else if (decorMode === 'frost') {
+      // Чистый белоснежно-жемчужный лежащий снег без сине-голубого оттенка
       for (let x = 0; x < W; x++) {
         const nx = x / (W - 1);
         const distCenter = Math.abs(nx - 0.5);
@@ -726,24 +742,28 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
 
         for (let y = 0; y < H; y++) {
           const idx = y * W + x;
-          if (y <= baseSnowH + 0.7) {
-            const cov = clamp01((baseSnowH + 0.7 - y) / 1.05);
-            const baseTone = y < 1.6 ? 0.68 : 0.44;
-            const val = clamp01((baseTone + shimmerBeam * 0.34) * cov);
-            pixels[idx] = snowIdx(Math.round(val * 24) / 24);
-          } else if (y <= totalIceH + 0.65) {
-            const icicleCov = clamp01((totalIceH + 0.65 - y) / 1.15);
-            const val = clamp01((0.28 + shimmerBeam * 0.66) * icicleCov);
-            pixels[idx] = shimmerBeam > 0.45 && frostNotch[x] > 2.0
-              ? warmIdx(Math.round(val * 22) / 22)
-              : snowIdx(Math.round(val * 22) / 22);
+          if (y <= baseSnowH + 0.45) {
+            const cov = clamp01((baseSnowH + 0.45 - y) / 0.95);
+            if (cov >= 0.25) {
+              const baseTone = y < 1.5 ? 0.76 : 0.50;
+              const val = clamp01((baseTone + shimmerBeam * 0.24) * cov);
+              pixels[idx] = snowIdx(Math.round(val * 22) / 22);
+            }
+          } else if (y <= totalIceH + 0.45) {
+            const icicleCov = clamp01((totalIceH + 0.45 - y) / 1.0);
+            if (icicleCov >= 0.28) {
+              const val = clamp01((0.34 + shimmerBeam * 0.62) * icicleCov);
+              pixels[idx] = shimmerBeam > 0.48 && frostNotch[x] > 2.0
+                ? warmIdx(Math.round(val * 20) / 20)
+                : snowIdx(Math.round(val * 20) / 20);
+            }
           }
         }
       }
 
       for (let s = 0; s < frostStars.length; s++) {
         const sx = frostStars[s];
-        const sy = s === 4 ? 11.2 : (s % 2 === 0 ? 10.6 : 9.4);
+        const sy = s === 4 ? 11.2 : (s % 2 === 0 ? 10.4 : 9.4);
         const distCenter = Math.abs((sx / (W - 1)) - 0.5);
         const rawPulse = 0.5 - 0.5 * Math.cos(theta - distCenter * Math.PI * 3.4);
         const pulse = Math.pow(rawPulse, 1.4);
@@ -756,16 +776,17 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
 
         for (let y = y0; y <= y1; y++) {
           for (let x = x0; x <= x1; x++) {
-            if (y <= snowDepth[x] + 0.25) continue;
+            if (y <= snowDepth[x] + 0.3) continue;
             const st = fourPointStarField(x, y, sx, sy, rScale, rScale);
-            if (st > 0.04) {
-              const norm = clamp01((st / 0.50) * (0.22 + 0.78 * pulse));
-              pixels[y * W + x] = s === 4 || s % 2 === 1 ? warmIdx(norm) : snowIdx(norm);
+            if (st > 0.08) {
+              const norm = clamp01((st / 0.50) * (0.28 + 0.72 * pulse));
+              pixels[y * W + x] = (s === 4 || s % 2 === 1) ? warmIdx(norm) : snowIdx(norm);
             }
           }
         }
       }
     } else {
+      // 'cane': праздничный диагональный кант сверху + прозрачный фон под ним
       const breath = 0.5 - 0.5 * Math.cos(theta);
 
       for (let x = 0; x < W; x++) {
@@ -779,46 +800,38 @@ function generateAdventFestiveGarland480x18Gif(colors, anim) {
           sheen += Math.exp(-(diff * diff) / 0.008) * env;
         }
 
-        for (let y = 0; y < 6; y++) {
-          const satinCyl = 0.72 + 0.28 * Math.sin(((y + 0.6) / 6) * Math.PI);
+        for (let y = 0; y < 5; y++) {
+          const satinCyl = 0.74 + 0.26 * Math.sin(((y + 0.6) / 5) * Math.PI);
           const u = ((x + y * 1.5) % 20) / 20;
           const idx = y * W + x;
 
-          if (u < 0.36) {
-            const edgeSoft = Math.min(u / 0.06, (0.36 - u) / 0.06, 1);
-            const v = clamp01((0.46 + 0.52 * sheen) * satinCyl * (0.55 + 0.45 * edgeSoft));
-            pixels[idx] = snowIdx(Math.round(v * 24) / 24);
-          } else if (u >= 0.44 && u < 0.86) {
-            const edgeSoft = Math.min((u - 0.44) / 0.06, (0.86 - u) / 0.06, 1);
-            const v = clamp01((0.36 + 0.60 * sheen) * satinCyl * (0.48 + 0.52 * edgeSoft));
-            pixels[idx] = warmIdx(Math.round(v * 24) / 24);
+          if (u < 0.38) {
+            const edgeSoft = Math.min(u / 0.06, (0.38 - u) / 0.06, 1);
+            const v = clamp01((0.50 + 0.48 * sheen) * satinCyl * (0.58 + 0.42 * edgeSoft));
+            pixels[idx] = snowIdx(Math.round(v * 22) / 22);
           } else {
-            pixels[idx] = warmIdx(0.18 + 0.24 * sheen);
+            const edgeSoft = Math.min(Math.max(0, u - 0.38) / 0.06, (1.0 - u) / 0.06, 1);
+            const v = clamp01((0.38 + 0.58 * sheen) * satinCyl * (0.48 + 0.52 * edgeSoft));
+            pixels[idx] = warmIdx(Math.round(v * 22) / 22);
           }
         }
 
-        pixels[6 * W + x] = warmIdx(clamp01(0.24 + 0.68 * sheen));
-        for (let y = 7; y <= 11; y++) {
-          const fade = (1 - (y - 6) / 6) * (0.12 + 0.32 * sheen);
-          if (fade > 0.04) {
-            pixels[y * W + x] = warmIdx(Math.round(fade * 20) / 20);
-          }
-        }
+        pixels[5 * W + x] = warmIdx(clamp01(0.28 + 0.68 * sheen));
       }
 
       const ornaments = [
-        { x: 214, y: 11.0, r: 3.4, warm: false },
+        { x: 216, y: 11.0, r: 3.5, warm: false },
         { x: 240, y: 11.5, r: 5.0, warm: true },
-        { x: 266, y: 11.0, r: 3.4, warm: false }
+        { x: 264, y: 11.0, r: 3.5, warm: false }
       ];
       for (let o = 0; o < ornaments.length; o++) {
         const orn = ornaments[o];
         const rNow = orn.r * (0.65 + 0.35 * breath);
-        for (let y = 7; y < H; y++) {
+        for (let y = 6; y < H; y++) {
           for (let x = orn.x - 6; x <= orn.x + 6; x++) {
             const st = fourPointStarField(x, y, orn.x, orn.y, rNow, rNow);
-            if (st > 0.04) {
-              const norm = clamp01((st / 0.50) * (0.30 + 0.70 * breath));
+            if (st > 0.08) {
+              const norm = clamp01((st / 0.50) * (0.32 + 0.68 * breath));
               pixels[y * W + x] = orn.warm ? hiIdx(norm) : snowIdx(norm);
             }
           }
@@ -1135,7 +1148,6 @@ function generateAdventFestiveIcon36Gif(colors, anim) {
 
   return encoder.finish();
 }
-
 /* =========================================================================
    2. ДАТЫ ЛЕНТЫ КАЛЕНДАРЯ (-2..-1..0..+1..+2 ИЛИ -1..0..+1)
    ========================================================================= */
@@ -1283,7 +1295,6 @@ function loadAdventState() {
     const rawCardBg = sanitizeHex(saved.cardBgColor, '#1A1A2E');
     const rawEmailBg = sanitizeHex(saved.previewEmailBg, '#1B1B33');
 
-    // Мягкая миграция старого ключа 'n1' (#20202A -> N1Bet) и удалённых демо-пресетов
     const migratedSavedKey = (saved.presetKey === 'n1' && !saved.baseProjectKey && rawCardBg === '#20202A')
       ? 'n1bet'
       : saved.presetKey;
@@ -1321,7 +1332,6 @@ function loadAdventState() {
       stateAdvent.borderDarkColor = sanitizeHex(saved.borderDarkColor, resolved.borderDarkColor);
       stateAdvent.offerTitleColor = sanitizeHex(saved.offerTitleColor, resolved.offerTitleColor);
       stateAdvent.highlightColor = sanitizeHex(saved.highlightColor, resolved.highlightColor);
-      // Фон карточки всегда наследует поверхность выбранного проекта (нередактируемое поле)
       stateAdvent.cardBgColor = resolved.cardBgColor;
       stateAdvent.previewEmailBg = rawCardBg === '#20202A' ? resolved.previewEmailBg : rawEmailBg;
     }
@@ -1341,7 +1351,7 @@ function loadAdventState() {
 }
 
 /* =========================================================================
-   4. ПАЛИТРА БЛОКА (BASE + DARK THEME ПРОЕКТА) И СБОРКА EMAIL HTML
+   4. ПАЛИТРА БЛОКА (BASE + DARK MODE) И СБОРКА ТАБЛИЧНОГО EMAIL HTML
    ========================================================================= */
 
 function getFestiveIconAlt(iconKind) {
@@ -1360,54 +1370,88 @@ function buildSingleAdventSurfacePalette(params) {
     mutedHex,
     subtitleHex,
     titleHex,
-    accentHex,
+    rawAccentHex,
+    textAccentHex,
     highlightHex,
-    isCustomHighlight
+    isCustomHighlight,
+    isLightSurface
   } = params;
 
   const bgRgb = hexToRgb(bgHex);
-  const accentRgb = hexToRgb(accentHex);
+  const rawAccentRgb = hexToRgb(rawAccentHex);
+  const textAccentRgb = hexToRgb(textAccentHex);
   const mutedRgb = hexToRgb(mutedHex);
   const dividerRgb = hexToRgb(dividerHex);
 
-  const frostTintRgb = lerpColor(accentRgb, [214, 234, 255], 0.30);
-  const frostBadgeTintRgb = lerpColor(accentRgb, [218, 236, 255], 0.34);
+  const frostTintRgb = lerpColor(rawAccentRgb, [224, 236, 250], 0.30);
+  const frostBadgeTintRgb = lerpColor(textAccentRgb, [224, 236, 250], 0.32);
+
+  const pastBgHex = isLightSurface
+    ? rgbToHex(lerpColor(bgRgb, [246, 247, 251], 0.45))
+    : rgbToHex(lerpColor(bgRgb, [10, 11, 16], 0.34));
+  const futureBgHex = isLightSurface
+    ? rgbToHex(lerpColor(bgRgb, [250, 251, 254], 0.62))
+    : rgbToHex(lerpColor(bgRgb, [7, 8, 12], 0.48));
+
+  const pastNumHex = isLightSurface
+    ? rgbToHex(lerpColor(mutedRgb, [138, 142, 158], 0.35))
+    : rgbToHex(lerpColor(mutedRgb, bgRgb, 0.16));
+  const pastSubHex = isLightSurface
+    ? rgbToHex(lerpColor(mutedRgb, [158, 162, 176], 0.45))
+    : rgbToHex(lerpColor(mutedRgb, bgRgb, 0.36));
+  const futureNumHex = isLightSurface
+    ? rgbToHex(lerpColor(mutedRgb, [172, 176, 190], 0.55))
+    : rgbToHex(lerpColor(mutedRgb, bgRgb, 0.40));
+  const futureSubHex = isLightSurface
+    ? rgbToHex(lerpColor(mutedRgb, [178, 182, 195], 0.60))
+    : rgbToHex(lerpColor(mutedRgb, bgRgb, 0.50));
 
   return {
-    accentHex,
+    accentHex: rawAccentHex,
+    textAccentHex,
     bgHex,
     titleHex,
     highlightHex,
     dividerHex,
     mutedHex,
     subtitleHex,
-    subBgHex: deriveSolidTintHex(rawSubHex, accentHex, 0.05),
-    pastBgHex: rgbToHex(lerpColor(bgRgb, [10, 11, 16], 0.34)),
+    subBgHex: deriveSolidTintHex(rawSubHex, rawAccentHex, 0.05),
+    pastBgHex,
     pastBorderHex: rgbToHex(lerpColor(bgRgb, dividerRgb, 0.72)),
-    pastCheckHex: rgbToHex(lerpColor(accentRgb, mutedRgb, 0.55)),
-    pastNumHex: rgbToHex(lerpColor(mutedRgb, bgRgb, 0.16)),
-    pastSubHex: rgbToHex(lerpColor(mutedRgb, bgRgb, 0.36)),
-    todayBgHex: deriveSolidTintHex(bgHex, accentHex, 0.14),
-    futureBgHex: rgbToHex(lerpColor(bgRgb, [7, 8, 12], 0.48)),
+    pastCheckHex: rgbToHex(lerpColor(textAccentRgb, mutedRgb, 0.55)),
+    pastNumHex,
+    pastSubHex,
+    todayBgHex: deriveSolidTintHex(bgHex, rawAccentHex, isLightSurface ? 0.12 : 0.14),
+    futureBgHex,
     futureBorderHex: rgbToHex(lerpColor(bgRgb, dividerRgb, 0.62)),
-    futureNumHex: rgbToHex(lerpColor(mutedRgb, bgRgb, 0.40)),
-    futureSubHex: rgbToHex(lerpColor(mutedRgb, bgRgb, 0.50)),
-    frostEdgeHex: rgbToHex(lerpColor([198, 224, 252], accentRgb, 0.16)),
-    frostMutedBorderHex: rgbToHex(lerpColor(bgRgb, [186, 218, 252], 0.22)),
-    frostFutureBorderHex: rgbToHex(lerpColor(bgRgb, [176, 210, 248], 0.20)),
-    frostTextMutedHex: rgbToHex(lerpColor(mutedRgb, [168, 204, 244], 0.28)),
-    frostAccentHex: rgbToHex(lerpColor([190, 220, 252], accentRgb, 0.42)),
-    cardStaticBorder: deriveSolidTintHex(bgHex, accentHex, 0.50),
+    futureNumHex,
+    futureSubHex,
+    frostEdgeHex: rgbToHex(lerpColor([222, 232, 246], rawAccentRgb, 0.14)),
+    frostMutedBorderHex: isLightSurface
+      ? rgbToHex(lerpColor(bgRgb, dividerRgb, 0.78))
+      : rgbToHex(lerpColor(bgRgb, [202, 220, 244], 0.22)),
+    frostFutureBorderHex: isLightSurface
+      ? rgbToHex(lerpColor(bgRgb, dividerRgb, 0.68))
+      : rgbToHex(lerpColor(bgRgb, [192, 212, 238], 0.20)),
+    frostTextMutedHex: isLightSurface
+      ? rgbToHex(lerpColor(mutedRgb, [110, 126, 152], 0.35))
+      : rgbToHex(lerpColor(mutedRgb, [188, 212, 240], 0.26)),
+    frostAccentHex: isLightSurface
+      ? adaptAccentForLightBg(rgbToHex(lerpColor([150, 176, 212], textAccentRgb, 0.55)))
+      : rgbToHex(lerpColor([206, 224, 246], rawAccentRgb, 0.42)),
+    cardStaticBorder: deriveSolidTintHex(bgHex, rawAccentHex, 0.50),
     festiveCardBorder: rgbToHex(lerpColor(bgRgb, frostTintRgb, 0.52)),
-    festiveBadgeBg: deriveSolidTintHex(bgHex, accentHex, 0.12),
+    festiveBadgeBg: deriveSolidTintHex(bgHex, rawAccentHex, 0.12),
     festiveBadgeBorder: rgbToHex(lerpColor(bgRgb, frostBadgeTintRgb, 0.42)),
-    festiveRuleColor: rgbToHex(lerpColor(bgRgb, [202, 224, 250], 0.20)),
+    festiveRuleColor: isLightSurface
+      ? rgbToHex(lerpColor(bgRgb, dividerRgb, 0.80))
+      : rgbToHex(lerpColor(bgRgb, [214, 228, 246], 0.20)),
     promoPillBg: isCustomHighlight
       ? deriveSolidTintHex(bgHex, highlightHex, 0.11)
       : (presetPillHex || deriveSolidTintHex(bgHex, highlightHex, 0.11)).toUpperCase(),
-    promoPillBorder: deriveSolidTintHex(bgHex, highlightHex, 0.58),
-    glowShadow: rgbaString(accentRgb, 0.22),
-    glowShadowStrong: rgbaString(accentRgb, 0.30)
+    promoPillBorder: deriveSolidTintHex(bgHex, highlightHex, 0.56),
+    glowShadow: rgbaString(rawAccentRgb, 0.22),
+    glowShadowStrong: rgbaString(rawAccentRgb, 0.30)
   };
 }
 
@@ -1418,6 +1462,7 @@ function computeAdventColorTokens() {
   const userTitleHex = stateAdvent.offerTitleColor.toUpperCase();
   const isCustomHighlight = highlightHex !== resolved.highlightColor.toUpperCase();
   const isDefaultTitle = userTitleHex === resolved.offerTitleColor.toUpperCase();
+  const lockSurface = Boolean(resolved.lockDarkSurface);
 
   const baseBgHex = resolved.cardBgColor.toUpperCase();
   const basePalette = buildSingleAdventSurfacePalette({
@@ -1428,64 +1473,101 @@ function computeAdventColorTokens() {
     mutedHex: (resolved.mutedTextColor || '#8E91A6').toUpperCase(),
     subtitleHex: (resolved.subtitleColor || '#C2C4D2').toUpperCase(),
     titleHex: userTitleHex,
-    accentHex,
+    rawAccentHex: accentHex,
+    textAccentHex: accentHex,
     highlightHex,
-    isCustomHighlight
+    isCustomHighlight,
+    isLightSurface: false
   });
 
+  // Нативный @media override для Apple Mail — только для шаблонов, где он задан в самом письме (SlotLounge)
+  let nativeDark = null;
+  if (resolved.nativeDarkOverride) {
+    const nd = resolved.nativeDarkOverride;
+    const ndBg = (nd.cardBgColor || baseBgHex).toUpperCase();
+    nativeDark = buildSingleAdventSurfacePalette({
+      bgHex: ndBg,
+      rawSubHex: (nd.subBgColor || ndBg).toUpperCase(),
+      presetPillHex: nd.pillBgColor,
+      dividerHex: (nd.dividerColor || basePalette.dividerHex).toUpperCase(),
+      mutedHex: (nd.mutedTextColor || basePalette.mutedHex).toUpperCase(),
+      subtitleHex: (nd.subtitleColor || basePalette.subtitleHex).toUpperCase(),
+      titleHex: isDefaultTitle ? (nd.mainTextColor || '#FFFFFF').toUpperCase() : userTitleHex,
+      rawAccentHex: accentHex,
+      textAccentHex: accentHex,
+      highlightHex,
+      isCustomHighlight,
+      isLightSurface: false
+    });
+    nativeDark.cardClass = nd.cardClass ? String(nd.cardClass).trim() : '';
+  }
+
+  // Палитра для кнопки «Dark» в превью: симуляция реального поведения в мобильном Gmail
   const dt = resolved.darkTheme || {};
-  const darkBgHex = (dt.cardBgColor || baseBgHex).toUpperCase();
-  const darkPalette = buildSingleAdventSurfacePalette({
-    bgHex: darkBgHex,
-    rawSubHex: (dt.subBgColor || darkBgHex).toUpperCase(),
+  const isLightInv = Boolean(dt.isLightInverted) && !lockSurface;
+  const pvBgHex = (dt.cardBgColor || baseBgHex).toUpperCase();
+  const pvHighlightHex = isLightInv ? adaptAccentForLightBg(highlightHex) : highlightHex;
+  const pvTextAccentHex = isLightInv ? adaptAccentForLightBg(accentHex) : accentHex;
+  const pvTitleHex = isLightInv
+    ? (isDefaultTitle ? (dt.mainTextColor || '#1C1D24').toUpperCase() : adaptAccentForLightBg(userTitleHex))
+    : userTitleHex;
+
+  const previewDarkPalette = buildSingleAdventSurfacePalette({
+    bgHex: pvBgHex,
+    rawSubHex: (dt.subBgColor || pvBgHex).toUpperCase(),
     presetPillHex: dt.pillBgColor,
     dividerHex: (dt.dividerColor || basePalette.dividerHex).toUpperCase(),
     mutedHex: (dt.mutedTextColor || basePalette.mutedHex).toUpperCase(),
     subtitleHex: (dt.subtitleColor || basePalette.subtitleHex).toUpperCase(),
-    titleHex: isDefaultTitle ? (dt.mainTextColor || '#FFFFFF').toUpperCase() : userTitleHex,
-    accentHex,
-    highlightHex,
-    isCustomHighlight
+    titleHex: pvTitleHex,
+    rawAccentHex: accentHex,
+    textAccentHex: pvTextAccentHex,
+    highlightHex: pvHighlightHex,
+    isCustomHighlight,
+    isLightSurface: isLightInv
   });
 
-  darkPalette.emailBg = (dt.emailBg || resolved.previewEmailBg).toUpperCase();
-  darkPalette.cardClass = dt.cardClass ? String(dt.cardClass).trim() : '';
+  previewDarkPalette.isLightInverted = isLightInv;
+  previewDarkPalette.emailBg = (dt.emailBg || resolved.previewEmailBg).toUpperCase();
 
   return {
     resolved,
+    lockSurface,
     base: basePalette,
-    dark: darkPalette
+    nativeDark,
+    previewDark: previewDarkPalette
   };
 }
 
-function buildAdventDarkMediaStyle(darkPalette) {
+function buildAdventNativeDarkStyle(nativeDark) {
+  if (!nativeDark) return '';
   const isFestive = stateAdvent.subtype === 'festive';
   const hasDateSnow = isFestive && stateAdvent.festiveSnow === 'on';
-  const darkPastBorder = hasDateSnow ? darkPalette.frostMutedBorderHex : darkPalette.pastBorderHex;
-  const darkFutureBorder = hasDateSnow ? darkPalette.frostFutureBorderHex : darkPalette.futureBorderHex;
+  const darkPastBorder = hasDateSnow ? nativeDark.frostMutedBorderHex : nativeDark.pastBorderHex;
+  const darkFutureBorder = hasDateSnow ? nativeDark.frostFutureBorderHex : nativeDark.futureBorderHex;
 
   const festiveRules = isFestive
-    ? `\n    .gh-adv-fbadge { background-color: ${darkPalette.festiveBadgeBg} !important; border-color: ${darkPalette.festiveBadgeBorder} !important; }\n    .gh-adv-frule { background-color: ${darkPalette.festiveRuleColor} !important; }`
+    ? `\n    .gh-adv-fbadge { background-color: ${nativeDark.festiveBadgeBg} !important; border-color: ${nativeDark.festiveBadgeBorder} !important; }\n    .gh-adv-frule { background-color: ${nativeDark.festiveRuleColor} !important; }`
     : '';
 
   return `<style>
   @media (prefers-color-scheme: dark) {
-    .gh-adv-surf { background-color: ${darkPalette.bgHex} !important; }
-    .gh-adv-sub { background-color: ${darkPalette.subBgHex} !important; }
-    .gh-adv-past { background-color: ${darkPalette.pastBgHex} !important; border-color: ${darkPastBorder} !important; }
-    .gh-adv-today { background-color: ${darkPalette.todayBgHex} !important; }
-    .gh-adv-future { background-color: ${darkPalette.futureBgHex} !important; border-color: ${darkFutureBorder} !important; }
-    .gh-adv-pill { background-color: ${darkPalette.promoPillBg} !important; }
-    .gh-adv-div { background-color: ${darkPalette.dividerHex} !important; }
-    .gh-adv-bdr { border-color: ${darkPalette.dividerHex} !important; }
-    .gh-adv-title { color: ${darkPalette.titleHex} !important; }
-    .gh-adv-copy { color: ${darkPalette.subtitleHex} !important; }
-    .gh-adv-muted { color: ${darkPalette.mutedHex} !important; }${festiveRules}
+    .gh-adv-surf { background-color: ${nativeDark.bgHex} !important; }
+    .gh-adv-sub { background-color: ${nativeDark.subBgHex} !important; }
+    .gh-adv-past { background-color: ${nativeDark.pastBgHex} !important; border-color: ${darkPastBorder} !important; }
+    .gh-adv-today { background-color: ${nativeDark.todayBgHex} !important; }
+    .gh-adv-future { background-color: ${nativeDark.futureBgHex} !important; border-color: ${darkFutureBorder} !important; }
+    .gh-adv-pill { background-color: ${nativeDark.promoPillBg} !important; }
+    .gh-adv-div { background-color: ${nativeDark.dividerHex} !important; }
+    .gh-adv-bdr { border-color: ${nativeDark.dividerHex} !important; }
+    .gh-adv-title { color: ${nativeDark.titleHex} !important; }
+    .gh-adv-copy { color: ${nativeDark.subtitleHex} !important; }
+    .gh-adv-muted { color: ${nativeDark.mutedHex} !important; }${festiveRules}
   }
 </style>`;
 }
 
-function buildTimelineStripHtml(forPreview, paletteTokens) {
+function buildTimelineStripHtml(forPreview, paletteTokens, lockSurface, hasNativeDark) {
   const days = buildAdventDaysList();
   const is3Days = stateAdvent.daysWindow === 3;
   const sideWidthPct = is3Days ? 31 : 18;
@@ -1506,12 +1588,22 @@ function buildTimelineStripHtml(forPreview, paletteTokens) {
     ? (hasDateSnow ? paletteTokens.frostTextMutedHex : paletteTokens.futureSubHex)
     : paletteTokens.futureSubHex;
 
+  const pastBgCss = surfaceBgStyle(paletteTokens.pastBgHex, lockSurface);
+  const todayBgCss = surfaceBgStyle(paletteTokens.todayBgHex, lockSurface);
+  const futureBgCss = surfaceBgStyle(paletteTokens.futureBgHex, lockSurface);
+
+  const pastClsAttr = hasNativeDark ? ' class="gh-adv-past"' : '';
+  const todayClsAttr = hasNativeDark ? ' class="gh-adv-today"' : '';
+  const futureClsAttr = hasNativeDark ? ' class="gh-adv-future"' : '';
+  const mutedClsAttr = hasNativeDark ? ' class="gh-adv-muted"' : '';
+  const titleClsAttr = hasNativeDark ? ' class="gh-adv-title"' : '';
+
   const cellsHtml = days.map(item => {
     const subLinePast = item.subText
       ? `\n                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.15; color: ${paletteTokens.pastSubHex}; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px;">${item.subText}</div>`
       : '';
     const subLineToday = item.subText
-      ? `\n                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1.15; color: ${paletteTokens.accentHex}; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; margin-top: 2px;">${item.subText}</div>`
+      ? `\n                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1.15; color: ${paletteTokens.textAccentHex}; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; margin-top: 2px;">${item.subText}</div>`
       : '';
     const subLineFuture = item.subText
       ? `\n                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.15; color: ${paletteTokens.futureSubHex}; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px;">${item.subText}</div>`
@@ -1519,11 +1611,11 @@ function buildTimelineStripHtml(forPreview, paletteTokens) {
 
     if (item.statusKind === 'past') {
       return `          <td width="${sideWidthPct}%" valign="middle" style="width: ${sideWidthPct}%; padding: 0 3px; vertical-align: middle;">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate !important; border-spacing: 0;">
               <tr>
-                <td class="gh-adv-past" align="center" bgcolor="${paletteTokens.pastBgHex}" style="padding: 7px 2px; background-color: ${paletteTokens.pastBgHex}; border: 1px solid ${pastBorderColor}; border-radius: 10px;">
+                <td${pastClsAttr} align="center" bgcolor="${paletteTokens.pastBgHex}" style="padding: 7px 2px; ${pastBgCss} border: 1px solid ${pastBorderColor}; border-radius: 10px;">
                   <div style="font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1; color: ${paletteTokens.pastCheckHex}; font-weight: 700; margin-bottom: 3px;">&#10003;</div>
-                  <div class="gh-adv-muted" style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '15px' : '13px'}; line-height: 1.15; color: ${paletteTokens.pastNumHex}; font-weight: 700;">${item.mainText}</div>${subLinePast}
+                  <div${mutedClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '15px' : '13px'}; line-height: 1.15; color: ${paletteTokens.pastNumHex}; font-weight: 700;">${item.mainText}</div>${subLinePast}
                 </td>
               </tr>
             </table>
@@ -1533,12 +1625,12 @@ function buildTimelineStripHtml(forPreview, paletteTokens) {
     if (item.statusKind === 'today') {
       if (isSpotlight) {
         return `          <td width="${todayWidthPct}%" valign="middle" style="width: ${todayWidthPct}%; padding: 0 4px; vertical-align: middle;">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate !important; border-spacing: 0;">
               <tr>
                 <td align="center" bgcolor="${paletteTokens.accentHex}" background="${dayAuraUrl}" style="padding: ${pad}px; border-radius: 12px; background-color: ${paletteTokens.accentHex}; background-image: url('${dayAuraUrl}'); background-size: 100% 100%; background-position: center; background-repeat: no-repeat; box-shadow: 0 0 18px ${paletteTokens.glowShadowStrong};">
-                  <div class="gh-adv-today" style="background-color: ${paletteTokens.todayBgHex}; border-radius: ${todayInnerRadius}px; padding: 9px 4px;">
-                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.1; color: ${paletteTokens.accentHex}; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 3px;">${item.todayBadgeText}</div>
-                    <div class="gh-adv-title" style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '21px' : '17px'}; line-height: 1.1; color: ${paletteTokens.titleHex}; font-weight: 900;">${item.mainText}</div>${subLineToday}
+                  <div${todayClsAttr} style="${todayBgCss} border-radius: ${todayInnerRadius}px; padding: 9px 4px;">
+                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.1; color: ${paletteTokens.textAccentHex}; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 3px;">${item.todayBadgeText}</div>
+                    <div${titleClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '21px' : '17px'}; line-height: 1.1; color: ${paletteTokens.titleHex}; font-weight: 900;">${item.mainText}</div>${subLineToday}
                   </div>
                 </td>
               </tr>
@@ -1548,13 +1640,13 @@ function buildTimelineStripHtml(forPreview, paletteTokens) {
 
       if (isFestive && hasDateSnow) {
         return `          <td width="${todayWidthPct}%" valign="middle" style="width: ${todayWidthPct}%; padding: 0 4px; vertical-align: middle;">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate !important; border-spacing: 0;">
               <tr>
-                <td class="gh-adv-today" align="center" bgcolor="${paletteTokens.todayBgHex}" style="padding: 0; background-color: ${paletteTokens.todayBgHex}; border: 1.5px solid ${paletteTokens.accentHex}; border-radius: 12px; box-shadow: 0 0 16px ${paletteTokens.glowShadow}; overflow: hidden;">
-                  <div style="height: 3px; font-size: 0; line-height: 0; background-color: #EEF6FF; background-image: linear-gradient(90deg, ${paletteTokens.frostEdgeHex}, #FFFFFF, ${paletteTokens.frostEdgeHex}); border-radius: 10px 10px 0 0;">&nbsp;</div>
+                <td${todayClsAttr} align="center" bgcolor="${paletteTokens.todayBgHex}" style="padding: 0; ${todayBgCss} border: 1.5px solid ${paletteTokens.accentHex}; border-radius: 12px; box-shadow: 0 0 16px ${paletteTokens.glowShadow}; overflow: hidden;">
+                  <div style="height: 3px; font-size: 0; line-height: 0; background-color: #F4F7FC; background-image: linear-gradient(90deg, ${paletteTokens.frostEdgeHex}, #FFFFFF, ${paletteTokens.frostEdgeHex}); border-radius: 10px 10px 0 0;">&nbsp;</div>
                   <div style="padding: 8px 4px 10px 4px;">
-                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.1; color: ${paletteTokens.accentHex}; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 3px;">${item.todayBadgeText}</div>
-                    <div class="gh-adv-title" style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '21px' : '17px'}; line-height: 1.1; color: ${paletteTokens.titleHex}; font-weight: 900;">${item.mainText}</div>${subLineToday}
+                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.1; color: ${paletteTokens.textAccentHex}; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 3px;">${item.todayBadgeText}</div>
+                    <div${titleClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '21px' : '17px'}; line-height: 1.1; color: ${paletteTokens.titleHex}; font-weight: 900;">${item.mainText}</div>${subLineToday}
                   </div>
                 </td>
               </tr>
@@ -1563,11 +1655,11 @@ function buildTimelineStripHtml(forPreview, paletteTokens) {
       }
 
       return `          <td width="${todayWidthPct}%" valign="middle" style="width: ${todayWidthPct}%; padding: 0 4px; vertical-align: middle;">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate !important; border-spacing: 0;">
               <tr>
-                <td class="gh-adv-today" align="center" bgcolor="${paletteTokens.todayBgHex}" style="padding: 10px 4px; background-color: ${paletteTokens.todayBgHex}; border: ${isFestive ? '1.5px' : '2px'} solid ${paletteTokens.accentHex}; border-radius: 12px; box-shadow: 0 0 16px ${paletteTokens.glowShadow};">
-                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.1; color: ${paletteTokens.accentHex}; font-weight: 800; text-transform: uppercase; letter-spacing: ${isFestive ? '0.8px' : '1px'}; margin-bottom: 3px;">${item.todayBadgeText}</div>
-                  <div class="gh-adv-title" style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '21px' : '17px'}; line-height: 1.1; color: ${paletteTokens.titleHex}; font-weight: 900;">${item.mainText}</div>${subLineToday}
+                <td${todayClsAttr} align="center" bgcolor="${paletteTokens.todayBgHex}" style="padding: 10px 4px; ${todayBgCss} border: ${isFestive ? '1.5px' : '2px'} solid ${paletteTokens.accentHex}; border-radius: 12px; box-shadow: 0 0 16px ${paletteTokens.glowShadow};">
+                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.1; color: ${paletteTokens.textAccentHex}; font-weight: 800; text-transform: uppercase; letter-spacing: ${isFestive ? '0.8px' : '1px'}; margin-bottom: 3px;">${item.todayBadgeText}</div>
+                  <div${titleClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '21px' : '17px'}; line-height: 1.1; color: ${paletteTokens.titleHex}; font-weight: 900;">${item.mainText}</div>${subLineToday}
                 </td>
               </tr>
             </table>
@@ -1575,9 +1667,9 @@ function buildTimelineStripHtml(forPreview, paletteTokens) {
     }
 
     return `          <td width="${sideWidthPct}%" valign="middle" style="width: ${sideWidthPct}%; padding: 0 3px; vertical-align: middle;">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate !important; border-spacing: 0;">
               <tr>
-                <td class="gh-adv-future" align="center" bgcolor="${paletteTokens.futureBgHex}" style="padding: 7px 2px; background-color: ${paletteTokens.futureBgHex}; border: 1px dashed ${futureBorderColor}; border-radius: 10px;">
+                <td${futureClsAttr} align="center" bgcolor="${paletteTokens.futureBgHex}" style="padding: 7px 2px; ${futureBgCss} border: 1px dashed ${futureBorderColor}; border-radius: 10px;">
                   <div style="font-family:'Roboto',Arial,sans-serif; font-size: 8.5px; line-height: 1.15; color: ${futureBadgeColor}; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 3px;">${item.futureBadgeHtml}</div>
                   <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '15px' : '13px'}; line-height: 1.15; color: ${paletteTokens.futureNumHex}; font-weight: 600;">${item.mainText}</div>${subLineFuture}
                 </td>
@@ -1586,14 +1678,14 @@ function buildTimelineStripHtml(forPreview, paletteTokens) {
           </td>`;
   }).join('\n');
 
-  return `      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; table-layout: fixed; border-collapse: separate;">
+  return `      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; table-layout: fixed; border-collapse: separate !important; border-spacing: 0;">
         <tr>
 ${cellsHtml}
         </tr>
       </table>`;
 }
 
-function buildOfferConditionsHtml(paletteTokens, bottomRadiusPx) {
+function buildOfferConditionsHtml(paletteTokens, bottomRadiusPx, lockSurface, hasNativeDark) {
   const rawTerms = [
     { label: stateAdvent.term1Label.trim(), value: stateAdvent.term1Value.trim() },
     { label: stateAdvent.term2Label.trim(), value: stateAdvent.term2Value.trim() },
@@ -1606,22 +1698,24 @@ function buildOfferConditionsHtml(paletteTokens, bottomRadiusPx) {
     return '';
   }
 
+  const mutedClsAttr = hasNativeDark ? ' class="gh-adv-muted"' : '';
+
   let gridHtml = '';
   if (rawTerms.length > 0) {
     const colPct = Math.floor(100 / rawTerms.length);
     const cols = rawTerms.map((t, idx) => {
       const hasRightBdr = idx < rawTerms.length - 1;
       const borderRight = hasRightBdr ? ` border-right: 1px solid ${paletteTokens.dividerHex};` : '';
-      const bdrCls = hasRightBdr ? ' class="gh-adv-bdr"' : '';
+      const bdrCls = (hasNativeDark && hasRightBdr) ? ' class="gh-adv-bdr"' : '';
       const safeLbl = escapeHtmlText(t.label || 'Term');
       const safeVal = escapeHtmlText(t.value);
       return `                <td${bdrCls} align="center" width="${colPct}%" style="width: ${colPct}%; padding: 12px 6px;${borderRight}">
-                  <div class="gh-adv-muted" style="font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1.2; color: ${paletteTokens.mutedHex}; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px;">${safeLbl}</div>
+                  <div${mutedClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1.2; color: ${paletteTokens.mutedHex}; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px;">${safeLbl}</div>
                   <div style="font-family:'Roboto',Arial,sans-serif; font-size: 15px; line-height: 1.2; color: ${paletteTokens.highlightHex}; font-weight: 800;">${safeVal}</div>
                 </td>`;
     }).join('\n');
 
-    gridHtml = `            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%;">
+    gridHtml = `            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate !important; border-spacing: 0;">
               <tr>
 ${cols}
               </tr>
@@ -1629,15 +1723,20 @@ ${cols}
   }
 
   const noteTopBorder = rawTerms.length > 0 ? ` border-top: 1px solid ${paletteTokens.dividerHex};` : '';
-  const noteCls = rawTerms.length > 0 ? 'gh-adv-muted gh-adv-bdr' : 'gh-adv-muted';
+  const noteClsAttr = hasNativeDark
+    ? (rawTerms.length > 0 ? ' class="gh-adv-muted gh-adv-bdr"' : ' class="gh-adv-muted"')
+    : '';
   const noteRowHtml = safeNote
-    ? `            <div class="${noteCls}" style="padding: 9px 16px 12px 16px;${noteTopBorder} font-family:'Roboto',Arial,sans-serif; font-size: 11.5px; line-height: 1.45; color: ${paletteTokens.mutedHex}; text-align: center;">
+    ? `            <div${noteClsAttr} style="padding: 9px 16px 12px 16px;${noteTopBorder} font-family:'Roboto',Arial,sans-serif; font-size: 11.5px; line-height: 1.45; color: ${paletteTokens.mutedHex}; text-align: center;">
               ${safeNote}
             </div>`
     : '';
 
+  const subBgCss = surfaceBgStyle(paletteTokens.subBgHex, lockSurface);
+  const subClsAttr = hasNativeDark ? ' class="gh-adv-sub"' : '';
+
   return `          <tr>
-            <td class="gh-adv-sub" align="center" bgcolor="${paletteTokens.subBgHex}" style="background-color: ${paletteTokens.subBgHex}; padding: 0; border-radius: 0 0 ${bottomRadiusPx}px ${bottomRadiusPx}px;">
+            <td${subClsAttr} align="center" bgcolor="${paletteTokens.subBgHex}" style="${subBgCss} padding: 0; border-radius: 0 0 ${bottomRadiusPx}px ${bottomRadiusPx}px;">
 ${gridHtml}${gridHtml && noteRowHtml ? '\n' : ''}${noteRowHtml}
             </td>
           </tr>`;
@@ -1645,12 +1744,14 @@ ${gridHtml}${gridHtml && noteRowHtml ? '\n' : ''}${noteRowHtml}
 
 function buildAdventEmailHtml(forPreview = false) {
   const tokens = computeAdventColorTokens();
-  const paletteTokens = (forPreview && stateAdvent.previewTheme === 'dark')
-    ? tokens.dark
-    : tokens.base;
+  const usePreviewDark = forPreview && stateAdvent.previewTheme === 'dark';
+  const paletteTokens = usePreviewDark ? tokens.previewDark : tokens.base;
+  const lockSurface = forPreview ? false : tokens.lockSurface;
+  const hasNativeDark = !forPreview && Boolean(tokens.nativeDark);
 
   const {
     accentHex,
+    textAccentHex,
     bgHex,
     titleHex,
     highlightHex,
@@ -1659,7 +1760,24 @@ function buildAdventEmailHtml(forPreview = false) {
     subtitleHex
   } = paletteTokens;
 
-  const extraCardCls = tokens.dark.cardClass ? ` ${tokens.dark.cardClass}` : '';
+  const bgCss = surfaceBgStyle(bgHex, lockSurface);
+  const pillBgCss = surfaceBgStyle(paletteTokens.promoPillBg, lockSurface);
+  const fBadgeBgCss = surfaceBgStyle(paletteTokens.festiveBadgeBg, lockSurface);
+  const divBgCss = surfaceBgStyle(dividerHex, lockSurface);
+  const fRuleBgCss = surfaceBgStyle(paletteTokens.festiveRuleColor, lockSurface);
+
+  const surfClassValue = hasNativeDark
+    ? (tokens.nativeDark.cardClass ? `gh-adv-surf ${tokens.nativeDark.cardClass}` : 'gh-adv-surf')
+    : '';
+  const surfClsAttr = surfClassValue ? ` class="${surfClassValue}"` : '';
+  const fBadgeClsAttr = hasNativeDark ? ' class="gh-adv-fbadge"' : '';
+  const copyClsAttr = hasNativeDark ? ' class="gh-adv-copy"' : '';
+  const pillClsAttr = hasNativeDark ? ' class="gh-adv-pill"' : '';
+  const mutedClsAttr = hasNativeDark ? ' class="gh-adv-muted"' : '';
+  const divClsAttr = hasNativeDark ? ' class="gh-adv-div"' : '';
+  const fRuleClsAttr = hasNativeDark ? ' class="gh-adv-frule"' : '';
+  const titleClsAttr = hasNativeDark ? ' class="gh-adv-title"' : '';
+
   const bottomPad = Math.max(0, parseInt(stateAdvent.bottomPadding, 10) || 0);
   const effectiveWrap = forPreview ? 'table' : stateAdvent.wrapMode;
 
@@ -1668,7 +1786,7 @@ function buildAdventEmailHtml(forPreview = false) {
   const isFestive = stateAdvent.subtype === 'festive';
   const festiveMark = stateAdvent.festiveSnow === 'on' ? '&#10053;' : '&#10022;';
 
-  const timelineHtml = buildTimelineStripHtml(forPreview, paletteTokens);
+  const timelineHtml = buildTimelineStripHtml(forPreview, paletteTokens, lockSurface, hasNativeDark);
 
   const safeBadge = escapeHtmlText(stateAdvent.offerBadge.trim());
   const safeTitle = escapeHtmlText(stateAdvent.offerTitle.trim() || 'DAILY MYSTERY GIFT');
@@ -1686,7 +1804,7 @@ function buildAdventEmailHtml(forPreview = false) {
     const festiveIconAlt = getFestiveIconAlt(stateAdvent.festiveIcon);
 
     if (safeBadge) {
-      badgeBlockHtml = `              <table class="gh-adv-fbadge" role="presentation" cellpadding="0" cellspacing="0" border="0" bgcolor="${paletteTokens.festiveBadgeBg}" style="margin: 0 auto 8px auto; border-collapse: separate; background-color: ${paletteTokens.festiveBadgeBg}; border: 1px solid ${paletteTokens.festiveBadgeBorder}; border-radius: 999px;">
+      badgeBlockHtml = `              <table${fBadgeClsAttr} role="presentation" cellpadding="0" cellspacing="0" border="0" bgcolor="${paletteTokens.festiveBadgeBg}" style="margin: 0 auto 8px auto; border-collapse: separate !important; border-spacing: 0; ${fBadgeBgCss} border: 1px solid ${paletteTokens.festiveBadgeBorder}; border-radius: 999px;">
                 <tr>
                   <td valign="middle" style="padding: 4px 6px 4px 10px; font-size: 0; line-height: 0;">
                     <img src="${festiveIconUrl}" width="18" height="18" alt="${festiveIconAlt}" style="display: block; width: 18px; min-width: 18px; max-width: 18px; height: 18px; border: 0;" />
@@ -1697,7 +1815,7 @@ function buildAdventEmailHtml(forPreview = false) {
                 </tr>
               </table>\n`;
     } else {
-      badgeBlockHtml = `              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto 6px auto; border-collapse: separate;">
+      badgeBlockHtml = `              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto 6px auto; border-collapse: separate !important; border-spacing: 0;">
                 <tr>
                   <td align="center" valign="middle" style="font-size: 0; line-height: 0;">
                     <img src="${festiveIconUrl}" width="18" height="18" alt="${festiveIconAlt}" style="display: block; width: 18px; min-width: 18px; max-width: 18px; height: 18px; border: 0;" />
@@ -1711,7 +1829,7 @@ function buildAdventEmailHtml(forPreview = false) {
         ? (stateAdvent.assets.sparkle ? stateAdvent.assets.sparkle.dataUrl : '')
         : (stateAdvent.cdnUrls.sparkle.trim() || 'URL_GIF_ADVENT_SPARKLE_36x36');
 
-      badgeBlockHtml = `              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto 6px auto; border-collapse: separate;">
+      badgeBlockHtml = `              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto 6px auto; border-collapse: separate !important; border-spacing: 0;">
                 <tr>
                   <td valign="middle" style="padding-right: 5px; font-size: 0; line-height: 0;">
                     <img src="${spkUrl}" width="16" height="16" alt="✨" style="display: block; width: 16px; min-width: 16px; max-width: 16px; height: 16px; border: 0;" />
@@ -1727,7 +1845,7 @@ function buildAdventEmailHtml(forPreview = false) {
   }
 
   const subtitleBlockHtml = safeSubtitle
-    ? `\n              <div class="gh-adv-copy" style="font-family:'Roboto',Arial,sans-serif; font-size: 13.5px; line-height: 1.45; color: ${subtitleHex}; margin-top: 6px;">${safeSubtitle}</div>`
+    ? `\n              <div${copyClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: 13.5px; line-height: 1.45; color: ${subtitleHex}; margin-top: 6px;">${safeSubtitle}</div>`
     : '';
 
   const promoPrefixHtml = isFestive
@@ -1735,9 +1853,9 @@ function buildAdventEmailHtml(forPreview = false) {
     : '';
 
   const promoBlockHtml = safePromo
-    ? `\n              <table class="gh-adv-pill" role="presentation" cellpadding="0" cellspacing="0" border="0" bgcolor="${paletteTokens.promoPillBg}" style="margin: 12px auto 0 auto; border-collapse: separate; background-color: ${paletteTokens.promoPillBg}; border: 1px dashed ${paletteTokens.promoPillBorder}; border-radius: 8px;">
+    ? `\n              <table${pillClsAttr} role="presentation" cellpadding="0" cellspacing="0" border="0" bgcolor="${paletteTokens.promoPillBg}" style="margin: 12px auto 0 auto; border-collapse: separate !important; border-spacing: 0; ${pillBgCss} border: 1px dashed ${paletteTokens.promoPillBorder}; border-radius: 8px;">
                 <tr>
-                  <td class="gh-adv-muted" valign="middle" style="padding: 6px 8px 6px 14px; font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1.1; color: ${mutedHex}; text-transform: uppercase; letter-spacing: 0.8px;">
+                  <td${mutedClsAttr} valign="middle" style="padding: 6px 8px 6px 14px; font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1.1; color: ${mutedHex}; text-transform: uppercase; letter-spacing: 0.8px;">
                     ${promoPrefixHtml}Code:
                   </td>
                   <td valign="middle" style="padding: 6px 14px 6px 0; font-family:'Roboto',Arial,sans-serif; font-size: 17px; line-height: 1.1; color: ${highlightHex}; font-weight: 800; letter-spacing: 1.4px;">
@@ -1747,7 +1865,7 @@ function buildAdventEmailHtml(forPreview = false) {
               </table>`
     : '';
 
-  const conditionsRowHtml = buildOfferConditionsHtml(paletteTokens, innerRadius);
+  const conditionsRowHtml = buildOfferConditionsHtml(paletteTokens, innerRadius, lockSurface, hasNativeDark);
 
   let dividerBetweenOfferAndTerms = '';
   if (isSpotlight) {
@@ -1755,23 +1873,23 @@ function buildAdventEmailHtml(forPreview = false) {
       ? (stateAdvent.assets.divider ? stateAdvent.assets.divider.dataUrl : '')
       : (stateAdvent.cdnUrls.divider.trim() || 'URL_GIF_ADVENT_DIVIDER_480x2');
     dividerBetweenOfferAndTerms = `          <tr>
-            <td class="gh-adv-div" bgcolor="${dividerHex}" height="2" style="font-size: 0; line-height: 0; background-color: ${dividerHex};">
+            <td${divClsAttr} bgcolor="${dividerHex}" height="2" style="height: 2px; font-size: 0; line-height: 0; ${divBgCss}">
               <img src="${divUrl}" width="480" height="2" alt="" style="display: block; width: 100%; max-width: 480px; height: 2px; border: 0;" />
             </td>
           </tr>`;
   } else if (isFestive && conditionsRowHtml) {
     dividerBetweenOfferAndTerms = `          <tr>
             <td align="center" style="padding: 0 18px 2px 18px;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate !important; border-spacing: 0;">
                 <tr>
                   <td width="46%" valign="middle" style="font-size: 0; line-height: 0;">
-                    <div class="gh-adv-frule" style="height: 1px; background-color: ${paletteTokens.festiveRuleColor}; font-size: 0; line-height: 0;">&nbsp;</div>
+                    <div${fRuleClsAttr} style="height: 1px; ${fRuleBgCss} font-size: 0; line-height: 0;">&nbsp;</div>
                   </td>
                   <td width="8%" align="center" valign="middle" style="padding: 0 6px; font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1; color: ${paletteTokens.frostAccentHex};">
                     ${festiveMark}
                   </td>
                   <td width="46%" valign="middle" style="font-size: 0; line-height: 0;">
-                    <div class="gh-adv-frule" style="height: 1px; background-color: ${paletteTokens.festiveRuleColor}; font-size: 0; line-height: 0;">&nbsp;</div>
+                    <div${fRuleClsAttr} style="height: 1px; ${fRuleBgCss} font-size: 0; line-height: 0;">&nbsp;</div>
                   </td>
                 </tr>
               </table>
@@ -1779,10 +1897,11 @@ function buildAdventEmailHtml(forPreview = false) {
           </tr>`;
   } else if (conditionsRowHtml) {
     dividerBetweenOfferAndTerms = `          <tr>
-            <td class="gh-adv-div" height="1" bgcolor="${dividerHex}" style="height: 1px; font-size: 0; line-height: 0; background-color: ${dividerHex};">&nbsp;</td>
+            <td${divClsAttr} height="1" bgcolor="${dividerHex}" style="height: 1px; font-size: 0; line-height: 0; ${divBgCss}">&nbsp;</td>
           </tr>`;
   }
 
+  // Праздничная шапка 480×18: прозрачный GIF в масштабе 1:1 по центру без сжатия на мобильных экранах
   let festiveTopGarlandRowHtml = '';
   if (isFestive) {
     const garlandUrl = forPreview
@@ -1790,19 +1909,19 @@ function buildAdventEmailHtml(forPreview = false) {
       : (stateAdvent.cdnUrls.festiveGarland.trim() || 'URL_GIF_ADVENT_FESTIVE_TOP_480x18');
 
     festiveTopGarlandRowHtml = `          <tr>
-            <td class="gh-adv-surf${extraCardCls}" align="center" bgcolor="${bgHex}" height="18" style="font-size: 0; line-height: 0; background-color: ${bgHex}; border-radius: ${innerRadius}px ${innerRadius}px 0 0;">
-              <img src="${garlandUrl}" width="480" height="18" alt="" style="display: block; width: 100%; max-width: 480px; height: 18px; border: 0;" />
+            <td align="center" height="18" style="height: 18px; padding: 0; font-size: 0; line-height: 0;">
+              <div style="width: 100%; height: 18px; line-height: 18px; font-size: 1px; background-image: url('${garlandUrl}'); background-repeat: no-repeat; background-position: center top; background-size: 480px 18px; border-radius: ${innerRadius}px ${innerRadius}px 0 0;">&nbsp;</div>
             </td>
           </tr>\n`;
   }
 
-  const mainCellPad = isFestive ? '8px 16px 15px 16px' : '18px 16px 16px 16px';
+  const mainCellPad = isFestive ? '6px 16px 15px 16px' : '18px 16px 16px 16px';
   const mainCellRadiusStyle = isFestive ? '' : ` border-radius: ${innerRadius}px ${innerRadius}px 0 0;`;
 
-  const offerInnerTable = `        <table class="gh-adv-surf${extraCardCls}" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${bgHex}" style="width: 100%; background-color: ${bgHex};">
+  const offerInnerTable = `        <table${surfClsAttr} role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${bgHex}" style="width: 100%; border-collapse: separate !important; border-spacing: 0; ${bgCss}">
 ${festiveTopGarlandRowHtml}          <tr>
             <td align="center" style="padding: ${mainCellPad};${mainCellRadiusStyle}">
-${badgeBlockHtml}              <div class="gh-adv-title" style="font-family:'Roboto',Arial,sans-serif; font-size: 22px; line-height: 1.25; color: ${titleHex}; font-weight: 900; letter-spacing: 0.3px;">${safeTitle}</div>${subtitleBlockHtml}${promoBlockHtml}
+${badgeBlockHtml}              <div${titleClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: 22px; line-height: 1.25; color: ${titleHex}; font-weight: 900; letter-spacing: 0.3px;">${safeTitle}</div>${subtitleBlockHtml}${promoBlockHtml}
             </td>
           </tr>
 ${dividerBetweenOfferAndTerms}${conditionsRowHtml ? '\n' + conditionsRowHtml : ''}
@@ -1811,7 +1930,7 @@ ${dividerBetweenOfferAndTerms}${conditionsRowHtml ? '\n' + conditionsRowHtml : '
   let offerCardOuterTd = '';
   if (isSpotlight || isFestive) {
     const outerBorderColor = isFestive ? paletteTokens.festiveCardBorder : paletteTokens.cardStaticBorder;
-    offerCardOuterTd = `    <td class="gh-adv-surf${extraCardCls}" bgcolor="${bgHex}" style="padding: 0; background-color: ${bgHex}; border: 1px solid ${outerBorderColor}; border-radius: 16px; box-shadow: 0 0 24px ${paletteTokens.glowShadow}; overflow: hidden;">
+    offerCardOuterTd = `    <td${surfClsAttr} bgcolor="${bgHex}" style="padding: 0; ${bgCss} border: 1px solid ${outerBorderColor}; border-radius: 16px; box-shadow: 0 0 24px ${paletteTokens.glowShadow}; overflow: hidden;">
       <div style="border-radius: 15px; overflow: hidden;">
 ${offerInnerTable}
       </div>
@@ -1822,7 +1941,7 @@ ${offerInnerTable}
       : (stateAdvent.cdnUrls.cardBorder.trim() || 'URL_GIF_ADVENT_CARD_200x200');
 
     offerCardOuterTd = `    <td bgcolor="${accentHex}" background="${cardBorderUrl}" style="padding: ${pad}px; border-radius: 16px; background-color: ${accentHex}; background-image: url('${cardBorderUrl}'); background-size: 100% 100%; background-position: center; background-repeat: no-repeat; box-shadow: 0 0 24px ${paletteTokens.glowShadow};">
-      <div class="gh-adv-surf${extraCardCls}" style="background-color: ${bgHex}; border-radius: ${innerRadius}px; overflow: hidden;">
+      <div${surfClsAttr} style="${bgCss} border-radius: ${innerRadius}px; overflow: hidden;">
 ${offerInnerTable}
       </div>
     </td>`;
@@ -1830,15 +1949,15 @@ ${offerInnerTable}
 
   const connectorRowHtml = isFestive
     ? `  <tr>
-    <td align="center" style="padding: 2px 0 3px 0; font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 12px; color: ${accentHex}; letter-spacing: 3px;">
+    <td align="center" style="padding: 2px 0 3px 0; font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 12px; color: ${textAccentHex}; letter-spacing: 3px;">
       <span style="color: ${paletteTokens.frostAccentHex}; font-size: 8px;">&#8226;</span>${festiveMark}<span style="color: ${paletteTokens.frostAccentHex}; font-size: 8px;">&#8226;</span>
     </td>
   </tr>`
     : `  <tr>
     <td align="center" style="padding: 0; font-size: 0; line-height: 0;">
-      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto; border-collapse: separate !important; border-spacing: 0;">
         <tr>
-          <td width="2" height="10" bgcolor="${accentHex}" style="width: 2px; height: 10px; background-color: ${accentHex}; font-size: 0; line-height: 0;">&nbsp;</td>
+          <td width="2" height="10" bgcolor="${accentHex}" style="width: 2px; height: 10px; ${surfaceBgStyle(accentHex, lockSurface)} font-size: 0; line-height: 0;">&nbsp;</td>
         </tr>
       </table>
     </td>
@@ -1848,7 +1967,7 @@ ${offerInnerTable}
     ? `\n  <tr>\n    <td height="${bottomPad}" style="font-size: 0; line-height: 0; height: ${bottomPad}px;">&nbsp;</td>\n  </tr>`
     : '';
 
-  const core480Table = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; max-width: 480px; margin: 0 auto; border-collapse: separate;">
+  const core480Table = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; max-width: 480px; margin: 0 auto; border-collapse: separate !important; border-spacing: 0;">
   <!-- ВЕРХНЯЯ ЛЕНТА ДНЕЙ (${stateAdvent.daysWindow} ДН.) -->
   <tr>
     <td align="center" style="padding: 0;">
@@ -1872,19 +1991,21 @@ ${offerCardOuterTd}
     ? `<!-- АДВЕНТ-КАЛЕНДАРЬ: ${subtypeLabel} (С <tr><td>) -->`
     : `<!-- АДВЕНТ-КАЛЕНДАРЬ: ${subtypeLabel} (БЕЗ <tr><td>) -->`;
 
-  const darkStyleBlock = buildAdventDarkMediaStyle(tokens.dark);
+  const nativeDarkStyleBlock = buildAdventNativeDarkStyle(tokens.nativeDark);
+  const innerPayload = nativeDarkStyleBlock
+    ? `${nativeDarkStyleBlock}\n${core480Table}`
+    : core480Table;
 
   if (effectiveWrap === 'trtd') {
     return `${wrapComment}
 <tr>
   <td align="center" style="padding: 0 5% ${bottomPad}px 5%;">
-${indentBlock(darkStyleBlock, 4)}
-${indentBlock(core480Table, 4)}
+${indentBlock(innerPayload, 4)}
   </td>
 </tr>`;
   }
 
-  return `${wrapComment}\n${darkStyleBlock}\n${core480Table}`;
+  return `${wrapComment}\n${innerPayload}`;
 }
 
 /* =========================================================================
@@ -2050,8 +2171,8 @@ function renderAdventAssetCards() {
       <div class="space-y-2.5">
         <div class="bg-[#090A0D] border ${garlandBorderCls} rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
           <div class="flex items-center gap-3 sm:w-60 shrink-0">
-            <div class="w-10 h-10 rounded-lg border border-[#242735] overflow-hidden flex flex-col justify-between shrink-0" style="background-color: ${escapeHtmlText(stateAdvent.cardBgColor)};">
-              <img src="${garland.dataUrl}" alt="${escapeHtmlText(garland.filename)}" class="w-full h-[11px] object-cover object-top" />
+            <div class="w-10 h-10 rounded-lg checkerboard border border-[#242735] overflow-hidden flex flex-col justify-between shrink-0" style="background-color: ${escapeHtmlText(stateAdvent.cardBgColor)};">
+              <div class="w-full h-[14px]" style="background-image: url('${garland.dataUrl}'); background-repeat: no-repeat; background-position: center top; background-size: 374px 14px;"></div>
               <div class="pb-1.5 text-center text-[9px] font-bold text-white/75 mono">GIFT</div>
             </div>
             <div class="min-w-0">
@@ -2171,13 +2292,14 @@ function updateAdventUiViews(rebuildAssetCards = false) {
     durLabel.textContent = getSpeedProfile(stateAdvent.speedKey).fullCycleSec;
   }
 
-  const resolved = getResolvedAdventTheme();
+  const tokens = computeAdventColorTokens();
   const isDarkPreview = stateAdvent.previewTheme === 'dark';
+  const isLightInv = isDarkPreview && tokens.previewDark.isLightInverted;
   const effectiveOuterBg = isDarkPreview
-    ? (resolved.darkTheme.emailBg || stateAdvent.previewEmailBg)
+    ? tokens.previewDark.emailBg
     : stateAdvent.previewEmailBg;
   const displaySurfaceBg = isDarkPreview
-    ? (resolved.darkTheme.cardBgColor || stateAdvent.cardBgColor)
+    ? tokens.previewDark.bgHex
     : stateAdvent.cardBgColor;
 
   const cardBgPickerEl = document.getElementById('advCardBgPicker');
@@ -2188,12 +2310,15 @@ function updateAdventUiViews(rebuildAssetCards = false) {
   const outerBg = document.getElementById('advEmailOuterBg');
   if (outerBg) {
     outerBg.style.backgroundColor = effectiveOuterBg;
+    syncPreviewOuterDemoText(outerBg, 'advPreviewSlot', isLightInv);
   }
   highlightBgGroup('.adv-testbg-btn', 'data-adv-testbg', effectiveOuterBg);
 
   const previewKicker = document.getElementById('advPreviewKicker');
   if (previewKicker) {
-    previewKicker.style.color = stateAdvent.accentColor;
+    previewKicker.style.color = isLightInv
+      ? tokens.previewDark.textAccentHex
+      : stateAdvent.accentColor;
   }
 
   if (presetDropdownInstance) {
