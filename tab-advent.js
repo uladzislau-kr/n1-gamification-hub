@@ -562,7 +562,7 @@ function drawSpruceSprigCluster(bufPR, bufPG, bufPB, bufA, W, H, sx, sy, dirAng,
  * Кодирует серию true-RGB кадров с прозрачным фоном в 8-битный GIF89a (255 цветов + прозрачный индекс 0,
  * Disposal Method 2), чтобы праздничная шапка чисто отображалась на любом фоне карточки и при инверсии Gmail.
  */
-function encodeTransparentTrueRgbFrames(framesRgba, width, height) {
+function encodeTransparentTrueRgbFrames(framesRgba, width, height, rameDelayCs = ADVENT_FRAME_DELAY_CS) {
   const { palette, mapRgbToIndex } = quantizeRgbaFrames(framesRgba, true, 256);
   palette[0] = [0, 0, 0];
 
@@ -1069,7 +1069,7 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
     const bulbXs = [20, 60, 100, 140, 180, 220, 260, 300];
     const themeOrder = [2, 0, 1, 3, 0, 1, 3, 2];
     const phaseOrder = [0.00, 0.38, 0.72, 0.16, 0.54, 0.86, 0.28, 0.64];
-    const cycleOrder = [1, 2, 1, 2, 2, 1, 2, 1];
+    const cycleOrder = [1, 1, 1, 1, 1, 1, 1, 1];
 
     for (let i = 0; i < bulbXs.length; i++) {
       const bx = bulbXs[i];
@@ -1363,7 +1363,7 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
         }
       }
     } else if (decorMode === 'bulbs') {
-      const gamma = 2.10 - 0.55 * clamp01((bFactor - 0.4) / 1.1);
+      const gamma = 1.45 - 0.35 * clamp01((bFactor - 0.4) / 1.1);
       const sizeBoost = 0.64 + 0.44 * bFactor;
       const peakPower = clamp01(0.42 + 0.58 * bFactor);
       const c45 = 0.70710678;
@@ -1604,8 +1604,9 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
     framesRgba[f] = rgba;
   }
 
-  return encodeTransparentTrueRgbFrames(framesRgba, W, H);
-}
+// Для «Огоньков» увеличиваем задержку кадра до 7 сотых сек. (70 мс), остальные режимы остаются на 5 (50 мс)
+  const effectiveDelayCs = decorMode === 'bulbs' ? 7 : ADVENT_FRAME_DELAY_CS;
+  return encodeTransparentTrueRgbFrames(framesRgba, W, H, effectiveDelayCs);}
 
 /**
  * Генератор праздничной прозрачной иконки 36×36 (рендерится в письме как 18×18 Retina 2x):
