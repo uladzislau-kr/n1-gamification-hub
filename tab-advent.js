@@ -990,34 +990,60 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
       );
     }
   } else if (decorMode === 'bulbs') {
-    // РЕЖИМ «ОГОНЬКИ» (320×44 → 160×22px): двойная хвойно-зелёная нить + 6 разноцветных огоньков на тайл
+    // РЕЖИМ «ОГОНЬКИ» (320×44 → 160×22px): тонкая тёмно-графитовая нить + 8 чередующихся ювелирных огоньков
     const fairyThemes = [
-      GARLAND_BULB_THEMES[0], // Тёплое золото
-      GARLAND_BULB_THEMES[3], // Морозный голубой
-      GARLAND_BULB_THEMES[1], // Ягодный рубиновый
       {
-        // Тёплый жемчужно-шампанский (контрастный и на тёмной, и на светлой подложке)
-        glassDark: [134, 114, 86],
-        glassMid: [236, 214, 178],
-        haloRgb: [252, 238, 210],
-        coreRgb: [255, 254, 248]
+        // 0: Сапфировый лёд (как на референсе)
+        offDark: [20, 44, 96],
+        offMid: [44, 96, 188],
+        coronaEdge: [56, 138, 252],
+        coronaMid: [142, 206, 255],
+        coreRgb: [248, 253, 255]
       },
-      GARLAND_BULB_THEMES[2]  // Изумрудный
+      {
+        // 1: Тёплое шампанское золото
+        offDark: [92, 60, 20],
+        offMid: [172, 120, 42],
+        coronaEdge: [245, 168, 44],
+        coronaMid: [255, 224, 144],
+        coreRgb: [255, 253, 242]
+      },
+      {
+        // 2: Алмазный серебристый жемчуг (как белые огни на референсе)
+        offDark: [58, 70, 94],
+        offMid: [118, 138, 172],
+        coronaEdge: [160, 194, 238],
+        coronaMid: [226, 241, 255],
+        coreRgb: [255, 255, 255]
+      },
+      {
+        // 3: Праздничный ягодный рубин
+        offDark: [96, 22, 46],
+        offMid: [176, 44, 82],
+        coronaEdge: [242, 68, 112],
+        coronaMid: [255, 158, 184],
+        coreRgb: [255, 244, 248]
+      }
     ];
 
-    const anchorX0 = W / 12;
+    // 4 плавных провисания провода между верхними точками подвеса (x = 20, 100, 180, 260)
     for (let x = 0; x < W; x++) {
-      const wave3 = ((x - anchorX0) / W) * tau * 3;
-      wireY[x] = 8.8 + 6.2 * (0.5 - 0.5 * Math.cos(wave3));
-      secWireY[x] = 5.0 + 3.4 * (0.5 + 0.5 * Math.cos(wave3));
+      const rel = (x - 20 + W) % W;
+      const archIdx = Math.floor(rel / 80);
+      const u = (rel % 80) / 80;
+      const sagDepth = (archIdx % 2 === 0) ? 8.4 : 6.8;
+      wireY[x] = 5.4 + sagDepth * (4 * u * (1 - u));
+
+      const u2 = ((x - 60 + W) % 80) / 80;
+      secWireY[x] = 3.8 + 4.2 * (4 * u2 * (1 - u2));
     }
 
-    const renderSmoothCord = (curveArr, halfThk, darkC, midC, litC, opacity) => {
+    const renderThinCord = (curveArr, halfThk, darkC, midC, litC, opacity) => {
       for (let x = 0; x < W; x++) {
         const cy = curveArr[x];
         const slope = (curveArr[(x + 1) % W] - curveArr[(x - 1 + W) % W]) * 0.5;
         const perpScale = 1 / Math.sqrt(1 + slope * slope);
-        const spanY = (halfThk + 0.8) / perpScale;
+        const spanY = (halfThk + 0.75) / perpScale;
         const y0 = Math.max(0, Math.floor(cy - spanY));
         const y1 = Math.min(H - 1, Math.ceil(cy + spanY));
 
@@ -1025,49 +1051,52 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
           const signedPerp = (y - cy) * perpScale;
           const dist = Math.abs(signedPerp);
           if (dist <= halfThk + 0.55) {
-            const cov = clamp01((halfThk + 0.55 - dist) / 0.78) * opacity;
+            const cov = clamp01((halfThk + 0.55 - dist) / 0.75) * opacity;
             const lightT = clamp01(0.5 - signedPerp / (2.0 * halfThk));
-            const cRgb = lightT < 0.45
-              ? lerpColor(darkC, midC, lightT / 0.45)
-              : lerpColor(midC, litC, (lightT - 0.45) / 0.55);
+            const cRgb = lightT < 0.48
+              ? lerpColor(darkC, midC, lightT / 0.48)
+              : lerpColor(midC, litC, (lightT - 0.48) / 0.52);
             blendPixel(staticPR, staticPG, staticPB, staticA, y * W + x, cRgb[0], cRgb[1], cRgb[2], cov);
           }
         }
       }
     };
 
-    // Задняя и передняя переплетённые нити гирлянды
-    renderSmoothCord(secWireY, 1.12, [14, 42, 29], [30, 86, 58], [64, 136, 94], 0.94);
-    renderSmoothCord(wireY, 1.34, [16, 52, 36], [38, 108, 72], [88, 172, 120], 0.98);
+    // Тонкий деликатный тёмно-графитовый провод (без зелёного оттенка ветки)
+    renderThinCord(secWireY, 0.58, [32, 36, 48], [50, 56, 70], [76, 84, 102], 0.78);
+    renderThinCord(wireY, 0.78, [36, 40, 52], [60, 66, 82], [92, 100, 122], 0.92);
 
-    const fairyColorOrder = [0, 1, 2, 3, 4, 1];
-    for (let i = 0; i < 6; i++) {
-      const bx = Math.round((i + 0.5) * (W / 6));
+    const bulbXs = [20, 60, 100, 140, 180, 220, 260, 300];
+    const themeOrder = [2, 0, 1, 3, 0, 1, 3, 2];
+    const phaseOrder = [0.00, 0.38, 0.72, 0.16, 0.54, 0.86, 0.28, 0.64];
+    const cycleOrder = [1, 2, 1, 2, 2, 1, 2, 1];
+
+    for (let i = 0; i < bulbXs.length; i++) {
+      const bx = bulbXs[i];
       const wy = wireY[bx];
       const isLow = (i % 2) === 1;
-      const theme = fairyThemes[fairyColorOrder[i]];
-      const capCy = wy + (isLow ? 2.5 : 1.8);
-      const cy = capCy + (isLow ? 4.8 : 4.4);
+      const theme = fairyThemes[themeOrder[i]];
+      const capCy = wy + (isLow ? 1.9 : 1.5);
+      const cy = capCy + (isLow ? 4.2 : 3.6);
 
-      // Короткий соединительный поводок от основной зелёной нити к патрону огонька
+      // Миниатюрный тёмно-металлический подвес и цоколь патрона
       drawCylindricalNeedle(
         staticPR, staticPG, staticPB, staticA, W, H,
-        bx, wy, bx, capCy + 0.5,
-        0.95, [16, 48, 34], [34, 96, 64], [70, 142, 98], 0.96
+        bx, wy, bx, capCy + 0.4,
+        0.72, [36, 40, 52], [62, 68, 84], [96, 104, 124], 0.94
       );
 
-      // Аккуратный компактный цоколь огонька
       for (let y = Math.max(0, Math.floor(capCy - 2)); y <= Math.min(H - 1, Math.ceil(capCy + 2)); y++) {
         for (let dx = -3; dx <= 3; dx++) {
           const wx = (bx + dx + W) % W;
-          const dCap = sdRoundBox(dx, y, 0, capCy, 1.85, 1.35, 0.55);
-          if (dCap <= 0.45) {
-            const cov = clamp01((0.45 - dCap) / 0.78);
-            const cyl = clamp01(1 - Math.abs(dx - (-0.4)) / 2.3);
+          const dCap = sdRoundBox(dx, y, 0, capCy, 1.65, 1.2, 0.5);
+          if (dCap <= 0.42) {
+            const cov = clamp01((0.42 - dCap) / 0.75);
+            const cyl = clamp01(1 - Math.abs(dx - (-0.4)) / 2.1);
             blendPixel(
               staticPR, staticPG, staticPB, staticA,
               y * W + wx,
-              34 + cyl * 72, 48 + cyl * 80, 44 + cyl * 76,
+              44 + cyl * 72, 48 + cyl * 76, 60 + cyl * 82,
               cov
             );
           }
@@ -1078,11 +1107,13 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
         x: bx,
         wireY: wy,
         cy,
-        baseR: isLow ? 5.15 : 4.75,
-        haloR: isLow ? 17.5 : 15.5,
-        rayR: isLow ? 9.6 : 8.6,
+        glassRx: isLow ? 2.75 : 2.40,
+        glassRy: isLow ? 3.35 : 2.95,
+        coronaMaxR: isLow ? 7.2 : 6.0,
+        rayMaxR: isLow ? 12.2 : 10.2,
         theme,
-        phaseShift: ((i * 0.37) + (isLow ? 0.18 : 0)) % 1
+        phaseShift: phaseOrder[i],
+        cycles: cycleOrder[i]
       });
     }
   } else if (decorMode === 'frost') {
@@ -1332,74 +1363,119 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
         }
       }
     } else if (decorMode === 'bulbs') {
-      const restLift = Math.max(0, bFactor - 1) * 0.24;
+      const gamma = 2.10 - 0.55 * clamp01((bFactor - 0.4) / 1.1);
+      const sizeBoost = 0.64 + 0.44 * bFactor;
+      const peakPower = clamp01(0.42 + 0.58 * bFactor);
+      const c45 = 0.70710678;
 
       for (let b = 0; b < bulbs.length; b++) {
         const bulb = bulbs[b];
-        const rawWave = 0.5 - 0.5 * Math.cos(theta - bulb.phaseShift * tau);
-        const pulse = Math.round(Math.pow(rawWave, 1.25) * 24) / 24;
-        const effPulse = clamp01(restLift + pulse * bFactor);
+        const rawWave = 0.5 - 0.5 * Math.cos(theta * bulb.cycles - bulb.phaseShift * tau);
+        const pulse = Math.round(Math.pow(rawWave, gamma) * 24) / 24;
+        const glowAmt = pulse * peakPower;
         const th = bulb.theme;
 
-        // 1. Цветной отсвет огонька на двойном зелёном проводе и цоколе
-        const effHaloR = bulb.haloR * (0.82 + 0.18 * bFactor);
-        const hSpan = Math.ceil(effHaloR + 1);
-        const hy0 = Math.max(0, Math.floor(bulb.cy - hSpan));
-        const hy1 = Math.min(H - 1, Math.ceil(bulb.cy + hSpan));
-        const invHaloSigma = 1 / (effHaloR * effHaloR * 0.34);
+        // 1. Живой цветной отсвет на тонком графитовом проводе и цоколе при вспышке огонька
+        if (pulse > 0.06) {
+          const wireHaloR = (bulb.coronaMaxR * 2.1) * sizeBoost;
+          const hSpan = Math.ceil(wireHaloR + 1);
+          const hy0 = Math.max(0, Math.floor(bulb.cy - hSpan));
+          const hy1 = Math.min(H - 1, Math.ceil(bulb.cy + hSpan));
+          const invWireSigma = 1 / (wireHaloR * wireHaloR * 0.34);
 
-        for (let y = hy0; y <= hy1; y++) {
-          const dy = y - bulb.cy;
-          for (let dx = -hSpan; dx <= hSpan; dx++) {
-            const rSq = dx * dx + dy * dy;
-            if (rSq > effHaloR * effHaloR) continue;
-            const wx = (bulb.x + dx + W) % W;
-            const glow = Math.exp(-rSq * invHaloSigma) * (0.14 + 0.72 * pulse) * bFactor;
-            addLightOnSurface(framePR, framePG, framePB, frameA, y * W + wx, th.haloRgb[0], th.haloRgb[1], th.haloRgb[2], glow);
-          }
-        }
-
-        // 2. Сферический светящийся огонёк с плавным дыханием радиуса и ярким ядром
-        const curR = bulb.baseR * (0.86 + 0.18 * effPulse) * (0.94 + 0.06 * bFactor);
-        const bSpan = Math.ceil(curR + 2);
-        const by0 = Math.max(0, Math.floor(bulb.cy - bSpan));
-        const by1 = Math.min(H - 1, Math.ceil(bulb.cy + bSpan));
-        const coreSigma = 0.38 * (0.76 + 0.24 * bFactor);
-
-        for (let y = by0; y <= by1; y++) {
-          const ny = (y - bulb.cy) / curR;
-          for (let dx = -bSpan; dx <= bSpan; dx++) {
-            const nx = dx / curR;
-            const rNorm = Math.sqrt(nx * nx + ny * ny);
-            if (rNorm <= 1.08) {
+          for (let y = hy0; y <= hy1; y++) {
+            const dy = y - bulb.cy;
+            for (let dx = -hSpan; dx <= hSpan; dx++) {
+              const rSq = dx * dx + dy * dy;
+              if (rSq > wireHaloR * wireHaloR) continue;
               const wx = (bulb.x + dx + W) % W;
-              const cov = clamp01((1.08 - rNorm) / 0.24);
-              const dome = Math.sqrt(Math.max(0, 1 - Math.min(1, rNorm * rNorm)));
-
-              const rimToGlow = clamp01((0.24 + 0.10 * bFactor) + dome * (0.42 + 0.52 * effPulse));
-              const bodyCol = lerpColor(th.glassDark, th.haloRgb, rimToGlow);
-              const hotCore = Math.exp(-(nx * nx + ny * ny) / coreSigma) * ((0.18 + 0.10 * bFactor) + 0.78 * effPulse);
-              const specDot = Math.exp(-((nx + 0.32) * (nx + 0.32) + (ny + 0.32) * (ny + 0.32)) / 0.13) * 0.52;
-
-              const finalRgb = lerpColor(bodyCol, th.coreRgb, clamp01(hotCore + specDot));
-              blendPixel(framePR, framePG, framePB, frameA, y * W + wx, finalRgb[0], finalRgb[1], finalRgb[2], cov);
+              const wGlow = Math.exp(-rSq * invWireSigma) * 0.85 * pulse * bFactor;
+              addLightOnSurface(framePR, framePG, framePB, frameA, y * W + wx, th.coronaMid[0], th.coronaMid[1], th.coronaMid[2], wGlow);
             }
           }
         }
 
-        // 3. Мягкие 4-лучевые блики вокруг огонька на пике свечения
-        if (effPulse > 0.34) {
-          const raySpan = bulb.rayR * (0.56 + 0.44 * effPulse) * (0.85 + 0.15 * bFactor);
-          const rInt = Math.ceil(raySpan + 1);
-          const ry0 = Math.max(0, Math.floor(bulb.cy - rInt));
-          const ry1 = Math.min(H - 1, Math.ceil(bulb.cy + rInt));
-          const rayPower = clamp01(((effPulse - 0.34) / 0.66) * (0.76 + 0.24 * bFactor));
+        // 2. Растущая светящаяся корона и 8-лучевая звезда (4 главных + 4 диагональных луча) в фазе горения
+        if (pulse > 0.14) {
+          const bloomT = (pulse - 0.14) / 0.86;
+          const baseGlassR = (bulb.glassRx + bulb.glassRy) * 0.5;
+          const curCoronaR = baseGlassR + (bulb.coronaMaxR - baseGlassR) * Math.pow(bloomT, 0.78) * sizeBoost;
+          const curRayR = bulb.rayMaxR * (0.38 + 0.62 * bloomT) * sizeBoost;
+          const diagRayR = curRayR * 0.58;
+          const span = Math.ceil(Math.max(curCoronaR, pulse > 0.24 ? curRayR : curCoronaR) + 2);
+          const y0 = Math.max(0, Math.floor(bulb.cy - span));
+          const y1 = Math.min(H - 1, Math.ceil(bulb.cy + span));
 
-          for (let y = ry0; y <= ry1; y++) {
-            for (let dx = -rInt; dx <= rInt; dx++) {
+          for (let y = y0; y <= y1; y++) {
+            const dy = y - bulb.cy;
+            for (let dx = -span; dx <= span; dx++) {
+              const r = Math.sqrt(dx * dx + dy * dy);
+              let cov = 0;
+              let lum = 0;
+
+              // Мягкая сферическая световая корона вокруг колбы
+              if (r <= curCoronaR + 0.45) {
+                const cCov = clamp01((curCoronaR + 0.45 - r) / 0.95);
+                const cNorm = clamp01(1 - r / Math.max(0.8, curCoronaR));
+                cov = cCov;
+                lum = Math.pow(cNorm, 1.25) * glowAmt;
+              }
+
+              // 8-лучевая дифракционная звезда на пике вспышки
+              if (pulse > 0.24 && r <= curRayR + 0.5) {
+                const rayFade = (pulse - 0.24) / 0.76;
+                const stMain = fourPointStarField(dx, dy, 0, 0, curRayR * 1.08, curRayR * 0.92);
+                const rx45 = (dx + dy) * c45;
+                const ry45 = (dy - dx) * c45;
+                const stDiag = fourPointStarField(rx45, ry45, 0, 0, diagRayR, diagRayR);
+                const st = Math.max(stMain, stDiag * 0.92);
+
+                if (st > 0.17) {
+                  const rCov = clamp01((st - 0.15) / 0.16) * clamp01(0.48 + 0.52 * rayFade * bFactor);
+                  const rLum = clamp01((st - 0.15) / 0.36) * rayFade * glowAmt;
+                  if (rCov > cov) cov = rCov;
+                  if (rLum > lum) lum = rLum;
+                }
+              }
+
+              if (cov > 0.02) {
+                const wx = (bulb.x + dx + W) % W;
+                const cRgb = lum < 0.48
+                  ? lerpColor(th.coronaEdge, th.coronaMid, lum / 0.48)
+                  : lerpColor(th.coronaMid, th.coreRgb, (lum - 0.48) / 0.52);
+                blendPixel(framePR, framePG, framePB, frameA, y * W + wx, cRgb[0], cRgb[1], cRgb[2], cov);
+              }
+            }
+          }
+        }
+
+        // 3. Стеклянная каплевидная микроколба: тёмное цветное стекло в паузе -> раскалённое белое ядро на пике
+        const gSpanX = Math.ceil(bulb.glassRx + 2);
+        const gy0 = Math.max(0, Math.floor(bulb.cy - bulb.glassRy - 1));
+        const gy1 = Math.min(H - 1, Math.ceil(bulb.cy + bulb.glassRy + 1));
+
+        for (let y = gy0; y <= gy1; y++) {
+          const ny = (y - bulb.cy) / bulb.glassRy;
+          if (ny < -0.96 || ny > 1.08) continue;
+          const taperRx = bulb.glassRx * (0.72 + 0.28 * Math.sin(clamp01((ny + 1.0) / 2.04) * Math.PI * 0.88));
+
+          for (let dx = -gSpanX; dx <= gSpanX; dx++) {
+            const nx = dx / Math.max(0.45, taperRx);
+            const rNorm = Math.sqrt(nx * nx + ny * ny);
+            if (rNorm <= 1.06) {
               const wx = (bulb.x + dx + W) % W;
-              const st = fourPointStarField(dx, y - bulb.cy, 0, 0, raySpan, raySpan * 0.90);
-              drawStarRayPixel(framePR, framePG, framePB, frameA, y * W + wx, th.haloRgb, th.coreRgb, st, rayPower);
+              const cov = clamp01((1.06 - rNorm) / 0.26);
+              const dome = Math.sqrt(Math.max(0, 1 - Math.min(1, rNorm * rNorm)));
+
+              const unlitGlass = lerpColor(th.offDark, th.offMid, 0.18 + 0.56 * dome);
+              const litGlass = lerpColor(th.coronaEdge, th.coronaMid, clamp01(0.25 + 0.75 * dome));
+              const bodyRgb = lerpColor(unlitGlass, litGlass, clamp01(glowAmt * 1.15));
+
+              const filament = Math.exp(-(nx * nx + (ny - 0.04) * (ny - 0.04)) / 0.36) * Math.pow(glowAmt, 1.15);
+              const glassSpec = Math.exp(-((nx + 0.35) * (nx + 0.35) + (ny + 0.34) * (ny + 0.34)) / 0.11) * (0.24 + 0.38 * glowAmt);
+
+              const finalRgb = lerpColor(bodyRgb, th.coreRgb, clamp01(filament + glassSpec));
+              blendPixel(framePR, framePG, framePB, frameA, y * W + wx, finalRgb[0], finalRgb[1], finalRgb[2], cov);
             }
           }
         }
