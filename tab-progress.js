@@ -33,9 +33,11 @@ import {
   sanitizeUrl,
   copyTextToClipboard,
   debounce,
-  escapeHtmlText,
+ escapeHtmlText,
   indentBlock,
   syncCopyUrlWarning,
+  formatHtmlForInbox,
+  syncCodePreWrapping,
   setRenderStatus,
   syncSegmentedGroup,
   highlightBgGroup,
@@ -59,6 +61,7 @@ import {
 
 const VALID_ANIM_STYLES = ['wave', 'tip', 'plasma'];
 const VALID_WRAPS = ['table', 'trtd'];
+const VALID_CHANNELS = ['email', 'inbox'];
 const VALID_FRAMES = [84, 60, 42];
 const VALID_PREVIEW_THEMES = ['base', 'dark'];
 const REMOVED_LEGACY_BAR_HEXES = new Set(['#E11D48', '#10B981', '#A855F7']);
@@ -92,6 +95,7 @@ const PLASMA_COMETS = [
 const stateProgress = {
   animStyle: 'wave',
   wrapMode: 'table',
+  channelMode: 'email',
   presetKey: 'n1bet',
   baseProjectKey: 'n1bet',
   previewTheme: 'base',
@@ -365,6 +369,7 @@ function saveProgressState() {
   writeSectionState('progress', {
     animStyle: stateProgress.animStyle,
     wrapMode: stateProgress.wrapMode,
+    channelMode: stateProgress.channelMode,
     presetKey: stateProgress.presetKey,
     baseProjectKey: stateProgress.baseProjectKey,
     previewTheme: stateProgress.previewTheme,
@@ -391,6 +396,7 @@ function loadProgressState() {
   if (saved && typeof saved === 'object') {
     stateProgress.animStyle = normalizeSubtypeKey(saved.animStyle);
     stateProgress.wrapMode = sanitizeEnum(saved.wrapMode, VALID_WRAPS, 'table');
+    stateProgress.channelMode = sanitizeEnum(saved.channelMode, VALID_CHANNELS, 'email');
     stateProgress.previewTheme = sanitizeEnum(saved.previewTheme, VALID_PREVIEW_THEMES, 'base');
     stateProgress.labelText = sanitizeStr(saved.labelText, 32, 'Mission');
     stateProgress.maxMissions = sanitizeInt(saved.maxMissions, 1, 30, 7);
@@ -547,7 +553,8 @@ function buildProgressEmailHtml(forPreview = false) {
   const usePreviewDark = forPreview && stateProgress.previewTheme === 'dark';
   const activePalette = usePreviewDark ? tokens.previewDark : tokens.base;
   const lockSurface = forPreview ? false : tokens.lockSurface;
-  const hasNativeDark = !forPreview && Boolean(tokens.nativeDark);
+  const isInboxExport = !forPreview && stateProgress.channelMode === 'inbox';
+  const hasNativeDark = !forPreview && !isInboxExport && Boolean(tokens.nativeDark);
 
   const {
     textHex,
@@ -567,7 +574,7 @@ function buildProgressEmailHtml(forPreview = false) {
   const animStyle = stateProgress.animStyle;
   const isTiledPlasma = animStyle === 'plasma';
 
-  const effectiveWrap = forPreview ? 'table' : stateProgress.wrapMode;
+  const effectiveWrap = (forPreview || isInboxExport) ? 'table' : stateProgress.wrapMode;
 
   const barGifUrl = forPreview
     ? (stateProgress.assets.bar ? stateProgress.assets.bar.dataUrl : '')
@@ -629,7 +636,8 @@ ${barMarkup}
   </tr>${demoCopyBlock}
 </table>`;
 
-  if (forPreview) return coreProgressTable;
+ if (forPreview) return coreProgressTable;
+  if (isInboxExport) return formatHtmlForInbox(coreProgressTable);
 
   const animTitleMap = {
     wave: 'БЕГУЩИЙ ИМПУЛЬС',
@@ -774,10 +782,17 @@ function renderProgressAssetCards() {
 }
 
 function updateProgressCodeOutput() {
+  const isInbox = stateProgress.channelMode === 'inbox';
   const code = buildProgressEmailHtml(false);
   const codeEl = document.getElementById('pbHtmlCodeOutput');
   if (codeEl) {
     codeEl.textContent = code;
+    syncCodePreWrapping(codeEl, isInbox);
+  }
+  const wrapGroupEl = document.getElementById('pbWrapGroup');
+  if (wrapGroupEl) {
+    wrapGroupEl.classList.toggle('hidden', isInbox);
+    wrapGroupEl.classList.toggle('inline-grid', !isInbox);
   }
   syncCopyUrlWarning(code, document.getElementById('pbUrlWarning'));
 }
@@ -981,6 +996,7 @@ function syncProgressControlsFromState() {
 
   syncSegmentedGroup('.pb-dur-btn', 'data-pb-frames', stateProgress.frameCount, 'pb-dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer');
   syncSegmentedGroup('.pb-wrap-btn', 'data-pb-wrap', stateProgress.wrapMode, 'pb-wrap-btn px-3 py-1.5 rounded-[6px] text-xs font-medium transition cursor-pointer');
+  syncSegmentedGroup('.pb-channel-btn', 'data-pb-channel', stateProgress.channelMode, 'pb-channel-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer');
   syncSegmentedGroup('.pb-prevtheme-btn', 'data-pb-prevtheme', stateProgress.previewTheme, 'pb-prevtheme-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer');
 
   highlightBgGroup('.pb-testbg-btn', 'data-pb-testbg', effectiveOuterBg);
@@ -1122,9 +1138,18 @@ function bindProgressEvents() {
     });
   }
 
-  document.querySelectorAll('.pb-wrap-btn').forEach(btn => {
+document.querySelectorAll('.pb-wrap-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       stateProgress.wrapMode = sanitizeEnum(btn.getAttribute('data-pb-wrap'), VALID_WRAPS, 'table');
+      syncProgressControlsFromState();
+      updateProgressCodeOutput();
+      saveProgressState();
+    });
+  });
+
+  document.querySelectorAll('.pb-channel-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      stateProgress.channelMode = sanitizeEnum(btn.getAttribute('data-pb-channel'), VALID_CHANNELS, 'email');
       syncProgressControlsFromState();
       updateProgressCodeOutput();
       saveProgressState();
