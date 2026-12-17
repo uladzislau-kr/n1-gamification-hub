@@ -45,6 +45,8 @@ import {
   escapeHtmlText,
   indentBlock,
   syncCopyUrlWarning,
+  formatHtmlForInbox,
+  syncCodePreWrapping,
   setRenderStatus,
   syncSegmentedGroup,
   highlightBgGroup,
@@ -75,6 +77,7 @@ const VALID_GLOW_STYLES = ['conic', 'shimmer'];
 const VALID_THICKNESS = [1, 2, 3];
 const VALID_SPEED_KEYS = ['calm', 'mid', 'fast'];
 const VALID_WRAPS = ['trtd', 'table'];
+const VALID_CHANNELS = ['email', 'inbox'];
 const VALID_FESTIVE_DECORS = ['lights', 'bulbs', 'frost', 'cane'];
 const VALID_FESTIVE_ICONS = ['snowflake', 'gift', 'tree', 'bauble'];
 const VALID_FESTIVE_SNOW = ['on', 'minimal'];
@@ -178,6 +181,7 @@ function getFestiveGarlandMeta(decorMode) {
 const stateAdvent = {
   subtype: 'spotlight',
   wrapMode: 'trtd',
+  channelMode: 'email',
   presetKey: 'spirit',
   baseProjectKey: 'spirit',
   previewTheme: 'base',
@@ -1981,6 +1985,7 @@ function saveAdventState() {
   writeSectionState('advent', {
     subtype: stateAdvent.subtype,
     wrapMode: stateAdvent.wrapMode,
+    channelMode: stateAdvent.channelMode,
     presetKey: stateAdvent.presetKey,
     baseProjectKey: stateAdvent.baseProjectKey,
     previewTheme: stateAdvent.previewTheme,
@@ -2030,6 +2035,7 @@ function loadAdventState() {
   if (saved && typeof saved === 'object') {
     stateAdvent.subtype = sanitizeEnum(saved.subtype, VALID_SUBTYPES, 'spotlight');
     stateAdvent.wrapMode = sanitizeEnum(saved.wrapMode, VALID_WRAPS, 'trtd');
+    stateAdvent.channelMode = sanitizeEnum(saved.channelMode, VALID_CHANNELS, 'email');
     stateAdvent.previewTheme = sanitizeEnum(saved.previewTheme, VALID_PREVIEW_THEMES, 'base');
     stateAdvent.daysWindow = sanitizeEnum(parseInt(saved.daysWindow, 10), VALID_DAY_COUNTS, 5);
     stateAdvent.currentDateIso = sanitizeIsoDate(saved.currentDateIso, '2026-12-11');
@@ -2570,7 +2576,8 @@ function buildAdventEmailHtml(forPreview = false) {
   const usePreviewDark = forPreview && stateAdvent.previewTheme === 'dark';
   const paletteTokens = usePreviewDark ? tokens.previewDark : tokens.base;
   const lockSurface = forPreview ? false : tokens.lockSurface;
-  const hasNativeDark = !forPreview && Boolean(tokens.nativeDark);
+  const isInboxExport = !forPreview && stateAdvent.channelMode === 'inbox';
+  const hasNativeDark = !forPreview && !isInboxExport && Boolean(tokens.nativeDark);
 
   const {
     accentHex,
@@ -2602,7 +2609,7 @@ function buildAdventEmailHtml(forPreview = false) {
   const titleClsAttr = hasNativeDark ? ' class="gh-adv-title"' : '';
 
   const bottomPad = Math.max(0, parseInt(stateAdvent.bottomPadding, 10) || 0);
-  const effectiveWrap = forPreview ? 'table' : stateAdvent.wrapMode;
+  const effectiveWrap = (forPreview || isInboxExport) ? 'table' : stateAdvent.wrapMode;
 
   const isSpotlight = stateAdvent.subtype === 'spotlight';
   const isShowcase = stateAdvent.subtype === 'showcase';
@@ -2810,6 +2817,7 @@ ${offerCardOuterTd}
 </table>`;
 
   if (forPreview) return core480Table;
+  if (isInboxExport) return formatHtmlForInbox(core480Table);
 
   const subtypeLabel = isSpotlight
     ? 'СИЯНИЕ ДАТЫ'
@@ -3101,10 +3109,17 @@ function renderAdventAssetCards() {
 }
 
 function updateAdventCodeOutput() {
+  const isInbox = stateAdvent.channelMode === 'inbox';
   const code = buildAdventEmailHtml(false);
   const codeEl = document.getElementById('advHtmlCodeOutput');
   if (codeEl) {
     codeEl.textContent = code;
+    syncCodePreWrapping(codeEl, isInbox);
+  }
+  const wrapGroupEl = document.getElementById('advWrapGroup');
+  if (wrapGroupEl) {
+    wrapGroupEl.classList.toggle('hidden', isInbox);
+    wrapGroupEl.classList.toggle('inline-grid', !isInbox);
   }
   syncCopyUrlWarning(code, document.getElementById('advUrlWarning'));
 }
@@ -3332,6 +3347,7 @@ function syncAdventControlsFromState() {
   syncSegmentedGroup('.adv-style-btn', 'data-adv-style', stateAdvent.glowStyle, 'adv-style-btn rounded-[6px] text-xs font-medium transition cursor-pointer');
   syncSegmentedGroup('.adv-thk-btn', 'data-adv-thk', stateAdvent.thickness, 'adv-thk-btn rounded-[6px] text-xs font-medium transition cursor-pointer');
   syncSegmentedGroup('.adv-wrap-btn', 'data-adv-wrap', stateAdvent.wrapMode, 'adv-wrap-btn px-3 py-1.5 rounded-[6px] text-xs font-medium transition cursor-pointer');
+  syncSegmentedGroup('.adv-channel-btn', 'data-adv-channel', stateAdvent.channelMode, 'adv-channel-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer');
   syncSegmentedGroup('.adv-festive-decor-btn', 'data-adv-decor', stateAdvent.festiveDecor, 'adv-festive-decor-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer');
   syncSegmentedGroup('.adv-festive-icon-btn', 'data-adv-icon', stateAdvent.festiveIcon, 'adv-festive-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer');
   syncSegmentedGroup('.adv-festive-snow-btn', 'data-adv-snow', stateAdvent.festiveSnow, 'adv-festive-snow-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer');
@@ -3550,6 +3566,15 @@ function bindAdventEvents() {
   document.querySelectorAll('.adv-wrap-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       stateAdvent.wrapMode = sanitizeEnum(btn.getAttribute('data-adv-wrap'), VALID_WRAPS, 'trtd');
+      syncAdventControlsFromState();
+      updateAdventCodeOutput();
+      saveAdventState();
+    });
+  });
+
+  document.querySelectorAll('.adv-channel-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      stateAdvent.channelMode = sanitizeEnum(btn.getAttribute('data-adv-channel'), VALID_CHANNELS, 'email');
       syncAdventControlsFromState();
       updateAdventCodeOutput();
       saveAdventState();
