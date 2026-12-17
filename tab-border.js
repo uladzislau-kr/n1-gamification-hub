@@ -35,6 +35,8 @@ import {
   escapeHtmlText,
   indentBlock,
   syncCopyUrlWarning,
+  formatHtmlForInbox,
+  syncCodePreWrapping,
   setRenderStatus,
   syncSegmentedGroup,
   highlightBgGroup,
@@ -70,12 +72,14 @@ const SPEED_PROFILES = {
 const VALID_STYLES = ['conic', 'shimmer'];
 const VALID_THICKNESS = [1, 2, 3];
 const VALID_WRAPS = ['trtd', 'table'];
+const VALID_CHANNELS = ['email', 'inbox'];
 const VALID_PREVIEW_THEMES = ['base', 'dark'];
 const REMOVED_LEGACY_BG_HEXES = new Set(['#19162B', '#132226', '#1F1724']);
 
 const stateBonus = {
   tab: 1,
   wrapMode: 'trtd',
+  channelMode: 'email',
   presetKey: 'spirit',
   baseProjectKey: 'spirit',
   previewTheme: 'base',
@@ -359,6 +363,7 @@ function saveBonusState() {
   writeSectionState('bonus', {
     tab: stateBonus.tab,
     wrapMode: stateBonus.wrapMode,
+    channelMode: stateBonus.channelMode,
     presetKey: stateBonus.presetKey,
     baseProjectKey: stateBonus.baseProjectKey,
     previewTheme: stateBonus.previewTheme,
@@ -389,6 +394,7 @@ function loadBonusState() {
   if (saved && typeof saved === 'object') {
     stateBonus.tab = saved.tab === 2 ? 2 : 1;
     stateBonus.wrapMode = sanitizeEnum(saved.wrapMode, VALID_WRAPS, 'trtd');
+    stateBonus.channelMode = sanitizeEnum(saved.channelMode, VALID_CHANNELS, 'email');
     stateBonus.previewTheme = sanitizeEnum(saved.previewTheme, VALID_PREVIEW_THEMES, 'base');
     stateBonus.promoText = sanitizeStr(saved.promoText, 24, 'TOPVIP').toUpperCase();
     stateBonus.bottomPadding = sanitizeInt(saved.bottomPadding, 0, 48, 20);
@@ -601,7 +607,8 @@ function buildBonusEmailHtml(forPreview = false) {
   const usePreviewDark = forPreview && stateBonus.previewTheme === 'dark';
   const activePalette = usePreviewDark ? tokens.previewDark : tokens.base;
   const lockSurface = forPreview ? false : tokens.lockSurface;
-  const hasNativeDark = !forPreview && Boolean(nativeDark);
+  const isInboxExport = !forPreview && stateBonus.channelMode === 'inbox';
+  const hasNativeDark = !forPreview && !isInboxExport && Boolean(nativeDark);
 
   const {
     bgHex,
@@ -630,7 +637,7 @@ function buildBonusEmailHtml(forPreview = false) {
 
   const bottomPad = Math.max(0, parseInt(stateBonus.bottomPadding, 10) || 0);
   const safePromoCode = escapeHtmlText(stateBonus.promoText.trim() || 'TOPVIP');
-  const effectiveWrap = forPreview ? 'table' : stateBonus.wrapMode;
+  const effectiveWrap = (forPreview || isInboxExport) ? 'table' : stateBonus.wrapMode;
 
   const transparentSpacerRow = (effectiveWrap === 'table' && bottomPad > 0)
     ? `\n  <tr>\n    <td height="${bottomPad}" style="font-size: 0; line-height: 0; height: ${bottomPad}px;">&nbsp;</td>\n  </tr>`
@@ -733,7 +740,8 @@ ${getTiersTableHtml(activePalette, 15, lockSurface, hasNativeDark)}
 </table>`;
   }
 
-  if (forPreview) return core480Table;
+if (forPreview) return core480Table;
+  if (isInboxExport) return formatHtmlForInbox(core480Table);
 
   const nativeDarkStyleBlock = buildBonusNativeDarkStyle(nativeDark, stateBonus.tab === 2);
   const innerPayload = nativeDarkStyleBlock
@@ -907,10 +915,17 @@ function renderBonusAssetCards() {
 }
 
 function updateBonusCodeOutput() {
+  const isInbox = stateBonus.channelMode === 'inbox';
   const code = buildBonusEmailHtml(false);
   const codeEl = document.getElementById('htmlCodeOutput');
   if (codeEl) {
     codeEl.textContent = code;
+    syncCodePreWrapping(codeEl, isInbox);
+  }
+  const wrapGroupEl = document.getElementById('bonusWrapGroup');
+  if (wrapGroupEl) {
+    wrapGroupEl.classList.toggle('hidden', isInbox);
+    wrapGroupEl.classList.toggle('inline-grid', !isInbox);
   }
   syncCopyUrlWarning(code, document.getElementById('bonusUrlWarning'));
 }
@@ -1102,6 +1117,7 @@ function syncBonusControlsFromState() {
   syncSegmentedGroup('.style-btn', 'data-style', stateBonus.style, 'style-btn rounded-[6px] text-xs font-medium transition cursor-pointer');
   syncSegmentedGroup('.thk-btn', 'data-thickness', stateBonus.thickness, 'thk-btn rounded-[6px] text-xs font-medium transition cursor-pointer');
   syncSegmentedGroup('.wrap-mode-btn', 'data-wrap', stateBonus.wrapMode, 'wrap-mode-btn px-3 py-1.5 rounded-[6px] text-xs font-medium transition cursor-pointer');
+  syncSegmentedGroup('.bonus-channel-btn', 'data-bonus-channel', stateBonus.channelMode, 'bonus-channel-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer');
   syncSegmentedGroup('.bonus-prevtheme-btn', 'data-bonus-prevtheme', stateBonus.previewTheme, 'bonus-prevtheme-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer');
 
   highlightBgGroup('.testbg-btn', 'data-testbg', effectiveOuterBg);
@@ -1215,9 +1231,18 @@ function bindBonusEvents() {
     });
   });
 
-  document.querySelectorAll('.wrap-mode-btn').forEach(btn => {
+ document.querySelectorAll('.wrap-mode-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       stateBonus.wrapMode = sanitizeEnum(btn.getAttribute('data-wrap'), VALID_WRAPS, 'trtd');
+      syncBonusControlsFromState();
+      updateBonusCodeOutput();
+      saveBonusState();
+    });
+  });
+
+  document.querySelectorAll('.bonus-channel-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      stateBonus.channelMode = sanitizeEnum(btn.getAttribute('data-bonus-channel'), VALID_CHANNELS, 'email');
       syncBonusControlsFromState();
       updateBonusCodeOutput();
       saveBonusState();
