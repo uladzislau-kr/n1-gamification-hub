@@ -532,16 +532,20 @@
         <div id="downloadArea" class="space-y-2.5"></div>
       </section>
 
-      <!-- STEP 4: HTML CODE -->
+    <!-- STEP 4: HTML CODE -->
       <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] p-5 space-y-3.5">
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2.5">
             <h2 class="text-[13px] font-semibold text-white">HTML-код</h2>
-            <span class="tip" data-tip="«С <tr><td>» — для вставки отдельной строкой между секциями письма (после заголовка/баннера), чтобы не обрывался фон таблицы. «Без <tr><td>» — для вставки внутрь уже открытой ячейки <td>.">?</span>
+            <span class="tip" data-tip="Email — обычный HTML для шаблона письма («С <tr><td>» между секциями или «Без <tr><td>» внутрь ячейки). Inbox — однострочный экранированный HTML (JSON-escaped) для вебхуков Customer.io.">?</span>
+            <div class="inline-grid grid-cols-2 p-0.5 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-bonus-channel="email" class="bonus-channel-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer">Email</button>
+              <button type="button" data-bonus-channel="inbox" class="bonus-channel-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer">Inbox</button>
+            </div>
           </div>
 
           <div class="flex flex-wrap items-center gap-2.5">
-            <div class="inline-grid grid-cols-2 p-0.5 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+            <div id="bonusWrapGroup" class="inline-grid grid-cols-2 p-0.5 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
               <button type="button" data-wrap="trtd" class="wrap-mode-btn px-3 py-1.5 rounded-[6px] text-xs font-medium transition cursor-pointer">
                 С &lt;tr&gt;&lt;td&gt;
               </button>
