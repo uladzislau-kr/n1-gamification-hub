@@ -867,6 +867,24 @@ export function syncCopyUrlWarning(htmlCode, warningEl) {
   warningEl.classList.toggle('inline-flex', hasPlaceholders);
 }
 
+export function formatHtmlForInbox(htmlCode) {
+  const minified = String(htmlCode || '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/>\s+</g, '><')
+    .replace(/<style>\s+/g, '<style>')
+    .replace(/\s+<\/style>/g, '</style>')
+    .trim();
+  return JSON.stringify(minified).slice(1, -1);
+}
+
+export function syncCodePreWrapping(codeEl, isInbox) {
+  const preEl = codeEl && codeEl.parentElement;
+  if (!preEl) return;
+  preEl.classList.toggle('whitespace-pre-wrap', Boolean(isInbox));
+  preEl.classList.toggle('break-all', Boolean(isInbox));
+}
+
 export function setRenderStatus(text) {
   const badgeEl = document.getElementById('renderStatusBadge');
   if (badgeEl) badgeEl.textContent = text;
