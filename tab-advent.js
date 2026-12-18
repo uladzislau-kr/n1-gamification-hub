@@ -85,6 +85,7 @@ const VALID_CHANNELS = ['email', 'inbox'];
 const VALID_FESTIVE_DECORS = ['lights', 'bulbs', 'frost', 'cane'];
 const VALID_FESTIVE_ICONS = ['snowflake', 'gift', 'tree', 'bauble'];
 const VALID_FESTIVE_SNOW = ['on', 'minimal'];
+const VALID_FESTIVE_BG_FX = ['none', 'snow', 'bokeh', 'sparks', 'stardust'];
 const VALID_PREVIEW_THEMES = ['base', 'dark'];
 const REMOVED_LEGACY_BG_HEXES = new Set(['#19162B', '#132226', '#1F1724']);
 
@@ -157,6 +158,47 @@ function getFestiveGarlandMeta(decorMode) {
   };
 }
 
+function getFestiveBgMeta(fxMode) {
+  if (fxMode === 'bokeh') {
+    return {
+      width: 240,
+      height: 168,
+      dimsLabel: '240×168 → 160×112',
+      cssSize: '160px 112px',
+      filename: 'advent-festive-bg-bokeh-240x168.gif',
+      placeholder: 'URL_GIF_ADVENT_FESTIVE_BG_BOKEH_240X168'
+    };
+  }
+  if (fxMode === 'sparks') {
+    return {
+      width: 240,
+      height: 132,
+      dimsLabel: '240×132 (тайл)',
+      cssSize: '240px 132px',
+      filename: 'advent-festive-bg-sparks-240x132.gif',
+      placeholder: 'URL_GIF_ADVENT_FESTIVE_BG_SPARKS_240X132'
+    };
+  }
+  if (fxMode === 'stardust') {
+    return {
+      width: 240,
+      height: 132,
+      dimsLabel: '240×132 (тайл)',
+      cssSize: '240px 132px',
+      filename: 'advent-festive-bg-stardust-240x132.gif',
+      placeholder: 'URL_GIF_ADVENT_FESTIVE_BG_STARDUST_240X132'
+    };
+  }
+  return {
+    width: 240,
+    height: 132,
+    dimsLabel: '240×132 (тайл)',
+    cssSize: '240px 132px',
+    filename: 'advent-festive-bg-snow-240x132.gif',
+    placeholder: 'URL_GIF_ADVENT_FESTIVE_BG_SNOW_240X132'
+  };
+}
+
 const stateAdvent = {
   subtype: 'spotlight',
   wrapMode: 'trtd',
@@ -194,13 +236,16 @@ const stateAdvent = {
   festiveIcon: 'snowflake',
   festiveSnow: 'on',
   festiveBrightness: 100,
+  festiveBgFx: 'snow',
+  festiveBgIntensity: 100,
   cdnUrls: {
     dayAura: '',
     divider: '',
     cardBorder: '',
     sparkle: '',
     festiveGarland: '',
-    festiveIcon: ''
+    festiveIcon: '',
+    festiveBg: ''
   },
   assets: {
     dayAura: null,
@@ -208,7 +253,8 @@ const stateAdvent = {
     cardBorder: null,
     sparkle: null,
     festiveGarland: null,
-    festiveIcon: null
+    festiveIcon: null,
+    festiveBg: null
   }
 };
 
@@ -1830,6 +1876,259 @@ function generateAdventFestiveIcon48Gif(colors, anim) {
 
   return encoder.finish();
 }
+/**
+ * Генератор бесшовного прозрачного тайла фоновых частиц для Festive-режимов (20 FPS, < 100 КБ):
+ *   - 'snow'     (240×132): двуслойный параллакс-снегопад + морозные искры
+ *   - 'bokeh'    (240×168): полупрозрачное оптическое боке (4x4 Bayer) + 8-лучевые звёзды
+ *   - 'sparks'   (240×132): восходящие золотые/брендовые искры и конфетти с мерцанием
+ *   - 'stardust' (240×132): деликатная диагональная звёздная пыль и алмазные вспышки
+ */
+function generateAdventFestiveBgGif(colors, anim) {
+  const fxMode = anim.festiveBgFx || 'snow';
+  const meta = getFestiveBgMeta(fxMode);
+  const W = meta.width;
+  const H = meta.height;
+  const tau = Math.PI * 2;
+  const frameCount = anim.frameCount;
+  const bFactor = clamp((typeof anim.festiveBgIntensity === 'number' ? anim.festiveBgIntensity : 100) / 100, 0.4, 1.5);
+
+  const masterPalette = buildAdventFestiveMasterPalette(colors);
+  const encoder = new PureGifEncoder(W, H, masterPalette, {
+    delayCs: ADVENT_FRAME_DELAY_CS,
+    transparent: true,
+    transparentIndex: 0
+  });
+
+  const pixels = new Uint8Array(W * H);
+
+  if (fxMode === 'snow') {
+    const flakes = [
+      { x0: 0.08, y0: 0.11, r: 4.4, speedY: 1, sway: 5.5, phase: 0.05, crystal: true },
+      { x0: 0.34, y0: 0.58, r: 3.8, speedY: 1, sway: 4.8, phase: 0.42, crystal: true },
+      { x0: 0.63, y0: 0.27, r: 4.6, speedY: 1, sway: 5.8, phase: 0.73, crystal: true },
+      { x0: 0.87, y0: 0.79, r: 3.9, speedY: 1, sway: 4.5, phase: 0.19, crystal: true },
+      { x0: 0.21, y0: 0.84, r: 2.5, speedY: 1, sway: 4.2, phase: 0.61, crystal: false },
+      { x0: 0.49, y0: 0.14, r: 2.7, speedY: 1, sway: 4.6, phase: 0.28, crystal: false },
+      { x0: 0.76, y0: 0.52, r: 2.4, speedY: 1, sway: 3.9, phase: 0.88, crystal: false },
+      { x0: 0.94, y0: 0.36, r: 2.3, speedY: 1, sway: 3.6, phase: 0.51, crystal: false },
+      { x0: 0.15, y0: 0.29, r: 1.5, speedY: 2, sway: 2.2, phase: 0.67, crystal: false },
+      { x0: 0.42, y0: 0.72, r: 1.5, speedY: 2, sway: 2.4, phase: 0.81, crystal: false },
+      { x0: 0.69, y0: 0.91, r: 1.4, speedY: 2, sway: 2.2, phase: 0.54, crystal: false },
+      { x0: 0.92, y0: 0.64, r: 1.4, speedY: 2, sway: 2.3, phase: 0.95, crystal: false }
+    ];
+    const sparks = [
+      { x: 0.18, y: 0.48, r: 4.8, phase: 0.00, gold: true },
+      { x: 0.72, y: 0.22, r: 5.0, phase: 0.68, gold: false }
+    ];
+
+    for (let f = 0; f < frameCount; f++) {
+      const phase = f / frameCount;
+      const theta = phase * tau;
+      pixels.fill(0);
+
+      for (let i = 0; i < flakes.length; i++) {
+        const p = flakes[i];
+        const rScaled = p.r * (0.82 + 0.18 * bFactor);
+        const cy = ((p.y0 + phase * p.speedY) % 1) * H;
+        const cx = (p.x0 * W + Math.sin(theta * p.speedY + p.phase * tau) * p.sway + W) % W;
+        const twinkle = 0.68 + 0.32 * Math.sin(theta + p.phase * tau);
+        const span = Math.ceil(rScaled + 1);
+
+        for (let dy = -span; dy <= span; dy++) {
+          const py = ((Math.round(cy) + dy) % H + H) % H;
+          for (let dx = -span; dx <= span; dx++) {
+            const px = ((Math.round(cx) + dx) % W + W) % W;
+            const ddx = (Math.round(cx) + dx) - cx;
+            const ddy = (Math.round(cy) + dy) - cy;
+            if (p.crystal) {
+              const cr = sixRaySnowflakeField(ddx, ddy, rScaled);
+              if (cr > 0.28) {
+                pixels[py * W + px] = advFrostIdx(clamp01((0.30 + cr * 0.70) * twinkle * (0.75 + 0.25 * bFactor)));
+              }
+            } else {
+              const dist = Math.sqrt(ddx * ddx + ddy * ddy);
+              if (dist <= rScaled) {
+                const core = 1 - dist / Math.max(0.5, rScaled);
+                pixels[py * W + px] = advFrostIdx(clamp01((0.34 + core * 0.66) * twinkle * (0.72 + 0.28 * bFactor)));
+              }
+            }
+          }
+        }
+      }
+
+      for (let s = 0; s < sparks.length; s++) {
+        const sp = sparks[s];
+        const wave = 0.5 - 0.5 * Math.cos(theta - sp.phase * tau);
+        const pulse = Math.pow(wave, 1.8) * bFactor;
+        if (pulse > 0.16) {
+          const rNow = sp.r * (0.55 + 0.45 * Math.min(1.2, pulse));
+          splatAdventFourPointStar(pixels, W, H, sp.x * W, sp.y * H, rNow, rNow, clamp01(pulse), sp.gold ? advGoldIdx : advFrostIdx, true);
+        }
+      }
+
+      encoder.addFrame(pixels);
+    }
+  } else if (fxMode === 'bokeh') {
+    const orbs = [
+      { x0: 0.14, y0: 0.26, r: 12.0, ox: 5.5, oy: 4.0, phase: 0.00, kind: 'gold' },
+      { x0: 0.42, y0: 0.74, r: 13.5, ox: -5.0, oy: 4.5, phase: 0.36, kind: 'brand' },
+      { x0: 0.70, y0: 0.28, r: 10.5, ox: 4.5, oy: -4.0, phase: 0.71, kind: 'frost' },
+      { x0: 0.88, y0: 0.70, r: 11.5, ox: -5.5, oy: -4.0, phase: 0.19, kind: 'gold' },
+      { x0: 0.56, y0: 0.48, r: 9.5, ox: -4.0, oy: 3.5, phase: 0.84, kind: 'gold' }
+    ];
+    const stars = [
+      { x: 0.22, y: 0.48, r: 8.2, phase: 0.12, gold: true },
+      { x: 0.62, y: 0.18, r: 7.4, phase: 0.58, gold: false },
+      { x: 0.82, y: 0.44, r: 8.6, phase: 0.86, gold: true }
+    ];
+
+    for (let f = 0; f < frameCount; f++) {
+      const phase = f / frameCount;
+      const theta = phase * tau;
+      pixels.fill(0);
+
+      for (let i = 0; i < orbs.length; i++) {
+        const orb = orbs[i];
+        const rawWave = 0.5 - 0.5 * Math.cos(theta - orb.phase * tau);
+        const env = 0.14 + 0.86 * Math.pow(rawWave, 1.3);
+        const rNow = orb.r * (0.86 + 0.14 * env) * (0.86 + 0.14 * bFactor);
+        const cx = orb.x0 * W + Math.sin(theta + orb.phase * tau) * orb.ox;
+        const cy = orb.y0 * H + Math.cos(theta + orb.phase * tau) * orb.oy;
+        const span = Math.ceil(rNow + 1);
+        const mapper = orb.kind === 'brand' ? advBrandIdx : (orb.kind === 'frost' ? advFrostIdx : advGoldIdx);
+
+        for (let dy = -span; dy <= span; dy++) {
+          const rawY = Math.round(cy) + dy;
+          const py = ((rawY % H) + H) % H;
+          const ddy = rawY - cy;
+          for (let dx = -span; dx <= span; dx++) {
+            const rawX = Math.round(cx) + dx;
+            const px = ((rawX % W) + W) % W;
+            const ddx = rawX - cx;
+            const rNorm = Math.sqrt(ddx * ddx + ddy * ddy) / Math.max(1, rNow);
+            if (rNorm > 1.0) continue;
+
+            const rim = rNorm < 0.72 ? 0.14 : 0.46 * Math.sin(((rNorm - 0.72) / 0.28) * Math.PI);
+            const alpha = rim * env * bFactor;
+            const thr = (BAYER_4X4[((py & 3) << 2) | (px & 3)] + 0.5) / 16;
+            if (alpha > thr) {
+              pixels[py * W + px] = mapper(clamp01(0.55 + rNorm * 0.42));
+            }
+          }
+        }
+      }
+
+      for (let s = 0; s < stars.length; s++) {
+        const st = stars[s];
+        const wave = 0.5 - 0.5 * Math.cos(theta - st.phase * tau);
+        const pulse = Math.pow(wave, 1.7) * bFactor;
+        if (pulse > 0.15) {
+          splatAdventEightRayStar(pixels, W, H, st.x * W, st.y * H, st.r * (0.5 + 0.5 * Math.min(1.2, pulse)), clamp01(pulse), st.gold ? advGoldIdx : advFrostIdx, true);
+        }
+      }
+
+      encoder.addFrame(pixels);
+    }
+  } else if (fxMode === 'sparks') {
+    // Новые частицы #1: восходящие праздничные искры и золотые огоньки
+    const embers = [
+      { x0: 0.08, y0: 0.12, r: 2.6, speedY: 1, sway: 7.0, phase: 0.05, kind: 'gold' },
+      { x0: 0.22, y0: 0.64, r: 1.9, speedY: 2, sway: 4.5, phase: 0.34, kind: 'brand' },
+      { x0: 0.37, y0: 0.32, r: 2.8, speedY: 1, sway: 6.2, phase: 0.61, kind: 'gold' },
+      { x0: 0.52, y0: 0.80, r: 2.0, speedY: 2, sway: 5.0, phase: 0.18, kind: 'frost' },
+      { x0: 0.66, y0: 0.48, r: 2.7, speedY: 1, sway: 6.5, phase: 0.77, kind: 'gold' },
+      { x0: 0.79, y0: 0.16, r: 2.1, speedY: 2, sway: 4.8, phase: 0.49, kind: 'brand' },
+      { x0: 0.91, y0: 0.68, r: 2.4, speedY: 1, sway: 5.8, phase: 0.90, kind: 'gold' },
+      { x0: 0.14, y0: 0.88, r: 1.6, speedY: 2, sway: 3.5, phase: 0.22, kind: 'gold' },
+      { x0: 0.46, y0: 0.08, r: 1.7, speedY: 2, sway: 3.8, phase: 0.55, kind: 'brand' },
+      { x0: 0.73, y0: 0.92, r: 1.6, speedY: 2, sway: 3.6, phase: 0.83, kind: 'gold' }
+    ];
+
+    for (let f = 0; f < frameCount; f++) {
+      const phase = f / frameCount;
+      const theta = phase * tau;
+      pixels.fill(0);
+
+      for (let i = 0; i < embers.length; i++) {
+        const em = embers[i];
+        // Подъём снизу вверх
+        const cy = ((1 - ((em.y0 + phase * em.speedY) % 1)) * H + H) % H;
+        const cx = (em.x0 * W + Math.sin(theta * em.speedY + em.phase * tau) * em.sway + W) % W;
+        const life = (phase * em.speedY + em.phase) % 1;
+        const twinkle = (0.35 + 0.65 * Math.sin(life * Math.PI)) * bFactor;
+        if (twinkle < 0.18) continue;
+
+        const mapper = em.kind === 'brand' ? advBrandIdx : (em.kind === 'frost' ? advFrostIdx : advGoldIdx);
+        const rNow = em.r * (0.75 + 0.25 * Math.min(1.2, twinkle));
+
+        if (em.r >= 2.5 && twinkle > 0.55) {
+          splatAdventFourPointStar(pixels, W, H, cx, cy, rNow * 2.1, rNow * 2.1, clamp01(twinkle), mapper, true);
+        } else {
+          const span = Math.ceil(rNow + 1);
+          for (let dy = -span; dy <= span; dy++) {
+            const py = ((Math.round(cy) + dy) % H + H) % H;
+            for (let dx = -span; dx <= span; dx++) {
+              const px = ((Math.round(cx) + dx) % W + W) % W;
+              const dist = Math.sqrt(((Math.round(cx) + dx) - cx) ** 2 + ((Math.round(cy) + dy) - cy) ** 2);
+              if (dist <= rNow) {
+                pixels[py * W + px] = mapper(clamp01((1 - dist / Math.max(0.5, rNow)) * 0.65 + 0.35 * twinkle));
+              }
+            }
+          }
+        }
+      }
+
+      encoder.addFrame(pixels);
+    }
+  } else {
+    // Новые частицы #2: деликатная звёздная пыль (stardust)
+    const nodes = [
+      { x: 0.09, y: 0.22, r: 5.8, phase: 0.04, gold: true },
+      { x: 0.26, y: 0.68, r: 4.2, phase: 0.38, gold: false },
+      { x: 0.43, y: 0.18, r: 6.4, phase: 0.72, gold: true },
+      { x: 0.61, y: 0.58, r: 4.6, phase: 0.16, gold: false },
+      { x: 0.78, y: 0.28, r: 6.0, phase: 0.52, gold: true },
+      { x: 0.91, y: 0.76, r: 4.4, phase: 0.88, gold: false },
+      { x: 0.18, y: 0.84, r: 3.4, phase: 0.64, gold: true },
+      { x: 0.53, y: 0.88, r: 3.2, phase: 0.29, gold: false },
+      { x: 0.84, y: 0.54, r: 3.6, phase: 0.45, gold: true }
+    ];
+    const dots = [
+      { x: 0.14, y: 0.42, phase: 0.11 }, { x: 0.31, y: 0.34, phase: 0.47 },
+      { x: 0.48, y: 0.62, phase: 0.81 }, { x: 0.67, y: 0.14, phase: 0.24 },
+      { x: 0.73, y: 0.78, phase: 0.66 }, { x: 0.88, y: 0.19, phase: 0.93 }
+    ];
+
+    for (let f = 0; f < frameCount; f++) {
+      const phase = f / frameCount;
+      const theta = phase * tau;
+      pixels.fill(0);
+
+      for (let i = 0; i < nodes.length; i++) {
+        const nd = nodes[i];
+        const wave = 0.5 - 0.5 * Math.cos(theta - nd.phase * tau);
+        const pulse = Math.pow(wave, 2.2) * bFactor;
+        if (pulse <= 0.14) continue;
+        const rNow = nd.r * (0.45 + 0.55 * Math.min(1.2, pulse));
+        splatAdventFourPointStar(pixels, W, H, nd.x * W, nd.y * H, rNow, rNow, clamp01(pulse), nd.gold ? advGoldIdx : advFrostIdx, true);
+      }
+
+      for (let d = 0; d < dots.length; d++) {
+        const dt = dots[d];
+        const wave = 0.5 - 0.5 * Math.cos(theta * 2 - dt.phase * tau);
+        if (wave * bFactor < 0.45) continue;
+        const px = Math.round(dt.x * W) % W;
+        const py = Math.round(dt.y * H) % H;
+        pixels[py * W + px] = d % 2 === 0 ? advGoldIdx(0.88) : advFrostIdx(0.92);
+      }
+
+      encoder.addFrame(pixels);
+    }
+  }
+
+  return encoder.finish();
+}
+
 /* =========================================================================
    3. ДАТЫ ЛЕНТЫ КАЛЕНДАРЯ (-2..-1..0..+1..+2 ИЛИ -1..0..+1)
    ========================================================================= */
@@ -1936,13 +2235,16 @@ function saveAdventState() {
     festiveIcon: stateAdvent.festiveIcon,
     festiveSnow: stateAdvent.festiveSnow,
     festiveBrightness: stateAdvent.festiveBrightness,
+    festiveBgFx: stateAdvent.festiveBgFx,
+    festiveBgIntensity: stateAdvent.festiveBgIntensity,
     cdnUrls: {
       dayAura: stateAdvent.cdnUrls.dayAura,
       divider: stateAdvent.cdnUrls.divider,
       cardBorder: stateAdvent.cdnUrls.cardBorder,
       sparkle: stateAdvent.cdnUrls.sparkle,
       festiveGarland: stateAdvent.cdnUrls.festiveGarland,
-      festiveIcon: stateAdvent.cdnUrls.festiveIcon
+      festiveIcon: stateAdvent.cdnUrls.festiveIcon,
+      festiveBg: stateAdvent.cdnUrls.festiveBg
     }
   });
 }
@@ -1979,6 +2281,8 @@ function loadAdventState() {
     stateAdvent.festiveIcon = sanitizeEnum(saved.festiveIcon, VALID_FESTIVE_ICONS, 'snowflake');
     stateAdvent.festiveSnow = sanitizeEnum(saved.festiveSnow, VALID_FESTIVE_SNOW, 'on');
     stateAdvent.festiveBrightness = sanitizeInt(saved.festiveBrightness, 40, 150, 100);
+    stateAdvent.festiveBgFx = sanitizeEnum(saved.festiveBgFx, VALID_FESTIVE_BG_FX, 'snow');
+    stateAdvent.festiveBgIntensity = sanitizeInt(saved.festiveBgIntensity, 40, 150, 100);
 
     const rawCardBg = sanitizeHex(saved.cardBgColor, '#1A1A2E');
     const rawEmailBg = sanitizeHex(saved.previewEmailBg, '#1B1B33');
@@ -2031,6 +2335,7 @@ function loadAdventState() {
       stateAdvent.cdnUrls.sparkle = sanitizeUrl(saved.cdnUrls.sparkle);
       stateAdvent.cdnUrls.festiveGarland = sanitizeUrl(saved.cdnUrls.festiveGarland);
       stateAdvent.cdnUrls.festiveIcon = sanitizeUrl(saved.cdnUrls.festiveIcon);
+      stateAdvent.cdnUrls.festiveBg = sanitizeUrl(saved.cdnUrls.festiveBg);
     }
   }
 
@@ -2730,7 +3035,19 @@ function buildAdventEmailHtml(forPreview = false) {
   const titleLineHeight = isCompactInbox ? '1.2' : '1.25';
   const titleTrack = isCompactInbox ? '0.2px' : '0.3px';
 
-  const offerInnerTable = `        <table${surfClsAttr} role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${bgHex}" style="width: 100%; border-collapse: separate !important; border-spacing: 0; ${bgCss}">
+  const hasFestiveBgFx = isFestive && stateAdvent.festiveBgFx !== 'none';
+  const festiveBgMeta = hasFestiveBgFx ? getFestiveBgMeta(stateAdvent.festiveBgFx) : null;
+  const festiveBgUrl = hasFestiveBgFx
+    ? (forPreview
+        ? (stateAdvent.assets.festiveBg ? stateAdvent.assets.festiveBg.dataUrl : '')
+        : (stateAdvent.cdnUrls.festiveBg.trim() || festiveBgMeta.placeholder))
+    : '';
+  const offerBgAttr = hasFestiveBgFx ? ` background="${festiveBgUrl}"` : '';
+  const offerBgStyle = hasFestiveBgFx
+    ? ` background-image: url('${festiveBgUrl}'); background-repeat: repeat; background-position: center top; background-size: ${festiveBgMeta.cssSize};`
+    : '';
+
+  const offerInnerTable = `        <table${surfClsAttr} role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${bgHex}"${offerBgAttr} style="width: 100%; border-collapse: separate !important; border-spacing: 0; ${bgCss}${offerBgStyle}">
 ${festiveTopGarlandRowHtml}          <tr>
             <td align="center" style="padding: ${mainCellPad};${mainCellRadiusStyle}">
 ${badgeBlockHtml}              <div${titleClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: ${titleFontSize}; line-height: ${titleLineHeight}; color: ${titleHex}; font-weight: 900; letter-spacing: ${titleTrack};">${safeTitle}</div>${subtitleBlockHtml}${promoBlockHtml}
@@ -2846,7 +3163,9 @@ function rebuildAdventGifsAndRender() {
       glowStyle: stateAdvent.glowStyle,
       festiveDecor: stateAdvent.festiveDecor,
       festiveIcon: stateAdvent.festiveIcon,
-      festiveBrightness: stateAdvent.festiveBrightness
+      festiveBrightness: stateAdvent.festiveBrightness,
+      festiveBgFx: stateAdvent.festiveBgFx,
+      festiveBgIntensity: stateAdvent.festiveBgIntensity
     };
 
     if (stateAdvent.subtype === 'spotlight') {
@@ -2868,6 +3187,7 @@ function rebuildAdventGifsAndRender() {
       stateAdvent.assets.sparkle = null;
       stateAdvent.assets.festiveGarland = null;
       stateAdvent.assets.festiveIcon = null;
+      stateAdvent.assets.festiveBg = null;
     } else if (stateAdvent.subtype === 'festive') {
       const garlandMeta = getFestiveGarlandMeta(stateAdvent.festiveDecor);
       const garlandBytes = generateAdventFestiveGarlandRetinaGif(colors, anim);
@@ -2884,6 +3204,18 @@ function rebuildAdventGifsAndRender() {
         '48×48 → 20×20',
         'advent'
       );
+      if (stateAdvent.festiveBgFx !== 'none') {
+        const bgMeta = getFestiveBgMeta(stateAdvent.festiveBgFx);
+        const bgBytes = generateAdventFestiveBgGif(colors, anim);
+        stateAdvent.assets.festiveBg = createManagedGifAsset(
+          bgBytes,
+          bgMeta.filename,
+          bgMeta.dimsLabel,
+          'advent'
+        );
+      } else {
+        stateAdvent.assets.festiveBg = null;
+      }
       stateAdvent.assets.dayAura = null;
       stateAdvent.assets.divider = null;
       stateAdvent.assets.cardBorder = null;
@@ -2977,8 +3309,9 @@ function renderAdventAssetCards() {
   } else if (stateAdvent.subtype === 'festive') {
     const garland = stateAdvent.assets.festiveGarland;
     const icon = stateAdvent.assets.festiveIcon;
+    const bgAsset = stateAdvent.assets.festiveBg;
     if (!garland || !icon) return;
-    updateAssetSummary(descEl, [garland, icon]);
+    updateAssetSummary(descEl, bgAsset ? [garland, icon, bgAsset] : [garland, icon]);
 
     const garlandMeta = getFestiveGarlandMeta(stateAdvent.festiveDecor);
     const thumbH = garlandMeta.thumbH;
@@ -3025,6 +3358,21 @@ function renderAdventAssetCards() {
             Скачать .gif
           </a>
         </div>
+${bgAsset ? `        <div class="bg-[#090A0D] border ${bgAsset.isOverLimit ? 'border-[#F59E0B]/40' : 'border-[#1B1D26]'} rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div class="flex items-center gap-3 sm:w-64 shrink-0">
+            <div class="w-11 h-11 rounded-lg checkerboard border border-[#242735] shrink-0 overflow-hidden" style="background-image: url('${bgAsset.dataUrl}'); background-size: 64px 44px; background-repeat: repeat; background-position: center top;"></div>
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-white mono truncate">${escapeHtmlText(bgAsset.filename)}</div>
+              <div class="text-[11px] text-[#6C7082] mono mt-0.5">${escapeHtmlText(bgAsset.dims)} • ${formatAssetSizeHtml(bgAsset)}</div>
+            </div>
+          </div>
+          <div class="flex-1 min-w-0">
+            <input type="text" data-adv-cdn="festiveBg" value="${escapeHtmlText(stateAdvent.cdnUrls.festiveBg)}" placeholder="CDN URL фоновых частиц (https://...gif)" class="adv-cdn-input mono w-full h-8 px-3 text-xs rounded-lg bg-[#101116] border border-[#1F212B] text-white placeholder-[#555869] focus:outline-none focus:border-[#3B82F6]" />
+          </div>
+          <a href="${bgAsset.blobUrl}" download="${escapeHtmlText(bgAsset.filename)}" class="inline-flex items-center justify-center px-3.5 h-8 rounded-lg bg-[#F4F4F6] hover:bg-white text-[#09090B] font-semibold text-xs transition shrink-0">
+            Скачать .gif
+          </a>
+        </div>` : ''}
       </div>`;
   } else {
     const card = stateAdvent.assets.cardBorder;
@@ -3247,6 +3595,16 @@ function syncAdventControlsFromState() {
   if (brightRange) brightRange.value = stateAdvent.festiveBrightness;
   if (brightLabel) brightLabel.textContent = `${stateAdvent.festiveBrightness}%`;
 
+  const bgIntWrap = document.getElementById('advFestiveBgIntensityWrap');
+  if (bgIntWrap) {
+    bgIntWrap.classList.toggle('opacity-40', stateAdvent.festiveBgFx === 'none');
+    bgIntWrap.classList.toggle('pointer-events-none', stateAdvent.festiveBgFx === 'none');
+  }
+  const bgIntRange = document.getElementById('advBgIntensityRange');
+  const bgIntLabel = document.getElementById('advBgIntensityLabel');
+  if (bgIntRange) bgIntRange.value = stateAdvent.festiveBgIntensity;
+  if (bgIntLabel) bgIntLabel.textContent = `${stateAdvent.festiveBgIntensity}%`;
+
   const glowCol = document.getElementById('advGlowStyleCol');
   if (glowCol) {
     glowCol.classList.toggle('hidden', isFestive);
@@ -3335,6 +3693,7 @@ function syncAdventControlsFromState() {
   syncSegmentedGroup('.adv-festive-decor-btn', 'data-adv-decor', stateAdvent.festiveDecor, 'adv-festive-decor-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer');
   syncSegmentedGroup('.adv-festive-icon-btn', 'data-adv-icon', stateAdvent.festiveIcon, 'adv-festive-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer');
   syncSegmentedGroup('.adv-festive-snow-btn', 'data-adv-snow', stateAdvent.festiveSnow, 'adv-festive-snow-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer');
+  syncSegmentedGroup('.adv-festive-bgfx-btn', 'data-adv-bg-fx', stateAdvent.festiveBgFx, 'adv-festive-bgfx-btn rounded-[6px] text-[11px] font-medium transition cursor-pointer');
   syncSegmentedGroup('.adv-prevtheme-btn', 'data-adv-prevtheme', stateAdvent.previewTheme, 'adv-prevtheme-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer');
 
   highlightBgGroup('.adv-testbg-btn', 'data-adv-testbg', effectiveOuterBg);
@@ -3469,6 +3828,29 @@ function bindAdventEvents() {
       updateAdventUiViews(false);
     });
   });
+
+  document.querySelectorAll('.adv-festive-bgfx-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      debouncedRebuildAdventGifs.cancel();
+      stateAdvent.festiveBgFx = sanitizeEnum(btn.getAttribute('data-adv-bg-fx'), VALID_FESTIVE_BG_FX, 'snow');
+      syncAdventControlsFromState();
+      rebuildAdventGifsAndRender();
+    });
+  });
+
+  const bgIntRange = document.getElementById('advBgIntensityRange');
+  if (bgIntRange) {
+    bgIntRange.addEventListener('input', (e) => {
+      const val = sanitizeInt(e.target.value, 40, 150, 100);
+      stateAdvent.festiveBgIntensity = val;
+      const lbl = document.getElementById('advBgIntensityLabel');
+      if (lbl) lbl.textContent = `${val}%`;
+      saveAdventState();
+      if (stateAdvent.subtype === 'festive' && stateAdvent.festiveBgFx !== 'none') {
+        debouncedRebuildAdventGifs();
+      }
+    });
+  }
 
   // Скорость, стиль свечения, толщина, отступ снизу
   document.querySelectorAll('.adv-dur-btn').forEach(btn => {

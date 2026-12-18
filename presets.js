@@ -85,7 +85,8 @@ function createEmptyCdnSlot() {
       cardBorder: '',
       sparkle: '',
       festiveGarland: '',
-      festiveIcon: ''
+      festiveIcon: '',
+      festiveBg: ''
     },
     ornament: {
       toy: '',
