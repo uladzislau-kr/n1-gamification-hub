@@ -783,65 +783,40 @@ function generateAdventDivider480x2Gif(colors, anim) {
   const W = 480;
   const H = 2;
   const frameCount = anim.frameCount;
-  const glowEdgeRgb = lerpColor(colors.borderDarkRgb, colors.accentRgb, 0.52);
-  const brightCoreRgb = lerpColor(colors.shimmerRgb, [255, 255, 255], 0.72);
+  const baseLineRgb = colors.dividerRgb || lerpColor(colors.cardBgRgb || [26, 26, 46], [120, 124, 156], 0.28);
+  const subtleWarmRgb = lerpColor(baseLineRgb, colors.borderDarkRgb, 0.58);
+  const brightCoreRgb = lerpColor(colors.shimmerRgb, [255, 255, 255], 0.68);
 
   const palette = buildGradientPalette([
-    { pos: 0.00, rgb: glowEdgeRgb },
-    { pos: 0.42, rgb: colors.accentRgb },
-    { pos: 0.80, rgb: colors.shimmerRgb },
+    { pos: 0.00, rgb: baseLineRgb },
+    { pos: 0.24, rgb: subtleWarmRgb },
+    { pos: 0.56, rgb: colors.accentRgb },
+    { pos: 0.84, rgb: colors.shimmerRgb },
     { pos: 1.00, rgb: brightCoreRgb }
   ]);
 
   const encoder = new PureGifEncoder(W, H, palette, {
     delayCs: ADVENT_FRAME_DELAY_CS,
-    transparent: true,
-    transparentIndex: 0
+    transparent: false
   });
 
-  const sparkNodes = [0.10, 0.22, 0.34];
   const pixels = new Uint8Array(W * H);
-  const alphaCutoff = 0.07;
 
   for (let f = 0; f < frameCount; f++) {
     const phase = f / frameCount;
-    const tau = Math.PI * 2;
-    const breath = 0.5 - 0.5 * Math.cos(phase * tau);
+    const breath = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
+    const sweepPos = -0.22 + phase * 1.44;
 
     for (let x = 0; x < W; x++) {
-      const distFromCenter = Math.abs((x / (W - 1)) - 0.5); // 0..0.5
+      const nx = x / (W - 1);
+      // Плавная огибающая от 0 на краях до 1 в центре — гарантирует отсутствие обрывов
+      const envelope = Math.pow(Math.sin(nx * Math.PI), 0.75);
+      const baseGlow = 0.26 + 0.16 * breath;
+      const dSweep = nx - sweepPos;
+      const glare = Math.exp(-(dSweep * dSweep) / 0.018) * 0.58;
+      const val = clamp01((baseGlow + glare) * envelope);
 
-      // Две встречные кометы от центра к самым краям карточки
-      let cometSum = 0;
-      for (let w = 0; w < 2; w++) {
-        const wLife = (phase + w * 0.5) % 1;
-        const wEnv = Math.sin(wLife * Math.PI);
-        const wFront = wLife * 0.47;
-        const d = distFromCenter - wFront;
-        const sigma = d >= 0 ? 0.022 : 0.068;
-        cometSum += Math.exp(-(d * d) / (2 * sigma * sigma)) * wEnv;
-      }
-
-      // Мерцающие микро-алмазы вдоль линии
-      let glints = 0;
-      for (let s = 0; s < sparkNodes.length; s++) {
-        const sd = Math.abs(distFromCenter - sparkNodes[s]);
-        if (sd < 0.025) {
-          const spWave = 0.5 - 0.5 * Math.cos(phase * tau * 2 - s * 1.4);
-          glints += Math.exp(-(sd * sd) / 0.00012) * Math.pow(spWave, 3.0) * 0.55;
-        }
-      }
-
-      const centerJewel = Math.exp(-(distFromCenter * distFromCenter) / 0.014) * (0.34 + 0.52 * breath);
-      const ambientTaper = Math.max(0, 1 - distFromCenter * 2.08) * 0.12;
-      const edgeFade = clamp01((0.5 - distFromCenter) / 0.08);
-      const val = clamp01((ambientTaper + cometSum * 0.72 + centerJewel + glints) * edgeFade);
-
-      let pIdx = 0;
-      if (val > alphaCutoff) {
-        const norm = clamp01((val - alphaCutoff) / (1 - alphaCutoff));
-        pIdx = 1 + Math.min(254, Math.round(norm * 254));
-      }
+      const pIdx = 1 + Math.min(254, Math.round(val * 254));
       pixels[x] = pIdx;
       pixels[W + x] = pIdx;
     }
@@ -3271,6 +3246,7 @@ function rebuildAdventGifsAndRender() {
       shimmerRgb: hexToRgb(stateAdvent.shimmerColor),
       borderDarkRgb: hexToRgb(stateAdvent.borderDarkColor),
       cardBgRgb: hexToRgb(stateAdvent.cardBgColor),
+      dividerRgb: hexToRgb(resolved.dividerColor || '#383852'),
       highlightRgb: hexToRgb(stateAdvent.highlightColor)
     };
     const profile = getSpeedProfile(stateAdvent.speedKey);
