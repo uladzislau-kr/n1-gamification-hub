@@ -331,6 +331,41 @@
             </button>
           </div>
         </div>
+
+        <!-- Group 5: Reward Tier Scale (Lootbox) -->
+        <div>
+          <div class="px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#555869]">
+            Шкала наград
+          </div>
+          <div class="space-y-0.5">
+            <button type="button" data-nav-module="lootbox" data-nav-sub="bokeh" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="8" width="18" height="4" rx="1"></rect>
+                <path d="M12 8v13"></path>
+                <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"></path>
+                <path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"></path>
+              </svg>
+              <span>Золотое боке</span>
+            </button>
+
+            <button type="button" data-nav-module="lootbox" data-nav-sub="embers" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3z"></path>
+                <path d="M5 19l.9 2.1L8 22l-2.1.9L5 25" transform="translate(0 -3)"></path>
+                <circle cx="19" cy="17" r="1.5"></circle>
+              </svg>
+              <span>Искры удачи</span>
+            </button>
+
+            <button type="button" data-nav-module="lootbox" data-nav-sub="prism" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="12 2 19 8.5 12 22 5 8.5 12 2"></polygon>
+                <line x1="5" y1="8.5" x2="19" y2="8.5"></line>
+              </svg>
+              <span>Лучи триумфа</span>
+            </button>
+          </div>
+        </div>
       </nav>
     </div>
 
@@ -1543,6 +1578,343 @@
       </section>
     </main>
 
+    <!-- ===================== MODULE 5: REWARD TIER SCALE (LOOTBOX) ===================== -->
+    <main id="workspaceLootbox" class="hidden max-w-[920px] mx-auto px-4 sm:px-8 py-7 space-y-5">
+
+      <!-- Top Bar: Current Subtype Title + Brand Preset Dropdown -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-1 relative z-20">
+        <div>
+          <div class="text-[11px] font-medium text-[#6C7082]">Шкала наград</div>
+          <h1 id="lootboxPageTitle" class="text-lg font-semibold text-white tracking-tight">Золотое боке</h1>
+        </div>
+
+        <div id="lbPresetMount"></div>
+      </div>
+
+      <!-- STEP 1: SETTINGS (UNIFIED STRUCTURED CARD) -->
+      <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] p-5 space-y-5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <h2 class="text-[13px] font-semibold text-white">Настройки</h2>
+            <span id="lbIconBadge" class="mono text-[11px] px-2 py-0.5 rounded-md bg-[#161922] border border-[#232735] text-[#D4D7E3]">Лутбокс</span>
+          </div>
+          <span id="lbDurationLabel" class="mono text-[11px] text-[#6C7082]">2.7с</span>
+        </div>
+
+        <!-- Row 1: 3D GIF Icon, Layout Mode & Motion Amplitude -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+          <div class="sm:col-span-6">
+            <div class="flex items-center gap-1.5 mb-1.5">
+              <span class="text-xs text-[#9CA0B0]">3D GIF-иконка</span>
+              <span class="tip" data-tip="Пять процедурных 3D-иконок (112×112 → 52×52px Retina 2x) в единой палитре проекта: лутбокс и сундук с вылетающими монетами/кристаллами, корона, бриллиант и каскад монет.">?</span>
+            </div>
+            <div class="grid grid-cols-5 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-lb-icon="lootbox" class="lb-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Лутбокс</button>
+              <button type="button" data-lb-icon="chest" class="lb-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Сундук</button>
+              <button type="button" data-lb-icon="crown" class="lb-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Корона</button>
+              <button type="button" data-lb-icon="diamond" class="lb-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Кристалл</button>
+              <button type="button" data-lb-icon="coins" class="lb-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Монеты</button>
+            </div>
+          </div>
+
+          <div class="sm:col-span-3">
+            <div class="flex items-center gap-1.5 mb-1.5">
+              <span class="text-xs text-[#9CA0B0]">Вид блока</span>
+              <span class="tip" data-tip="«Открытый» — прозрачная шапка поверх фона письма/Inbox + анимированная панель шкалы. «Карточка» — автономная скруглённая подложка проекта.">?</span>
+            </div>
+            <div class="grid grid-cols-2 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-lb-layout="open" class="lb-layout-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Открытый</button>
+              <button type="button" data-lb-layout="card" class="lb-layout-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Карточка</button>
+            </div>
+          </div>
+
+          <div class="sm:col-span-3">
+            <label class="block text-xs text-[#9CA0B0] mb-1.5">Амплитуда иконки</label>
+            <div class="grid grid-cols-3 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-lb-motion="soft" class="lb-motion-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Мягко</button>
+              <button type="button" data-lb-motion="normal" class="lb-motion-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Стандарт</button>
+              <button type="button" data-lb-motion="lively" class="lb-motion-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Бодро</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 2: Header Texts & Optional Deep Link -->
+        <div class="pt-4 border-t border-[#181A22] space-y-3.5">
+          <div class="text-xs text-[#9CA0B0]">Шапка и тексты</div>
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
+            <div class="sm:col-span-7">
+              <label for="lbHeadlineInput" class="block text-[11px] text-[#7D8194] mb-1">Заголовок</label>
+              <input type="text" id="lbHeadlineInput" value="VIP Vault is overflowing with boxes!" maxlength="80" placeholder="VIP Vault is overflowing with boxes!" class="w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white font-semibold focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+
+            <div class="sm:col-span-5">
+              <div class="flex items-center gap-1.5 mb-1">
+                <label for="lbIconHrefInput" class="text-[11px] text-[#7D8194]">Ссылка на иконке (опционально)</label>
+                <span class="tip tip-right" data-tip="Например ?fast-deposit=modal для Inbox или https://... для Email. Оставьте пустым, чтобы иконка была без ссылки.">?</span>
+              </div>
+              <input type="text" id="lbIconHrefInput" value="?fast-deposit=modal" maxlength="240" placeholder="?fast-deposit=modal (пусто = без ссылки)" class="mono w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-[#D4D7E3] focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+
+            <div class="sm:col-span-3">
+              <label for="lbSubPrefixInput" class="block text-[11px] text-[#7D8194] mb-1">Подзаголовок (до суммы)</label>
+              <input type="text" id="lbSubPrefixInput" value="Each" maxlength="24" placeholder="Each" class="w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+
+            <div class="sm:col-span-2">
+              <label for="lbSubAmountInput" class="block text-[11px] text-[#7D8194] mb-1">Выделение</label>
+              <input type="text" id="lbSubAmountInput" value="$70+" maxlength="16" placeholder="$70+" class="mono w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white font-semibold focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+
+            <div class="sm:col-span-7">
+              <label for="lbSubSuffixInput" class="block text-[11px] text-[#7D8194] mb-1">Подзаголовок (после суммы)</label>
+              <input type="text" id="lbSubSuffixInput" value="deposit brings you closer to the next box:" maxlength="64" placeholder="deposit brings you closer to the next box:" class="w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+
+            <div class="sm:col-span-4">
+              <label for="lbKickerInput" class="block text-[11px] text-[#7D8194] mb-1">Метка шкалы</label>
+              <input type="text" id="lbKickerInput" value="Deposits" maxlength="24" placeholder="Deposits" class="w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white font-medium focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+
+            <div class="sm:col-span-8">
+              <label for="lbFooterInput" class="block text-[11px] text-[#7D8194] mb-1">Нижняя строка условий (опционально)</label>
+              <input type="text" id="lbFooterInput" value="Limited time offer • Each box can be claimed once" maxlength="120" placeholder="Limited time offer • Each box can be claimed once" class="w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-[#D4D7E3] focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 3: Tier Scale Configuration (4–6 Steps, Focus Mode & Inline Editor) -->
+        <div class="pt-4 border-t border-[#181A22] space-y-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
+            <div class="sm:col-span-4">
+              <label class="block text-xs text-[#9CA0B0] mb-1.5">Ступеней в шкале</label>
+              <div class="grid grid-cols-3 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+                <button type="button" data-lb-steps="4" class="lb-steps-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">4 шага</button>
+                <button type="button" data-lb-steps="5" class="lb-steps-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">5 шагов</button>
+                <button type="button" data-lb-steps="6" class="lb-steps-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">6 шагов</button>
+              </div>
+            </div>
+
+            <div class="sm:col-span-5">
+              <div class="flex items-center gap-1.5 mb-1.5">
+                <span class="text-xs text-[#9CA0B0]">Акцент на шкале</span>
+                <span class="tip" data-tip="«Финал» — классический градиент к максимальному боксу (как в референсе). «Прогресс» — подсвечивает текущий целевой шаг и заполняет шкалу до него.">?</span>
+              </div>
+              <div class="grid grid-cols-2 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+                <button type="button" data-lb-focus="final" class="lb-focus-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Финал</button>
+                <button type="button" data-lb-focus="progress" class="lb-focus-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Прогресс</button>
+              </div>
+            </div>
+
+            <div class="sm:col-span-3">
+              <label for="lbTargetStepSelect" class="block text-xs text-[#9CA0B0] mb-1.5">Текущий шаг</label>
+              <select id="lbTargetStepSelect" class="w-full h-9 px-2.5 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white focus:outline-none focus:border-[#3B82F6] disabled:opacity-40 disabled:cursor-not-allowed"></select>
+            </div>
+          </div>
+
+          <div id="lbStepsEditor" class="grid grid-cols-2 sm:grid-cols-6 gap-2"></div>
+        </div>
+
+        <!-- Row 4: Background Effect Intensity, Animation Speed & Bottom Padding -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 pt-4 border-t border-[#181A22]">
+          <div class="sm:col-span-5">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <div class="flex items-center gap-1.5">
+                <label for="lbBgIntensityRange" class="text-[#9CA0B0]">Насыщенность фона</label>
+                <span class="tip" data-tip="Регулирует яркость и заметность золотого боке, восходящих искр или сатиновых лучей внутри панели ступеней (100% — баланс).">?</span>
+              </div>
+              <span id="lbBgIntensityLabel" class="mono text-[11px] text-[#6C7082]">100%</span>
+            </div>
+            <div class="h-9 flex items-center">
+              <input type="range" id="lbBgIntensityRange" min="40" max="150" step="5" value="100" class="w-full cursor-pointer" />
+            </div>
+          </div>
+
+          <div class="sm:col-span-4">
+            <label class="block text-xs text-[#9CA0B0] mb-1.5">Скорость</label>
+            <div class="grid grid-cols-3 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-lb-speed="calm" class="lb-dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Спокойно</button>
+              <button type="button" data-lb-speed="mid" class="lb-dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Умеренно</button>
+              <button type="button" data-lb-speed="fast" class="lb-dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Динамично</button>
+            </div>
+          </div>
+
+          <div class="sm:col-span-3">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="text-[#9CA0B0]">Отступ снизу</span>
+              <div class="flex items-center gap-1">
+                <input type="number" id="lbBottomPadNum" min="0" max="48" value="16" class="mono w-11 py-0.5 text-[11px] text-center rounded bg-[#090A0D] border border-[#1F212B] text-white focus:outline-none focus:border-[#3B82F6]" />
+                <span class="text-[11px] text-[#6C7082] mono">px</span>
+              </div>
+            </div>
+            <div class="h-9 flex items-center">
+              <input type="range" id="lbBottomPadRange" min="0" max="48" step="2" value="16" class="w-full cursor-pointer" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 5: Unified Color Palette -->
+        <div class="pt-4 border-t border-[#181A22]">
+          <div class="text-xs text-[#9CA0B0] mb-3">Цвета</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="lbAccentHex" class="text-xs text-[#C4C7D4] truncate">Акцент / Иконка</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="lbAccentPicker" value="#FF230A" class="w-5 h-5" />
+                <input type="text" id="lbAccentHex" value="#FF230A" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="lbShimmerHex" class="text-xs text-[#C4C7D4] truncate">Блик и сияние</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="lbShimmerPicker" value="#FFD2CC" class="w-5 h-5" />
+                <input type="text" id="lbShimmerHex" value="#FFD2CC" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="lbDarkHex" class="text-xs text-[#C4C7D4] truncate">Тень иконки</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="lbDarkPicker" value="#7A0B00" class="w-5 h-5" />
+                <input type="text" id="lbDarkHex" value="#7A0B00" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <!-- Read-only Project Card Background -->
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#07080B] border border-[#171922]" title="Фон карточки задаётся пресетом проекта под родительское письмо">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <svg class="w-3 h-3 text-[#5E6275] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+                <label for="lbCardBgHex" class="text-xs text-[#7D8194] truncate">Фон карточки</label>
+                <span class="tip" data-tip="Наследуется от выбранного проекта и используется для панели ступеней и режима «Карточка» под Dark Mode.">?</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="lbCardBgPicker" value="#22242E" disabled class="w-5 h-5 opacity-80 pointer-events-none" />
+                <input type="text" id="lbCardBgHex" value="#22242E" maxlength="7" readonly tabindex="-1" class="mono w-[68px] text-xs bg-transparent text-[#8A8E9E] focus:outline-none uppercase text-right cursor-default select-all" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="lbTitleColorHex" class="text-xs text-[#C4C7D4] truncate">Заголовок / Бокс</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="lbTitleColorPicker" value="#FFFFFF" class="w-5 h-5" />
+                <input type="text" id="lbTitleColorHex" value="#FFFFFF" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="lbHighlightHex" class="text-xs text-[#C4C7D4] truncate">Золото / Декор</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="lbHighlightPicker" value="#FFC857" class="w-5 h-5" />
+                <input type="text" id="lbHighlightHex" value="#FFC857" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 2: PREVIEW (STRICTLY BETWEEN SETTINGS AND GIF DOWNLOAD) -->
+      <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] overflow-hidden">
+        <div class="px-5 py-3 border-b border-[#1C1E26] flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <h2 class="text-[13px] font-semibold text-white">Превью</h2>
+            <span class="tip" data-tip="Оба прозрачных GIF (3D-иконка и фоновая анимация панели ступеней) чисто ложатся на тёмный фон письма/Inbox и корректно адаптируются при светлой инверсии Gmail Dark Mode.">?</span>
+            <div class="inline-grid grid-cols-2 p-0.5 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-lb-prevtheme="base" class="lb-prevtheme-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer">Обычная</button>
+              <button type="button" data-lb-prevtheme="dark" class="lb-prevtheme-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer">Dark</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1">
+            <button type="button" data-lb-testbg="#1A1A22" class="lb-testbg-btn px-2 py-1 rounded-md text-[11px] mono border transition cursor-pointer">#1A1A22</button>
+            <button type="button" data-lb-testbg="#1B1B33" class="lb-testbg-btn px-2 py-1 rounded-md text-[11px] mono border transition cursor-pointer">#1B1B33</button>
+            <button type="button" data-lb-testbg="#151522" class="lb-testbg-btn px-2 py-1 rounded-md text-[11px] mono border transition cursor-pointer">#151522</button>
+            <button type="button" data-lb-testbg="#111D18" class="lb-testbg-btn px-2 py-1 rounded-md text-[11px] mono border transition cursor-pointer">#111D18</button>
+            <input type="color" id="lbTestBgCustom" value="#1A1A22" title="Свой тестовый фон письма" class="w-5 h-5 ml-1" />
+          </div>
+        </div>
+
+        <div id="lbEmailOuterBg" class="email-preview-canvas p-5 sm:p-8 transition-colors duration-150" style="background-color: #1A1A22;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 520px; margin: 0 auto;">
+            <tr>
+              <td style="padding: 0 0 14px 0;">
+                <div class="relative rounded-xl overflow-hidden bg-[#161722] border border-white/5">
+                  <img src="https://userimg-assets.customeriomail.com/images/client-env-105062/01M8NTVNQVCJEN8YD8X5N3HVMY.jpg"
+                       class="fluid-preview-img"
+                       onerror="this.style.display='none'; document.getElementById('lbFallbackHero').style.display='flex';"
+                       width="520"
+                       alt="VIP Boxes"
+                       style="display: block; width: 100%; max-width: 520px; height: auto; border-radius: 12px; border: 0;" />
+                  <div id="lbFallbackHero" style="display: none;" class="p-6 items-center justify-between">
+                    <div>
+                      <div class="text-xs font-bold tracking-widest text-[#FFC857] uppercase">VIP REWARD VAULT</div>
+                      <div class="text-lg font-bold text-white mt-1">UNLOCK UP TO 6 MYSTERY BOXES</div>
+                    </div>
+                    <div class="px-2.5 py-1 rounded bg-white/10 text-white font-semibold text-xs">VIP</div>
+                  </div>
+                </div>
+              </td>
+            </tr>
+
+            <tr>
+              <td id="lbPreviewSlot" align="left" style="padding: 0;"></td>
+            </tr>
+          </table>
+        </div>
+      </section>
+
+      <!-- STEP 3: GIF FILES & CDN URLS -->
+      <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] p-5 space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <h2 class="text-[13px] font-semibold text-white">GIF-файлы</h2>
+            <span class="tip" data-tip="Скачайте оба прозрачных GIF (3D-иконку и фоновую анимацию панели ступеней), загрузите их в Customer.io и вставьте CDN-ссылки в поля ниже.">?</span>
+          </div>
+          <span id="lbAssetDesc" class="text-[11px] text-[#6C7082] mono"></span>
+        </div>
+
+        <div id="lbDownloadArea" class="space-y-2.5"></div>
+      </section>
+
+      <!-- STEP 4: HTML CODE -->
+      <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] p-5 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <h2 class="text-[13px] font-semibold text-white">HTML-код</h2>
+            <span class="tip" data-tip="Email — табличный HTML для шаблона письма («Без <tr><td>» внутрь ячейки или «С <tr><td>» отдельной строкой). Inbox — однострочный JSON-escaped HTML для вебхуков уведомлений Customer.io.">?</span>
+            <div class="inline-grid grid-cols-2 p-0.5 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-lb-channel="email" class="lb-channel-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer">Email</button>
+              <button type="button" data-lb-channel="inbox" class="lb-channel-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer">Inbox</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div id="lbWrapGroup" class="inline-grid grid-cols-2 p-0.5 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-lb-wrap="table" class="lb-wrap-btn px-3 py-1.5 rounded-[6px] text-xs font-medium transition cursor-pointer">
+                Без &lt;tr&gt;&lt;td&gt;
+              </button>
+              <button type="button" data-lb-wrap="trtd" class="lb-wrap-btn px-3 py-1.5 rounded-[6px] text-xs font-medium transition cursor-pointer">
+                С &lt;tr&gt;&lt;td&gt;
+              </button>
+            </div>
+
+            <span id="lbUrlWarning" class="hidden items-center gap-1.5 px-2.5 h-8 rounded-lg bg-[#F59E0B]/10 border border-[#F59E0B]/25 text-[#F59E0B] text-[11px] font-medium select-none">
+              <span>Не указан CDN URL</span>
+              <span class="tip tip-right" data-tip="В HTML-коде остались плейсхолдеры URL_GIF_... Загрузите оба GIF в Customer.io и вставьте ссылки выше (либо пропишите их в presets.js).">?</span>
+            </span>
+
+            <button type="button" id="lbCopyHtmlBtn" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 h-8 rounded-lg bg-[#F4F4F6] hover:bg-white text-[#09090B] font-semibold text-xs transition cursor-pointer">
+              <span id="lbCopyBtnText">Копировать код</span>
+            </button>
+          </div>
+        </div>
+
+        <pre class="mono text-[11.5px] leading-relaxed bg-[#08090C] border border-[#181A22] rounded-xl p-4 overflow-x-auto max-h-[380px] text-[#D4D7E3] select-all"><code id="lbHtmlCodeOutput"></code></pre>
+      </section>
+    </main>
+
   </div>
 
   <!-- =======================================================================
@@ -1555,12 +1927,14 @@
     import { progressTab } from './tab-progress.js';
     import { adventTab } from './tab-advent.js';
     import { ornamentTab } from './tab-ornament.js';
+    import { lootboxTab } from './tab-lootbox.js';
 
     const TAB_MODULES = {
       [borderTab.id]: borderTab,
       [progressTab.id]: progressTab,
       [adventTab.id]: adventTab,
-      [ornamentTab.id]: ornamentTab
+      [ornamentTab.id]: ornamentTab,
+      [lootboxTab.id]: lootboxTab
     };
 
     const VALID_MODULE_IDS = Object.keys(TAB_MODULES);

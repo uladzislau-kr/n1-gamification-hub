@@ -38,6 +38,11 @@ export const SUBTYPE_TITLES = {
     snowfall: 'Снежная вуаль',
     bokeh: 'Звёздное боке',
     garland: 'Хвойный кант'
+  },
+  lootbox: {
+    bokeh: 'Золотое боке',
+    embers: 'Искры удачи',
+    prism: 'Лучи триумфа'
   }
 };
 
@@ -93,6 +98,12 @@ function createEmptyCdnSlot() {
       bgSnowfall: '',
       bgBokeh: '',
       bgGarland: ''
+    },
+    lootbox: {
+      icon: '',
+      bgBokeh: '',
+      bgEmbers: '',
+      bgPrism: ''
     }
   };
 }
@@ -824,6 +835,30 @@ export const ORNAMENT_PRESETS = buildModulePresets((key, t) => ({
   nativeDarkOverride: t.nativeDarkOverride ? { ...t.nativeDarkOverride } : null,
   darkTheme: { ...t.darkTheme },
   cdnUrls: PRESET_CDN_URLS[key].ornament
+}));
+
+export const LOOTBOX_PRESETS = buildModulePresets((key, t) => ({
+  key,
+  name: t.name,
+  isSpecial: Boolean(t.isSpecial),
+  preserveSurface: Boolean(t.preserveSurface),
+  lockDarkSurface: Boolean(t.lockDarkSurface),
+  dotColor: t.dotColor,
+  accentColor: t.accentColor,
+  shimmerColor: t.shimmerColor,
+  borderDarkColor: t.borderDarkColor,
+  cardBgColor: t.cardBgColor,
+  titleColor: t.mainTextColor,
+  highlightColor: t.promoColor,
+  previewEmailBg: t.previewEmailBg,
+  subBgColor: t.subBgColor,
+  pillBgColor: t.pillBgColor,
+  dividerColor: t.dividerColor,
+  mutedTextColor: t.mutedTextColor,
+  subtitleColor: t.subtitleColor,
+  nativeDarkOverride: t.nativeDarkOverride ? { ...t.nativeDarkOverride } : null,
+  darkTheme: { ...t.darkTheme },
+  cdnUrls: PRESET_CDN_URLS[key].lootbox
 }));
 
 /* =========================================================================
