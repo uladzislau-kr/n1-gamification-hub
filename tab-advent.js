@@ -799,7 +799,7 @@ function generateAdventDivider480x2Gif(colors, anim) {
     transparentIndex: 0
   });
 
-  const sparkNodes = [0.12, 0.26, 0.38, 0.50];
+  const sparkNodes = [0.10, 0.22, 0.34];
   const pixels = new Uint8Array(W * H);
   const alphaCutoff = 0.07;
 
@@ -834,7 +834,8 @@ function generateAdventDivider480x2Gif(colors, anim) {
 
       const centerJewel = Math.exp(-(distFromCenter * distFromCenter) / 0.014) * (0.34 + 0.52 * breath);
       const ambientTaper = Math.max(0, 1 - distFromCenter * 2.08) * 0.12;
-      const val = clamp01(ambientTaper + cometSum * 0.72 + centerJewel + glints);
+      const edgeFade = clamp01((0.5 - distFromCenter) / 0.08);
+      const val = clamp01((ambientTaper + cometSum * 0.72 + centerJewel + glints) * edgeFade);
 
       let pIdx = 0;
       if (val > alphaCutoff) {
