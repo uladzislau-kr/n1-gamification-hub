@@ -1,25 +1,23 @@
 /**
  * tab-lootbox.js — Модуль «Шкала наград» (Gamification Hub — Email & Inbox)
  * Анимированный VIP-блок ступенчатых наград / лутбоксов за депозиты или миссии:
- *   - Шапка с процедурной 3D GIF-иконкой слева (Retina 2x 112×112 → 52×52px в Email / 46×46px в Inbox)
- *     с 2×2 SSAA-сглаживанием в стиле референса и tab-ornament.js
+ *   - Шапка с процедурной 3D GIF-иконкой слева (Retina 2x 112×112 → 54×54px в Email / 48×48px в Inbox, 2×2 SSAA)
  *   - Стеклянная панель ступеней (4, 5 или 6 шагов: числа → капсульная шкала со светящимися узлами → боксы)
- *     с деликатной заблюренной фоновой GIF-анимацией «внутри матового стекла» (без дизеринга и зимней тематики)
+ *     с полноширинным подстеклянным GIF-холстом 384×96 (background-size: cover, без повторов тайла),
+ *     плавающими жёлто-золотыми и красно-акцентными отливами и заблюренными частицами внутри стекла
  *   - Нижняя строка правил / сроков акции
  *
- * Три отдельных режима фоновых частиц под стеклом (Retina 2x 320×176 → 160×88px repeat, все GIF до 100 КБ):
- *   1. bokeh  — «Золотое боке»  (lootbox-bg-bokeh-320x176.gif: размытые диски оптического боке и тёплая пыльца)
- *   2. embers — «Искры удачи»   (lootbox-bg-embers-320x176.gif: медленно всплывающие заблюренные искры со шлейфом)
- *   3. prism  — «Лучи триумфа»  (lootbox-bg-prism-320x176.gif: мягкие каустические волны в стекле и размытые блики)
+ * Три отдельных режима подстеклянной анимации (384×96, 2D-палитра 17×15 без бандинга, все GIF < 100 КБ):
+ *   1. bokeh  — «Золотое боке»  (плавающие отливы + разноразмерные расфокусированные круги боке и световая пыльца)
+ *   2. embers — «Искры удачи»   (плавающие отливы + хаотичные разноразмерные заблюренные огоньки с мягким затуханием)
+ *   3. prism  — «Лучи триумфа»  (плавающие отливы + мягкая световая волна, поочерёдно зажигающая подстеклянные блики)
  *
- * Пять вариантов 3D GIF-иконок (Retina 2x 112×112 → 52×52px, 20 FPS, 2×2 SSAA):
- *   - lootbox («Лутбокс» — 3D изометрический подарок с нависающей крышкой, золотыми лентами, бантом и искорками)
- *   - chest   («Сундук» — 3D изометрический сундук с арочной крышкой, золотой оковкой и свечением сокровищ)
- *   - crown   («Корона» — 3D VIP-корона с 5 шпилями, жемчужинами, кабошонами и бегущим бликом)
- *   - diamond («Кристалл» — 3D бриллиант в 3/4 перспективе с дисперсией граней и мягкими вспышками)
- *   - coins   («Монеты» — каскад из трёх чеканных 3D золотых монет с рифлёным гуртом)
- *
- * Экспорт: lootboxTab (контракт вкладки для index.html)
+ * Пять 3D GIF-иконок (112×112 → 54×54px, 20 FPS, 2×2 SSAA):
+ *   - lootbox («Лутбокс» — 3D изометрический подарок с нависающей крышкой, золотыми лентами и скульптурным бантом)
+ *   - chest   («Сундук» — 3D сундук с полуцилиндрической открывающейся крышкой, золотом внутри, оковкой и замком)
+ *   - crown   («Корона» — 3D корона в перспективе 3/4 с бархатным куполом, 5 шпилями, жемчужинами и самоцветами)
+ *   - diamond («Кристалл» — 3D бриллиант из 25 граней с внутренним рубиново-золотым преломлением)
+ *   - coins   («Монеты» — каскад из трёх чеканных 3D золотых монет с контрастным бронзовым рельефом и гуртом)
  */
 
 import {
@@ -70,8 +68,8 @@ import {
   mountPresetDropdown
 } from './presets.js';
 
-const LOOTBOX_ICON_DELAY_CS = 5; // 20 FPS для плавной 3D-иконки
-const LOOTBOX_BG_DELAY_CS = 8;   // Бархатный неспешный тайминг (80 мс/кадр) для заблюренных частиц под стеклом
+const LOOTBOX_ICON_DELAY_CS = 5; // 20 FPS для 3D-иконок
+const LOOTBOX_BG_DELAY_CS = 8;   // Неспешный бархатный тайминг (80 мс/кадр) для плавающих отливов и частиц под стеклом
 
 const VALID_SUBTYPES = ['bokeh', 'embers', 'prism'];
 const VALID_ICONS = ['lootbox', 'chest', 'crown', 'diamond', 'coins'];
@@ -85,9 +83,9 @@ const VALID_CHANNELS = ['email', 'inbox'];
 const VALID_PREVIEW_THEMES = ['base', 'dark'];
 
 const SPEED_PROFILES = {
-  calm: { iconFrames: 54, bgFrames: 56, cycleSec: '2.7с', label: 'Спокойно' },
-  mid:  { iconFrames: 40, bgFrames: 42, cycleSec: '2.0с', label: 'Умеренно' },
-  fast: { iconFrames: 28, bgFrames: 30, cycleSec: '1.4с', label: 'Динамично' }
+  calm: { iconFrames: 54, bgFrames: 42, cycleSec: '2.7с', label: 'Спокойно' },
+  mid:  { iconFrames: 40, bgFrames: 32, cycleSec: '2.0с', label: 'Умеренно' },
+  fast: { iconFrames: 28, bgFrames: 24, cycleSec: '1.4с', label: 'Динамично' }
 };
 
 const MOTION_PROFILES = {
@@ -120,40 +118,40 @@ function cloneDefaultSteps() {
 function getLootboxBgMeta(subtype) {
   if (subtype === 'embers') {
     return {
-      width: 320,
-      height: 176,
-      dimsLabel: '320×176 → 160×88',
-      filename: 'lootbox-bg-embers-320x176.gif',
-      placeholder: 'URL_GIF_LOOTBOX_BG_EMBERS_320X176',
+      width: 384,
+      height: 96,
+      dimsLabel: '384×96 (cover)',
+      filename: 'lootbox-bg-embers-384x96.gif',
+      placeholder: 'URL_GIF_LOOTBOX_BG_EMBERS_384X96',
       cdnKey: 'bgEmbers',
-      cssRepeat: 'repeat',
+      cssRepeat: 'no-repeat',
       cssPos: 'center center',
-      cssSize: '160px 88px'
+      cssSize: 'cover'
     };
   }
   if (subtype === 'prism') {
     return {
-      width: 320,
-      height: 176,
-      dimsLabel: '320×176 → 160×88',
-      filename: 'lootbox-bg-prism-320x176.gif',
-      placeholder: 'URL_GIF_LOOTBOX_BG_PRISM_320X176',
+      width: 384,
+      height: 96,
+      dimsLabel: '384×96 (cover)',
+      filename: 'lootbox-bg-prism-384x96.gif',
+      placeholder: 'URL_GIF_LOOTBOX_BG_PRISM_384X96',
       cdnKey: 'bgPrism',
-      cssRepeat: 'repeat',
+      cssRepeat: 'no-repeat',
       cssPos: 'center center',
-      cssSize: '160px 88px'
+      cssSize: 'cover'
     };
   }
   return {
-    width: 320,
-    height: 176,
-    dimsLabel: '320×176 → 160×88',
-    filename: 'lootbox-bg-bokeh-320x176.gif',
-    placeholder: 'URL_GIF_LOOTBOX_BG_BOKEH_320X176',
+    width: 384,
+    height: 96,
+    dimsLabel: '384×96 (cover)',
+    filename: 'lootbox-bg-bokeh-384x96.gif',
+    placeholder: 'URL_GIF_LOOTBOX_BG_BOKEH_384X96',
     cdnKey: 'bgBokeh',
-    cssRepeat: 'repeat',
+    cssRepeat: 'no-repeat',
     cssPos: 'center center',
-    cssSize: '160px 88px'
+    cssSize: 'cover'
   };
 }
 
@@ -231,48 +229,37 @@ function isLootboxPaletteCustom(resolved = getResolvedLootboxTheme()) {
 }
 
 /* =========================================================================
-   1A. AMBIENT-ПАЛИТРА «ВНУТРИ МАТОВОГО СТЕКЛА» И 3 РЕЖИМА ЧАСТИЦ ФОНА
+   1A. ДВУМЕРНАЯ 256-ЦВЕТНАЯ ПАЛИТРА «ВНУТРИ СТЕКЛА» + ПЛАВАЮЩИЕ ОТЛИВЫ И ЧАСТИЦЫ
    ========================================================================= */
 
 /**
- * Строит специальную 256-цветную низкоконтрастную палитру для заблюренных частиц под стеклом панели.
- * Все 255 рабочих слотов (5 оттенков × 51 ступень интенсивности, шаг менее 1 ед. RGB!) плавно
- * смешиваются с цветом самой панели (panelBgRgb) на глубине 1..23% непрозрачности (при 100% слайдера).
- * За счёт этого частицы выглядят мягко размытыми внутри тёмного стекла без сетки Bayer-точек и ореолов.
+ * Строит непрерывную 2D-палитру 17 уровней яркости × 15 оттенков (от светлого золота highlight
+ * через тёплый янтарь до красно-брендового accent) = 255 слотов + 0 прозрачный фон панели.
+ * Шаг между соседними слотами составляет ~2–3 единицы RGB, что полностью исключает контурные полосы
+ * на широких плавающих градиентах-отливах и сохраняет частицы мягко утопленными внутрь стекла.
  */
-function buildLootboxUnderGlassPalette(panelBgRgb, colors, intensityScale = 1.0) {
+function buildUnderGlass2DPalette(panelBgRgb, colors, intensityScale = 1.0) {
   const palette = new Array(256);
   palette[0] = [0, 0, 0];
 
   const bg = panelBgRgb || [34, 36, 46];
-  const warmCream = lerpColor(colors.shimmerRgb, [255, 246, 222], 0.62);
-  const warmGold = lerpColor(colors.highlightRgb, [255, 212, 134], 0.45);
-  const softAmber = lerpColor(warmGold, colors.accentRgb, 0.36);
-  const deepEmber = lerpColor(warmGold, colors.accentRgb, 0.68);
+  const goldCore = lerpColor(colors.highlightRgb, [255, 224, 152], 0.34);
+  const amberMid = lerpColor(goldCore, colors.accentRgb, 0.46);
+  const accentWarm = lerpColor(colors.accentRgb, colors.highlightRgb, 0.14);
 
-  const hueTints = [
-    lerpColor(warmGold, warmCream, 0.55), // Band 0: мягкое шампань-сияние
-    lerpColor(warmGold, warmCream, 0.24), // Band 1: светлое тёплое золото
-    warmGold,                             // Band 2: классическое золото боке (основа референса)
-    softAmber,                            // Band 3: тёплый янтарный отсвет
-    deepEmber                             // Band 4: мягкий брендовый тёплый тон
-  ];
+  const maxGoldAlpha = clamp(0.25 * intensityScale, 0.09, 0.38);
+  const maxAccentAlpha = clamp(0.22 * intensityScale, 0.08, 0.34);
 
-  const bandCaps = [
-    clamp(0.24 * intensityScale, 0.08, 0.38),
-    clamp(0.23 * intensityScale, 0.08, 0.36),
-    clamp(0.22 * intensityScale, 0.07, 0.35),
-    clamp(0.19 * intensityScale, 0.06, 0.31),
-    clamp(0.17 * intensityScale, 0.05, 0.28)
-  ];
+  for (let m = 0; m < 15; m++) {
+    const mix = m / 14; // 0 = тёплое золото, 1 = брендовый акцент
+    const tint = mix <= 0.5
+      ? lerpColor(goldCore, amberMid, mix / 0.5)
+      : lerpColor(amberMid, accentWarm, (mix - 0.5) / 0.5);
+    const maxCap = maxGoldAlpha * (1 - mix) + maxAccentAlpha * mix;
 
-  for (let band = 0; band < 5; band++) {
-    const tint = hueTints[band];
-    const cap = bandCaps[band];
-    const baseSlot = 1 + band * 51;
-    for (let s = 0; s < 51; s++) {
-      const t = (s + 1) / 51;
-      palette[baseSlot + s] = lerpColor(bg, tint, t * cap);
+    for (let e = 0; e < 17; e++) {
+      const level = (e + 1) / 17;
+      palette[1 + m * 17 + e] = lerpColor(bg, tint, level * maxCap);
     }
   }
 
@@ -280,330 +267,356 @@ function buildLootboxUnderGlassPalette(panelBgRgb, colors, intensityScale = 1.0)
 }
 
 /**
- * Мягко накапливает заблюренный вклад частицы в буферы энергии и оттенка (C∞-гладкое слияние при пересечении).
+ * Статичный пространственный микро-шум [-0.21..+0.21] ступени для устранения Mach-banding на отливах
+ * без видимого зерна и без покадрового «кипения» пикселей (идеально для LZW).
  */
-function accumulateGlassEnergy(energyBuf, hueBuf, idx, weight, hueBandFloat) {
-  if (weight <= 0.004) return;
-  const prevE = energyBuf[idx];
-  const nextE = 1 - (1 - prevE) * (1 - clamp01(weight));
-  const blendW = weight / Math.max(0.0001, prevE + weight);
-  hueBuf[idx] = prevE <= 0.001
-    ? hueBandFloat
-    : hueBuf[idx] * (1 - blendW) + hueBandFloat * blendW;
-  energyBuf[idx] = nextE;
+function buildStaticMicroJitter(W, H) {
+  const jit = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      let h = (x * 374761393 + y * 668265263) | 0;
+      h = ((h ^ (h >>> 13)) * 1274126177) | 0;
+      const u = ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+      jit[y * W + x] = (u - 0.5) * 0.42;
+    }
+  }
+  return jit;
+}
+
+function flushDualLightToPixels(goldBuf, accentBuf, jitterBuf, pixels, total) {
+  for (let i = 0; i < total; i++) {
+    const g = goldBuf[i];
+    const a = accentBuf[i];
+    const sum = g + a;
+    if (sum <= 0.012) {
+      pixels[i] = 0;
+      continue;
+    }
+
+    // Мягкая компрессия светов (без клиппинга в местах наложения боке на градиентный отлив)
+    const energy = 1 - Math.exp(-1.22 * sum);
+    const j = jitterBuf[i];
+    const eScaled = energy * 17 + j;
+    if (eScaled < 0.52) {
+      pixels[i] = 0;
+      continue;
+    }
+
+    const mix = a / sum;
+    const eIdx = clamp(Math.round(eScaled) - 1, 0, 16);
+    const mIdx = clamp(Math.round(mix * 14 + j * 0.4), 0, 14);
+    pixels[i] = 1 + mIdx * 17 + eIdx;
+  }
 }
 
 /**
- * Конвертирует накопленные float-буферы энергии/оттенка в индексы 256-цветной стеклянной палитры.
+ * Накладывает широкие плавающие жёлто-золотые и красно-акцентные градиенты-отливы в фоне стекла панели
+ * (как на референсе: золотистое свечение слева/в центре и тёплый красный отлив справа у финального бокса).
  */
-function flushGlassBuffersToPixels(energyBuf, hueBuf, pixels, totalPixels) {
-  for (let i = 0; i < totalPixels; i++) {
-    const e = energyBuf[i];
-    if (e <= 0.022) {
-      pixels[i] = 0;
-    } else {
-      const normE = clamp01((e - 0.022) / 0.978);
-      const level = Math.min(50, Math.max(0, Math.round(normE * 50)));
-      const band = Math.min(4, Math.max(0, Math.round(hueBuf[i])));
-      pixels[i] = 1 + band * 51 + level;
+function addFloatingUnderGlassWashes(goldBuf, accentBuf, W, H, theta) {
+  const g1x = W * (0.21 + 0.08 * Math.sin(theta));
+  const g1y = H * (0.26 + 0.16 * Math.cos(theta));
+  const g2x = W * (0.54 - 0.07 * Math.cos(theta));
+  const g2y = H * (0.82 - 0.12 * Math.sin(theta));
+
+  const a1x = W * (0.84 + 0.06 * Math.cos(theta));
+  const a1y = H * (0.64 + 0.16 * Math.sin(theta));
+  const a2x = W * (0.68 - 0.06 * Math.sin(theta));
+  const a2y = H * (0.22 + 0.14 * Math.cos(theta));
+
+  const gPulse1 = 0.24 + 0.07 * Math.sin(theta + 0.4);
+  const gPulse2 = 0.14 + 0.05 * Math.cos(theta - 0.8);
+  const aPulse1 = 0.30 + 0.08 * Math.cos(theta);
+  const aPulse2 = 0.13 + 0.05 * Math.sin(theta + 1.2);
+
+  const invRx1 = 1 / (W * 0.34);
+  const invRy1 = 1 / (H * 0.92);
+  const invRx2 = 1 / (W * 0.28);
+  const invRy2 = 1 / (H * 0.85);
+
+  for (let y = 0; y < H; y++) {
+    const row = y * W;
+    const dg1y = (y - g1y) * invRy1;
+    const dg2y = (y - g2y) * invRy2;
+    const da1y = (y - a1y) * invRy1;
+    const da2y = (y - a2y) * invRy2;
+
+    for (let x = 0; x < W; x++) {
+      const dg1x = (x - g1x) * invRx1;
+      const rG1 = dg1x * dg1x + dg1y * dg1y;
+      let wG = 0;
+      if (rG1 < 1.0) {
+        const t = 1 - rG1;
+        wG += t * t * gPulse1;
+      }
+
+      const dg2x = (x - g2x) * invRx2;
+      const rG2 = dg2x * dg2x + dg2y * dg2y;
+      if (rG2 < 1.0) {
+        const t = 1 - rG2;
+        wG += t * t * gPulse2;
+      }
+
+      const da1x = (x - a1x) * invRx1;
+      const rA1 = da1x * da1x + da1y * da1y;
+      let wA = 0;
+      if (rA1 < 1.0) {
+        const t = 1 - rA1;
+        wA += t * t * aPulse1;
+      }
+
+      const da2x = (x - a2x) * invRx2;
+      const rA2 = da2x * da2x + da2y * da2y;
+      if (rA2 < 1.0) {
+        const t = 1 - rA2;
+        wA += t * t * aPulse2;
+      }
+
+      goldBuf[row + x] = wG;
+      accentBuf[row + x] = wA;
     }
   }
 }
 
 /**
- * Рисует мягко размытый диск оптического боке (плоско-мягкая середина + широкий перьевой гауссов край 58% радиуса)
- * или чистый гауссов колокол `(1 - r²)³` без единой резкой границы.
+ * Отрисовывает сильно расфокусированную круглую/эллиптическую частицу под стеклом (без резких контуров).
  */
-function splatBlurredGlassDisc(energyBuf, hueBuf, W, H, cx, cy, radius, strength, hueBand, isLensDisc = false) {
-  if (strength <= 0.008 || radius <= 0.8) return;
-  const span = Math.ceil(radius + 1);
-  const invR = 1 / radius;
+function splatUnderGlassParticle(goldBuf, accentBuf, W, H, cx, cy, rx, ry, strength, accentMix, isSoftBokehDisc = false) {
+  if (strength <= 0.005 || rx <= 0.6 || ry <= 0.6) return;
+  const x0 = Math.max(0, Math.floor(cx - rx - 1));
+  const x1 = Math.min(W - 1, Math.ceil(cx + rx + 1));
+  const y0 = Math.max(0, Math.floor(cy - ry - 1));
+  const y1 = Math.min(H - 1, Math.ceil(cy + ry + 1));
+  const invRx = 1 / rx;
+  const invRy = 1 / ry;
+  const gMul = strength * (1 - accentMix);
+  const aMul = strength * accentMix;
 
-  for (let dy = -span; dy <= span; dy++) {
-    const rawY = Math.round(cy) + dy;
-    const py = ((rawY % H) + H) % H;
-    const ddy = rawY - cy;
+  for (let py = y0; py <= y1; py++) {
+    const ny = (py - cy) * invRy;
+    const nySq = ny * ny;
+    const row = py * W;
 
-    for (let dx = -span; dx <= span; dx++) {
-      const rawX = Math.round(cx) + dx;
-      const px = ((rawX % W) + W) % W;
-      const ddx = rawX - cx;
-
-      const rNorm = Math.sqrt(ddx * ddx + ddy * ddy) * invR;
-      if (rNorm >= 1.0) continue;
+    for (let px = x0; px <= x1; px++) {
+      const nx = (px - cx) * invRx;
+      const rSq = nx * nx + nySq;
+      if (rSq >= 1.0) continue;
 
       let falloff;
-      if (isLensDisc) {
-        // Оптический расфокусированный кружок боке как на референсе: мягкое тело и широкое размытое перо
-        const edgeU = clamp01((1 - rNorm) / 0.62);
-        const feather = edgeU * edgeU * (3 - 2 * edgeU);
-        const softDome = 1 - 0.20 * rNorm * rNorm;
-        falloff = feather * softDome;
+      if (isSoftBokehDisc) {
+        const r = Math.sqrt(rSq);
+        const u = clamp01((1 - r) / 0.66);
+        falloff = u * u * (3 - 2 * u) * (1 - 0.22 * rSq);
       } else {
-        // Чистое гауссово пятно (1 - r^2)^3 — аналог CSS blur(7px)
-        const t = 1 - rNorm * rNorm;
+        const t = 1 - rSq;
         falloff = t * t * t;
       }
 
-      accumulateGlassEnergy(energyBuf, hueBuf, py * W + px, falloff * strength, hueBand);
+      goldBuf[row + px] += falloff * gMul;
+      accentBuf[row + px] += falloff * aMul;
     }
   }
 }
 
 /**
- * Рисует заблюренную всплывающую искру с широким мягким световым шлейфом позади движения.
+ * Отрисовывает мягко заблюренный подстеклянный звёздный блик (для обновлённого режима «Лучи триумфа»).
  */
-function splatBlurredGlassEmber(energyBuf, hueBuf, W, H, cx, cy, headR, wakeLen, strength, hueBand) {
-  if (strength <= 0.008) return;
-  const spanX = Math.ceil(headR * 1.35 + 1);
-  const topSpan = Math.ceil(headR + 1);
-  const botSpan = Math.ceil(headR + wakeLen + 1);
-
-  for (let dy = -topSpan; dy <= botSpan; dy++) {
-    const rawY = Math.round(cy) + dy;
-    const py = ((rawY % H) + H) % H;
-    const ddy = rawY - cy;
-
-    for (let dx = -spanX; dx <= spanX; dx++) {
-      const rawX = Math.round(cx) + dx;
-      const px = ((rawX % W) + W) % W;
-      const ddx = rawX - cx;
-
-      let w = 0;
-      if (ddy <= 0) {
-        const rNorm = Math.sqrt(ddx * ddx + ddy * ddy) / Math.max(0.8, headR);
-        if (rNorm < 1.0) {
-          const t = 1 - rNorm * rNorm;
-          w = t * t * t;
-        }
-      } else {
-        // Эллиптический размытый шлейф вниз без острых контуров
-        const vProg = ddy / Math.max(1.0, headR + wakeLen);
-        if (vProg < 1.0) {
-          const localRx = headR * (1.0 - 0.52 * vProg);
-          const xNorm = Math.abs(ddx) / Math.max(0.7, localRx);
-          if (xNorm < 1.0) {
-            const tx = 1 - xNorm * xNorm;
-            const ty = 1 - vProg;
-            w = (tx * tx) * (ty * ty * (3 - 2 * ty));
-          }
-        }
-      }
-
-      if (w > 0.004) {
-        accumulateGlassEnergy(energyBuf, hueBuf, py * W + px, w * strength, hueBand);
-      }
-    }
-  }
-}
-
-/**
- * Рисует мягко размытый подстеклянный звёздный блик (гауссово гало + мягкие сглаженные лучи, обнуляющиеся к краю).
- */
-function splatBlurredGlassGlint(energyBuf, hueBuf, W, H, cx, cy, radius, strength, hueBand) {
-  if (strength <= 0.01 || radius <= 1.2) return;
-  const span = Math.ceil(radius + 1);
+function splatUnderGlassStarGlint(goldBuf, accentBuf, W, H, cx, cy, radius, strength, accentMix) {
+  if (strength <= 0.006 || radius <= 1.0) return;
+  const x0 = Math.max(0, Math.floor(cx - radius - 1));
+  const x1 = Math.min(W - 1, Math.ceil(cx + radius + 1));
+  const y0 = Math.max(0, Math.floor(cy - radius - 1));
+  const y1 = Math.min(H - 1, Math.ceil(cy + radius + 1));
   const invR = 1 / radius;
+  const gMul = strength * (1 - accentMix);
+  const aMul = strength * accentMix;
 
-  for (let dy = -span; dy <= span; dy++) {
-    const rawY = Math.round(cy) + dy;
-    const py = ((rawY % H) + H) % H;
-    const ady = Math.abs(rawY - cy) * invR;
+  for (let py = y0; py <= y1; py++) {
+    const ady = Math.abs(py - cy) * invR;
+    const row = py * W;
 
-    for (let dx = -span; dx <= span; dx++) {
-      const rawX = Math.round(cx) + dx;
-      const px = ((rawX % W) + W) % W;
-      const adx = Math.abs(rawX - cx) * invR;
-
+    for (let px = x0; px <= x1; px++) {
+      const adx = Math.abs(px - cx) * invR;
       const rSq = adx * adx + ady * ady;
       if (rSq >= 1.0) continue;
 
-      const env = 1 - rSq;
-      const env2 = env * env;
-      const softHalo = env2 * env * 0.72;
-      const softCross = (Math.exp(-(adx * 7.5 + ady * 1.9)) + Math.exp(-(ady * 7.5 + adx * 1.9))) * env2 * 0.52;
-      const w = Math.min(1.0, softHalo + softCross);
+      const t = 1 - rSq;
+      const t2 = t * t;
+      const softHalo = t2 * t * 0.68;
+      const blurredRays = (Math.exp(-(adx * 6.4 + ady * 2.1)) + Math.exp(-(ady * 6.4 + adx * 2.1))) * t2 * 0.42;
+      const w = Math.min(1.0, softHalo + blurredRays);
 
-      accumulateGlassEnergy(energyBuf, hueBuf, py * W + px, w * strength, hueBand);
+      goldBuf[row + px] += w * gMul;
+      accentBuf[row + px] += w * aMul;
     }
   }
 }
 
-const UNDERGLASS_BOKEH_LENSES = [
-  { x0: 0.14, y0: 0.30, r: 16.5, ox:  3.2, oy:  2.4, phase: 0.04, hue: 2.1, str: 0.52 },
-  { x0: 0.39, y0: 0.74, r: 19.5, ox: -3.0, oy:  2.6, phase: 0.38, hue: 2.7, str: 0.46 },
-  { x0: 0.63, y0: 0.24, r: 15.0, ox:  2.8, oy: -2.4, phase: 0.71, hue: 1.8, str: 0.50 },
-  { x0: 0.87, y0: 0.68, r: 18.5, ox: -3.2, oy: -2.5, phase: 0.19, hue: 3.3, str: 0.48 },
-  { x0: 0.52, y0: 0.52, r: 22.0, ox:  2.4, oy:  2.0, phase: 0.56, hue: 2.4, str: 0.36 }
+// 1. Данные частиц для режима «Золотое боке» (по полноширинному холсту 384×96)
+const BOKEH_FULL_PARTICLES = [
+  // Крупные глубоко расфокусированные круги второго плана
+  { x: 0.09, y: 0.34, r: 12.5, ox:  4.5, oy:  3.0, phase: 0.05, mix: 0.08, str: 0.36, disc: true },
+  { x: 0.27, y: 0.72, r: 14.5, ox: -4.0, oy: -2.8, phase: 0.41, mix: 0.12, str: 0.32, disc: true },
+  { x: 0.46, y: 0.26, r: 11.5, ox:  3.8, oy:  2.6, phase: 0.74, mix: 0.18, str: 0.34, disc: true },
+  { x: 0.64, y: 0.74, r: 13.5, ox: -4.2, oy: -2.5, phase: 0.22, mix: 0.38, str: 0.32, disc: true },
+  { x: 0.86, y: 0.32, r: 14.0, ox:  3.6, oy:  3.0, phase: 0.59, mix: 0.72, str: 0.34, disc: true },
+  // Средние мягкие диски боке
+  { x: 0.05, y: 0.76, r:  6.5, ox:  3.0, oy: -2.4, phase: 0.31, mix: 0.05, str: 0.46, disc: true },
+  { x: 0.18, y: 0.52, r:  5.8, ox: -2.8, oy:  2.4, phase: 0.82, mix: 0.10, str: 0.50, disc: true },
+  { x: 0.36, y: 0.42, r:  7.2, ox:  3.2, oy: -2.2, phase: 0.14, mix: 0.15, str: 0.45, disc: true },
+  { x: 0.54, y: 0.62, r:  6.4, ox: -3.0, oy:  2.6, phase: 0.51, mix: 0.28, str: 0.48, disc: true },
+  { x: 0.74, y: 0.44, r:  6.8, ox:  2.8, oy: -2.5, phase: 0.88, mix: 0.54, str: 0.46, disc: true },
+  { x: 0.93, y: 0.74, r:  7.4, ox: -3.2, oy: -2.2, phase: 0.37, mix: 0.82, str: 0.45, disc: true },
+  // Мелкая расфокусированная световая пыльца
+  { x: 0.13, y: 0.20, r:  3.0, ox:  2.0, oy:  1.8, phase: 0.18, mix: 0.00, str: 0.62, disc: false },
+  { x: 0.23, y: 0.30, r:  2.6, ox: -1.8, oy:  1.8, phase: 0.63, mix: 0.05, str: 0.58, disc: false },
+  { x: 0.32, y: 0.82, r:  2.8, ox:  1.8, oy: -1.6, phase: 0.92, mix: 0.10, str: 0.60, disc: false },
+  { x: 0.42, y: 0.66, r:  2.5, ox: -2.0, oy:  1.5, phase: 0.27, mix: 0.16, str: 0.56, disc: false },
+  { x: 0.50, y: 0.18, r:  3.1, ox:  1.8, oy:  1.8, phase: 0.69, mix: 0.22, str: 0.62, disc: false },
+  { x: 0.60, y: 0.36, r:  2.7, ox: -1.8, oy: -1.8, phase: 0.09, mix: 0.35, str: 0.58, disc: false },
+  { x: 0.70, y: 0.22, r:  2.9, ox:  2.0, oy:  1.6, phase: 0.46, mix: 0.48, str: 0.60, disc: false },
+  { x: 0.79, y: 0.78, r:  3.0, ox: -1.6, oy: -1.8, phase: 0.77, mix: 0.65, str: 0.60, disc: false },
+  { x: 0.89, y: 0.54, r:  2.6, ox:  1.8, oy:  1.6, phase: 0.12, mix: 0.78, str: 0.58, disc: false },
+  { x: 0.96, y: 0.24, r:  2.8, ox: -1.8, oy:  1.8, phase: 0.54, mix: 0.85, str: 0.56, disc: false }
 ];
 
-const UNDERGLASS_BOKEH_DROPS = [
-  { x0: 0.08, y0: 0.66, r:  9.5, ox:  2.8, oy: -2.2, phase: 0.15, hue: 2.0, str: 0.70 },
-  { x0: 0.26, y0: 0.56, r:  8.2, ox: -2.4, oy:  2.4, phase: 0.62, hue: 1.5, str: 0.74 },
-  { x0: 0.33, y0: 0.18, r: 10.5, ox:  2.6, oy:  2.0, phase: 0.84, hue: 2.3, str: 0.66 },
-  { x0: 0.48, y0: 0.84, r:  9.0, ox: -2.8, oy: -2.2, phase: 0.29, hue: 2.8, str: 0.68 },
-  { x0: 0.72, y0: 0.60, r: 10.2, ox:  2.5, oy:  2.5, phase: 0.47, hue: 2.1, str: 0.72 },
-  { x0: 0.81, y0: 0.22, r:  8.6, ox: -2.4, oy:  2.2, phase: 0.92, hue: 1.6, str: 0.70 },
-  { x0: 0.94, y0: 0.40, r:  9.4, ox:  2.4, oy: -2.4, phase: 0.34, hue: 3.1, str: 0.66 }
+// 2. Хаотичные разноразмерные заблюренные искры с жизненным циклом (рождение -> извилистый дрейф -> затухание)
+constORGANIC_EMBERS = [
+  // Крупные сильно размытые тёплые сгустки
+  { x0: 0.08, y0: 0.78, dx:  34, dy: -28, r: 10.5, wx:  7, wy: 4, phase: 0.04, mix: 0.10, str: 0.34 },
+  { x0: 0.34, y0: 0.84, dx: -26, dy: -32, r: 11.5, wx: -8, wy: 5, phase: 0.52, mix: 0.22, str: 0.32 },
+  { x0: 0.62, y0: 0.80, dx:  32, dy: -30, r: 10.8, wx:  6, wy: 4, phase: 0.27, mix: 0.55, str: 0.33 },
+  { x0: 0.86, y0: 0.82, dx: -28, dy: -34, r: 11.2, wx: -7, wy: 5, phase: 0.76, mix: 0.82, str: 0.34 },
+  // Средние мягкие заблюренные огоньки (разные размеры и углы дрейфа)
+  { x0: 0.05, y0: 0.68, dx:  28, dy: -36, r:  5.8, wx:  9, wy: 4, phase: 0.19, mix: 0.06, str: 0.50 },
+  { x0: 0.16, y0: 0.86, dx: -18, dy: -44, r:  4.6, wx: -7, wy: 3, phase: 0.63, mix: 0.12, str: 0.54 },
+  { x0: 0.25, y0: 0.62, dx:  30, dy: -34, r:  6.4, wx:  8, wy: 5, phase: 0.88, mix: 0.16, str: 0.46 },
+  { x0: 0.39, y0: 0.74, dx:  22, dy: -42, r:  4.8, wx: -9, wy: 4, phase: 0.35, mix: 0.25, str: 0.52 },
+  { x0: 0.48, y0: 0.88, dx: -24, dy: -46, r:  5.5, wx:  7, wy: 3, phase: 0.71, mix: 0.34, str: 0.48 },
+  { x0: 0.57, y0: 0.66, dx:  26, dy: -38, r:  4.4, wx: -6, wy: 4, phase: 0.11, mix: 0.46, str: 0.54 },
+  { x0: 0.69, y0: 0.86, dx: -20, dy: -45, r:  6.0, wx:  8, wy: 4, phase: 0.46, mix: 0.62, str: 0.48 },
+  { x0: 0.78, y0: 0.70, dx:  24, dy: -40, r:  4.7, wx: -8, wy: 3, phase: 0.83, mix: 0.74, str: 0.52 },
+  { x0: 0.91, y0: 0.84, dx: -26, dy: -42, r:  5.4, wx:  7, wy: 4, phase: 0.29, mix: 0.88, str: 0.50 },
+  // Мелкие живые микро-искорки
+  { x0: 0.11, y0: 0.58, dx:  20, dy: -34, r:  2.6, wx:  6, wy: 3, phase: 0.42, mix: 0.00, str: 0.68 },
+  { x0: 0.21, y0: 0.72, dx: -16, dy: -38, r:  2.2, wx: -5, wy: 2, phase: 0.08, mix: 0.08, str: 0.64 },
+  { x0: 0.30, y0: 0.80, dx:  24, dy: -40, r:  2.9, wx:  7, wy: 3, phase: 0.56, mix: 0.14, str: 0.66 },
+  { x0: 0.44, y0: 0.60, dx: -18, dy: -32, r:  2.4, wx: -6, wy: 3, phase: 0.94, mix: 0.24, str: 0.64 },
+  { x0: 0.53, y0: 0.74, dx:  22, dy: -38, r:  2.7, wx:  5, wy: 2, phase: 0.23, mix: 0.38, str: 0.68 },
+  { x0: 0.64, y0: 0.64, dx: -20, dy: -36, r:  2.3, wx: -6, wy: 3, phase: 0.67, mix: 0.52, str: 0.64 },
+  { x0: 0.74, y0: 0.82, dx:  18, dy: -42, r:  2.8, wx:  6, wy: 3, phase: 0.15, mix: 0.68, str: 0.66 },
+  { x0: 0.84, y0: 0.62, dx: -16, dy: -34, r:  2.5, wx: -5, wy: 2, phase: 0.59, mix: 0.80, str: 0.66 },
+  { x0: 0.95, y0: 0.72, dx: -22, dy: -36, r:  2.6, wx:  5, wy: 3, phase: 0.91, mix: 0.90, str: 0.64 }
 ];
 
-const UNDERGLASS_BOKEH_MOTES = [
-  { x0: 0.05, y0: 0.22, r: 4.2, ox:  1.8, oy:  1.6, phase: 0.08, hue: 0.8, str: 0.88 },
-  { x0: 0.19, y0: 0.82, r: 3.8, ox: -1.6, oy:  1.8, phase: 0.44, hue: 1.2, str: 0.82 },
-  { x0: 0.29, y0: 0.38, r: 4.5, ox:  1.8, oy: -1.6, phase: 0.77, hue: 0.6, str: 0.92 },
-  { x0: 0.44, y0: 0.30, r: 3.6, ox: -1.8, oy:  1.5, phase: 0.21, hue: 1.4, str: 0.80 },
-  { x0: 0.58, y0: 0.74, r: 4.4, ox:  1.6, oy: -1.8, phase: 0.53, hue: 0.9, str: 0.90 },
-  { x0: 0.67, y0: 0.42, r: 3.7, ox: -1.5, oy: -1.6, phase: 0.88, hue: 1.5, str: 0.84 },
-  { x0: 0.77, y0: 0.86, r: 4.3, ox:  1.8, oy:  1.6, phase: 0.12, hue: 1.0, str: 0.86 },
-  { x0: 0.89, y0: 0.14, r: 3.9, ox: -1.6, oy:  1.8, phase: 0.67, hue: 0.7, str: 0.88 },
-  { x0: 0.96, y0: 0.78, r: 4.0, ox:  1.5, oy: -1.5, phase: 0.39, hue: 2.2, str: 0.82 }
+// 3. Асимметричное созвездие заблюренных бликов и пыльцы для режима «Лучи триумфа» (без полос!)
+const UNDERGLASS_SHIMMER_NODES = [
+  { x: 0.08, y: 0.32, r:  8.5, phase: 0.06, mix: 0.04, str: 0.62, star: true  },
+  { x: 0.19, y: 0.72, r:  6.8, phase: 0.44, mix: 0.08, str: 0.54, star: true  },
+  { x: 0.31, y: 0.24, r:  9.4, phase: 0.78, mix: 0.12, str: 0.64, star: true  },
+  { x: 0.45, y: 0.68, r:  7.5, phase: 0.21, mix: 0.22, str: 0.56, star: true  },
+  { x: 0.58, y: 0.30, r:  8.8, phase: 0.57, mix: 0.34, str: 0.62, star: true  },
+  { x: 0.73, y: 0.74, r:  9.6, phase: 0.89, mix: 0.58, str: 0.64, star: true  },
+  { x: 0.87, y: 0.34, r: 10.2, phase: 0.33, mix: 0.78, str: 0.66, star: true  },
+  { x: 0.94, y: 0.68, r:  7.2, phase: 0.68, mix: 0.88, str: 0.56, star: true  },
+  // Мягкая подстеклянная пыльца разного размера вокруг бликов
+  { x: 0.04, y: 0.64, r:  3.4, phase: 0.28, mix: 0.05, str: 0.52, star: false },
+  { x: 0.14, y: 0.48, r:  2.6, phase: 0.71, mix: 0.06, str: 0.56, star: false },
+  { x: 0.25, y: 0.42, r:  4.2, phase: 0.14, mix: 0.10, str: 0.48, star: false },
+  { x: 0.38, y: 0.50, r:  2.8, phase: 0.52, mix: 0.18, str: 0.56, star: false },
+  { x: 0.51, y: 0.20, r:  3.6, phase: 0.86, mix: 0.26, str: 0.50, star: false },
+  { x: 0.53, y: 0.82, r:  2.5, phase: 0.39, mix: 0.30, str: 0.54, star: false },
+  { x: 0.66, y: 0.52, r:  4.4, phase: 0.11, mix: 0.46, str: 0.48, star: false },
+  { x: 0.79, y: 0.22, r:  3.0, phase: 0.62, mix: 0.64, str: 0.56, star: false },
+  { x: 0.82, y: 0.54, r:  3.8, phase: 0.95, mix: 0.72, str: 0.50, star: false },
+  { x: 0.91, y: 0.18, r:  2.7, phase: 0.47, mix: 0.84, str: 0.54, star: false }
 ];
 
-const UNDERGLASS_EMBER_STREAMS = [
-  { x0: 0.08, yOff: 0.05, r: 4.8, wake: 15.0, sway: 4.2, phase: 0.06, hue: 2.0, str: 0.86 },
-  { x0: 0.21, yOff: 0.22, r: 6.4, wake: 19.0, sway: 3.6, phase: 0.41, hue: 2.8, str: 0.72 },
-  { x0: 0.34, yOff: 0.13, r: 4.2, wake: 13.5, sway: 3.8, phase: 0.74, hue: 1.2, str: 0.88 },
-  { x0: 0.49, yOff: 0.29, r: 5.6, wake: 17.5, sway: 4.4, phase: 0.18, hue: 2.2, str: 0.80 },
-  { x0: 0.63, yOff: 0.08, r: 4.4, wake: 14.0, sway: 3.5, phase: 0.57, hue: 3.4, str: 0.78 },
-  { x0: 0.76, yOff: 0.25, r: 6.2, wake: 18.5, sway: 4.0, phase: 0.83, hue: 1.8, str: 0.74 },
-  { x0: 0.90, yOff: 0.16, r: 4.6, wake: 14.5, sway: 3.8, phase: 0.32, hue: 3.8, str: 0.82 }
-];
-
-const UNDERGLASS_PRISM_GLINTS = [
-  { x: 0.11, y: 0.28, r:  9.5, phase: 0.05, hue: 1.0, str: 0.88 },
-  { x: 0.24, y: 0.72, r:  7.8, phase: 0.38, hue: 2.0, str: 0.76 },
-  { x: 0.38, y: 0.36, r: 10.5, phase: 0.66, hue: 0.6, str: 0.90 },
-  { x: 0.51, y: 0.78, r:  8.4, phase: 0.19, hue: 2.4, str: 0.78 },
-  { x: 0.64, y: 0.24, r:  9.8, phase: 0.52, hue: 1.2, str: 0.86 },
-  { x: 0.78, y: 0.64, r: 10.8, phase: 0.84, hue: 0.8, str: 0.92 },
-  { x: 0.91, y: 0.34, r:  8.2, phase: 0.28, hue: 3.2, str: 0.80 },
-  { x: 0.17, y: 0.54, r:  4.6, phase: 0.73, hue: 1.6, str: 0.72 },
-  { x: 0.45, y: 0.16, r:  4.4, phase: 0.44, hue: 1.8, str: 0.70 },
-  { x: 0.71, y: 0.86, r:  4.8, phase: 0.93, hue: 2.2, str: 0.74 },
-  { x: 0.85, y: 0.82, r:  4.5, phase: 0.14, hue: 3.5, str: 0.72 }
-];
-
-/**
- * Единый генератор трёх режимов подстеклянных частиц ('bokeh' | 'embers' | 'prism').
- */
 function generateLootboxBgGif(subtype, panelBgRgb, colors, anim) {
   const meta = getLootboxBgMeta(subtype);
-  const W = meta.width;   // 320 (Retina 2x -> 160px)
-  const H = meta.height;  // 176 (Retina 2x -> 88px)
-  const totalPixels = W * H;
+  const W = meta.width;   // 384
+  const H = meta.height;  // 96
+  const total = W * H;
   const tau = Math.PI * 2;
-  const frameCount = anim.bgFrames || 56;
+  const frameCount = anim.bgFrames || 42;
   const bFactor = clamp((anim.bgIntensity || 100) / 100, 0.4, 1.5);
 
-  const glassPalette = buildLootboxUnderGlassPalette(panelBgRgb, colors, bFactor);
-  const encoder = new PureGifEncoder(W, H, glassPalette, {
+  const palette = buildUnderGlass2DPalette(panelBgRgb, colors, bFactor);
+  const jitterBuf = buildStaticMicroJitter(W, H);
+  const encoder = new PureGifEncoder(W, H, palette, {
     delayCs: LOOTBOX_BG_DELAY_CS,
     transparent: true,
     transparentIndex: 0
   });
 
-  const energyBuf = new Float32Array(totalPixels);
-  const hueBuf = new Float32Array(totalPixels);
-  const pixels = new Uint8Array(totalPixels);
+  const goldBuf = new Float32Array(total);
+  const accentBuf = new Float32Array(total);
+  const pixels = new Uint8Array(total);
 
   for (let f = 0; f < frameCount; f++) {
     const phase = f / frameCount;
     const theta = phase * tau;
-    energyBuf.fill(0);
-    hueBuf.fill(2.0);
 
+    // 1. Базовый слой для всех режимов: плавающие жёлто-золотые и красно-акцентные отливы внутри стекла
+    addFloatingUnderGlassWashes(goldBuf, accentBuf, W, H, theta);
+
+    // 2. Индивидуальный слой заблюренных частиц выбранного режима
     if (subtype === 'bokeh') {
-      // Режим 1: «Золотое боке» — точное попадание в референс (три плана размытого боке в толще стекла)
-      for (let i = 0; i < UNDERGLASS_BOKEH_LENSES.length; i++) {
-        const p = UNDERGLASS_BOKEH_LENSES[i];
+      for (let i = 0; i < BOKEH_FULL_PARTICLES.length; i++) {
+        const p = BOKEH_FULL_PARTICLES[i];
         const wave = 0.5 - 0.5 * Math.cos(theta - p.phase * tau);
-        const env = 0.42 + 0.58 * wave;
-        const cx = p.x0 * W + Math.sin(theta + p.phase * tau) * p.ox;
-        const cy = p.y0 * H + Math.cos(theta + p.phase * tau) * p.oy;
-        splatBlurredGlassDisc(energyBuf, hueBuf, W, H, cx, cy, p.r * (0.92 + 0.08 * wave), p.str * env, p.hue, true);
-      }
-
-      for (let i = 0; i < UNDERGLASS_BOKEH_DROPS.length; i++) {
-        const p = UNDERGLASS_BOKEH_DROPS[i];
-        const wave = 0.5 - 0.5 * Math.cos(theta - p.phase * tau);
-        const env = 0.28 + 0.72 * wave;
-        const cx = p.x0 * W + Math.sin(theta + p.phase * tau) * p.ox;
-        const cy = p.y0 * H + Math.cos(theta + p.phase * tau) * p.oy;
-        splatBlurredGlassDisc(energyBuf, hueBuf, W, H, cx, cy, p.r * (0.88 + 0.12 * wave), p.str * env, p.hue, true);
-      }
-
-      for (let i = 0; i < UNDERGLASS_BOKEH_MOTES.length; i++) {
-        const p = UNDERGLASS_BOKEH_MOTES[i];
-        const wave = 0.5 - 0.5 * Math.cos(theta - p.phase * tau);
-        const env = 0.18 + 0.82 * Math.pow(wave, 1.35);
-        const cx = p.x0 * W + Math.sin(theta + p.phase * tau) * p.ox;
-        const cy = p.y0 * H + Math.cos(theta + p.phase * tau) * p.oy;
-        splatBlurredGlassDisc(energyBuf, hueBuf, W, H, cx, cy, p.r * (0.84 + 0.16 * wave), p.str * env, p.hue, false);
+        const env = 0.25 + 0.75 * Math.pow(wave, 1.25);
+        const cx = p.x * W + Math.sin(theta + p.phase * tau) * p.ox;
+        const cy = p.y * H + Math.cos(theta + p.phase * tau) * p.oy;
+        const rad = p.r * (0.90 + 0.10 * wave);
+        splatUnderGlassParticle(goldBuf, accentBuf, W, H, cx, cy, rad, rad, p.str * env, p.mix, p.disc);
       }
     } else if (subtype === 'embers') {
-      // Режим 2: «Искры удачи» — мягкое донное свечение и медленно всплывающие размытые искры под стеклом
-      splatBlurredGlassDisc(energyBuf, hueBuf, W, H, W * 0.28, H * 0.82, 42.0, 0.24 + 0.10 * Math.sin(theta), 2.6, false);
-      splatBlurredGlassDisc(energyBuf, hueBuf, W, H, W * 0.78, H * 0.78, 46.0, 0.26 + 0.10 * Math.cos(theta), 3.6, false);
+      for (let i = 0; i < ORGANIC_EMBERS.length; i++) {
+        const em = ORGANIC_EMBERS[i];
+        const life = (phase + em.phase) % 1;
+        // Плавное зарождение из стекла и мягкое растворение (никаких сквозных «лифтовых» колонн!)
+        const fade = Math.pow(Math.sin(life * Math.PI), 1.45);
+        if (fade <= 0.03) continue;
 
-      const STEPS = 3;
-      for (let c = 0; c < UNDERGLASS_EMBER_STREAMS.length; c++) {
-        const col = UNDERGLASS_EMBER_STREAMS[c];
-        for (let k = 0; k < STEPS; k++) {
-          const uDown = (col.yOff + (k + phase) / STEPS) % 1;
-          const uUp = 1 - uDown;
-          const cy = (uUp * H + H) % H;
-          const swayAng = uDown * tau * STEPS + col.phase * tau;
-          const cx = (col.x0 * W + Math.sin(swayAng) * col.sway + W) % W;
-          const breath = 0.45 + 0.55 * (0.5 - 0.5 * Math.cos(theta + (col.phase + k / STEPS) * tau));
-          splatBlurredGlassEmber(energyBuf, hueBuf, W, H, cx, cy, col.r, col.wake, col.str * breath, col.hue);
-        }
+        const curlX = Math.sin(life * tau + em.phase * 7.0) * em.wx + Math.cos(life * tau * 2) * (em.wx * 0.35);
+        const curlY = Math.cos(life * tau + em.phase * 5.0) * em.wy;
+        const cx = em.x0 * W + em.dx * life + curlX;
+        const cy = em.y0 * H + em.dy * life + curlY;
+        const rad = em.r * (0.72 + 0.34 * Math.sin(life * Math.PI));
+        const flicker = 0.82 + 0.18 * Math.sin(theta * 2 + em.phase * tau);
+
+        splatUnderGlassParticle(goldBuf, accentBuf, W, H, cx, cy, rad, rad * 1.08, em.str * fade * flicker, em.mix, false);
       }
     } else {
-      // Режим 3: «Лучи триумфа» — плавные каустические волны света в матовом стекле + заблюренные звёздные блики
-      for (let y = 0; y < H; y++) {
-        const ny = y / H;
-        const rowOff = y * W;
-        for (let x = 0; x < W; x++) {
-          const nx = x / W;
-          let u = (nx - phase + ny * 1.0) % 1;
-          if (u < 0) u += 1;
+      // 'prism': Мягкая широкая волна света прокатывается слева направо, зажигая заблюренные блики в стекле
+      const sweepX = -0.20 + phase * 1.40; // плавный проход через панель с паузой на краях
+      const waveCenterPx = sweepX * W;
+      const waveHalfW = W * 0.30;
 
-          const d1 = Math.min(Math.abs(u - 0.28), 1 - Math.abs(u - 0.28));
-          const d2 = Math.min(Math.abs(u - 0.76), 1 - Math.abs(u - 0.76));
-
-          if (d1 < 0.22) {
-            const t1 = 1 - (d1 / 0.22) * (d1 / 0.22);
-            accumulateGlassEnergy(energyBuf, hueBuf, rowOff + x, t1 * t1 * t1 * 0.34, 2.1);
-          }
-          if (d2 < 0.18) {
-            const t2 = 1 - (d2 / 0.18) * (d2 / 0.18);
-            accumulateGlassEnergy(energyBuf, hueBuf, rowOff + x, t2 * t2 * t2 * 0.28, 3.4);
-          }
-        }
+      if (sweepX > -0.28 && sweepX < 1.28) {
+        splatUnderGlassParticle(goldBuf, accentBuf, W, H, waveCenterPx, H * 0.50, waveHalfW, H * 0.85, 0.20, clamp01(sweepX * 0.75), false);
       }
 
-      for (let i = 0; i < UNDERGLASS_PRISM_GLINTS.length; i++) {
-        const gl = UNDERGLASS_PRISM_GLINTS[i];
-        let uWave = (gl.x - phase + gl.y * 1.0) % 1;
-        if (uWave < 0) uWave += 1;
-        const caustDist = Math.min(
-          Math.min(Math.abs(uWave - 0.28), 1 - Math.abs(uWave - 0.28)),
-          Math.min(Math.abs(uWave - 0.76), 1 - Math.abs(uWave - 0.76))
-        );
-        const caustBoost = Math.exp(-(caustDist * caustDist) / 0.018) * 0.45;
-        const wave = 0.5 - 0.5 * Math.cos(theta - gl.phase * tau);
-        const pulse = clamp01(0.18 + 0.58 * Math.pow(wave, 1.45) + caustBoost);
-        const rNow = gl.r * (0.82 + 0.18 * pulse);
+      for (let i = 0; i < UNDERGLASS_SHIMMER_NODES.length; i++) {
+        const nd = UNDERGLASS_SHIMMER_NODES[i];
+        const distWave = Math.abs(nd.x - sweepX);
+        const waveIgnite = Math.exp(-(distWave * distWave) / 0.032) * 0.65;
+        const localBreath = 0.5 - 0.5 * Math.cos(theta - nd.phase * tau);
+        const env = clamp01(0.14 + 0.42 * Math.pow(localBreath, 1.5) + waveIgnite);
+        const cx = nd.x * W + Math.sin(theta + nd.phase * tau) * 1.8;
+        const cy = nd.y * H + Math.cos(theta + nd.phase * tau) * 1.6;
+        const rad = nd.r * (0.78 + 0.26 * env);
 
-        if (gl.r >= 7.0) {
-          splatBlurredGlassGlint(energyBuf, hueBuf, W, H, gl.x * W, gl.y * H, rNow, gl.str * pulse, gl.hue);
+        if (nd.star) {
+          splatUnderGlassStarGlint(goldBuf, accentBuf, W, H, cx, cy, rad, nd.str * env, nd.mix);
         } else {
-          splatBlurredGlassDisc(energyBuf, hueBuf, W, H, gl.x * W, gl.y * H, rNow, gl.str * pulse, gl.hue, false);
+          splatUnderGlassParticle(goldBuf, accentBuf, W, H, cx, cy, rad, rad, nd.str * env, nd.mix, false);
         }
       }
     }
 
-    flushGlassBuffersToPixels(energyBuf, hueBuf, pixels, totalPixels);
+    flushDualLightToPixels(goldBuf, accentBuf, jitterBuf, pixels, total);
     encoder.addFrame(pixels);
   }
 
@@ -611,7 +624,7 @@ function generateLootboxBgGif(subtype, panelBgRgb, colors, anim) {
 }
 
 /* =========================================================================
-   1B. СТУДИЙНАЯ 3D-ПАЛИТРА И 5 ВАРИАНТОВ 3D GIF-ИКОНОК С 2×2 SSAA
+   1B. СТУДИЙНЫЕ 3D GIF-ИКОНКИ (112×112 → 54×54px, 2×2 SSAA, ТОЧНЫЙ ЦЕНТР)
    ========================================================================= */
 
 function buildLootboxStudioIconPalette(colors) {
@@ -619,10 +632,10 @@ function buildLootboxStudioIconPalette(colors) {
   palette[0] = [0, 0, 0];
 
   const pureWhite = [255, 255, 255];
-  const deepBody = lerpColor(colors.borderDarkRgb, [14, 8, 18], 0.42);
-  const brightBody = lerpColor(colors.accentRgb, colors.shimmerRgb, 0.58);
+  const deepBody = lerpColor(colors.borderDarkRgb, [12, 7, 16], 0.46);
+  const brightBody = lerpColor(colors.accentRgb, colors.shimmerRgb, 0.54);
 
-  // 1..76: Брендовый корпус (глубокая тень -> borderDark -> accent -> тёплый блик -> белый)
+  // 1..76: Брендовый корпус и бархат
   for (let i = 0; i < 76; i++) {
     const t = i / 75;
     let rgb;
@@ -638,62 +651,61 @@ function buildLootboxStudioIconPalette(colors) {
     palette[1 + i] = rgb;
   }
 
-  // 77..148: Сатиновое золото лент, банта, короны и монет
-  const goldDeep = lerpColor(colors.highlightRgb, [44, 24, 6], 0.68);
-  const goldMid = lerpColor(colors.highlightRgb, [255, 198, 76], 0.35);
-  const goldBright = lerpColor(goldMid, [255, 246, 206], 0.66);
+  // 77..148: Контрастное 24K золото (глубокая тёмная бронза -> насыщенное золото -> мягкий блик без пересвета)
+  const goldDeep = lerpColor(colors.highlightRgb, [36, 18, 4], 0.76);
+  const goldRich = lerpColor(colors.highlightRgb, [242, 174, 42], 0.48);
+  const goldLight = lerpColor(goldRich, [255, 240, 186], 0.64);
   for (let i = 0; i < 72; i++) {
     const t = i / 71;
     let rgb;
-    if (t <= 0.30) {
-      rgb = lerpColor(goldDeep, goldMid, t / 0.30);
-    } else if (t <= 0.74) {
-      rgb = lerpColor(goldMid, goldBright, (t - 0.30) / 0.44);
+    if (t <= 0.34) {
+      rgb = lerpColor(goldDeep, goldRich, t / 0.34);
+    } else if (t <= 0.78) {
+      rgb = lerpColor(goldRich, goldLight, (t - 0.34) / 0.44);
     } else {
-      rgb = lerpColor(goldBright, pureWhite, (t - 0.74) / 0.26);
+      rgb = lerpColor(goldLight, pureWhite, (t - 0.78) / 0.22);
     }
     palette[77 + i] = rgb;
   }
 
-  // 149..184: Переходные золото-корпусные полутона для идеального 2x2 SSAA-сглаживания границ лент
+  // 149..184: Переходные золото-корпусные полутона для 2×2 SSAA антиалиасинга граней
   for (let i = 0; i < 36; i++) {
-    const row = Math.floor(i / 6) / 5; // яркость
-    const mix = (i % 6) / 5;           // баланс корпус <-> золото
+    const row = Math.floor(i / 6) / 5;
+    const mix = (i % 6) / 5;
     const cBody = lerpColor(colors.borderDarkRgb, brightBody, row);
-    const cGold = lerpColor(goldDeep, goldBright, row);
+    const cGold = lerpColor(goldDeep, goldLight, row);
     palette[149 + i] = lerpColor(cBody, cGold, mix);
   }
 
-  // 185..224: Платина и грани бриллианта
+  // 185..224: Тёплая платина / шампань-грани кристалла (без холодной серой грязи)
+  const warmShadow = lerpColor([76, 62, 86], colors.borderDarkRgb, 0.28);
+  const warmChampagne = lerpColor([236, 224, 218], colors.shimmerRgb, 0.45);
   for (let i = 0; i < 40; i++) {
     const t = i / 39;
-    palette[185 + i] = t < 0.45
-      ? lerpColor([96, 112, 148], [192, 210, 240], t / 0.45)
-      : lerpColor([192, 210, 240], pureWhite, (t - 0.45) / 0.55);
+    palette[185 + i] = t < 0.46
+      ? lerpColor(warmShadow, warmChampagne, t / 0.46)
+      : lerpColor(warmChampagne, pureWhite, (t - 0.46) / 0.54);
   }
 
-  // 225..240: Бирюзово-сапфировые грани самоцветов
+  // 225..240: Сапфирово-бирюзовые акценты кабошонов
   for (let i = 0; i < 16; i++) {
     const t = i / 15;
     palette[225 + i] = t < 0.5
-      ? lerpColor([14, 78, 118], [40, 188, 242], t / 0.5)
-      : lerpColor([40, 188, 242], [230, 252, 255], (t - 0.5) / 0.5);
+      ? lerpColor([14, 74, 116], [38, 184, 238], t / 0.5)
+      : lerpColor([38, 184, 238], [232, 252, 255], (t - 0.5) / 0.5);
   }
 
-  // 241..255: Изумрудные кабошоны
+  // 241..255: Изумрудные акценты кабошонов
   for (let i = 0; i < 15; i++) {
     const t = i / 14;
     palette[241 + i] = t < 0.5
-      ? lerpColor([12, 68, 44], [32, 192, 118], t / 0.5)
-      : lerpColor([32, 192, 118], [226, 255, 240], (t - 0.5) / 0.5);
+      ? lerpColor([10, 66, 42], [28, 188, 114], t / 0.5)
+      : lerpColor([28, 188, 114], [228, 255, 240], (t - 0.5) / 0.5);
   }
 
   return palette;
 }
 
-/**
- * Создаёт быстрый 6-битный RGB LUT (64×64×64) для мгновенного маппинга 2×2 SSAA RGB-цветов в студийную палитру.
- */
 function createStudioPaletteLut(palette) {
   const lut = new Uint8Array(262144);
   const ready = new Uint8Array(262144);
@@ -765,11 +777,6 @@ function splatCrispStudioSparkle(pixels, W, H, cx, cy, radius, power, palette, m
   }
 }
 
-/**
- * Аналитическое пересечение ортографического 3D-луча P(t) = O + t·V (где Vx,Vy,Vz > 0, большее t ближе к камере)
- * с выровненным параллелепипедом [x0,x1]×[y0,y1]×[z0,z1].
- * Возвращает null или { t, px, py, pz, face: 0(TOP)|1(LEFT_Z)|2(RIGHT_X) }.
- */
 function intersectOrthoBox(Ox, Oy, Oz, invVx, invVy, invVz, Vx, Vy, Vz, x0, x1, y0, y1, z0, z1) {
   const tx0 = (x0 - Ox) * invVx;
   const tx1 = (x1 - Ox) * invVx;
@@ -793,62 +800,170 @@ function intersectOrthoBox(Ox, Oy, Oz, invVx, invVy, invVz, Vx, Vy, Vz, x0, x1, 
 }
 
 /**
- * Шейдер 2D-проекции скульптурного золотого 3D-банта на макушке подарка (две объёмные петли, узелок и кончики ленты).
+ * Точное аналитическое пересечение 3D-луча с полуцилиндрической арочной крышкой сундука,
+ * открывающейся на задних петлях (y = hingeY, z = -halfZ) на угол openAngle.
  */
-function evalSculptedGoldBow(u, vTop, breath, sheenShift, palette) {
-  // Короткие скошенные хвостики ленты под петлями
-  const tailL = Math.abs((u + 7.5) * 0.62 + (vTop + 2.5) * 0.78) <= 2.3 && u >= -15.5 && u <= -2.0 && vTop >= -8.5 && vTop <= 1.0;
-  const tailR = Math.abs((u - 7.5) * 0.62 - (vTop + 2.5) * 0.78) <= 2.3 && u >= 2.0 && u <= 15.5 && vTop >= -8.5 && vTop <= 1.0;
+function intersectHingedBarrelLid(Ox, Oy, Oz, Vx, Vy, Vz, halfX, radiusY, halfZ, hingeY, openAngle) {
+  const ca = Math.cos(openAngle);
+  const sa = Math.sin(openAngle);
 
-  // Центральный объёмный узелок банта
-  const kx = u / 4.8;
-  const ky = (vTop - 2.6) / 4.2;
+  const dOy = Oy - hingeY;
+  const dOz = Oz + halfZ;
+
+  // Перевод луча в локальные координаты крышки
+  const Olx = Ox;
+  const Oly = dOy * ca - dOz * sa;
+  const Olz = -halfZ + dOy * sa + dOz * ca;
+
+  const Vlx = Vx;
+  const Vly = Vy * ca - Vz * sa;
+  const Vlz = Vy * sa + Vz * ca;
+
+  // 1. Ограничение по длине сундука [-halfX, +halfX]
+  let tMin = -1e9;
+  let tMax = 1e9;
+  let exitKind = 0; // 0 = цилиндрический свод, 1 = боковой арочный торец +X/-X, 2 = плоский низ крышки
+
+  if (Math.abs(Vlx) < 1e-6) {
+    if (Math.abs(Olx) > halfX) return null;
+  } else {
+    const txA = (-halfX - Olx) / Vlx;
+    const txB = (halfX - Olx) / Vlx;
+    const txEnter = Math.min(txA, txB);
+    const txExit = Math.max(txA, txB);
+    tMin = txEnter;
+    tMax = txExit;
+    exitKind = 1;
+  }
+
+  // 2. Полупространство свода y_local >= 0
+  if (Math.abs(Vly) < 1e-6) {
+    if (Oly < 0) return null;
+  } else {
+    const ty0 = -Oly / Vly;
+    if (Vly > 0) {
+      if (ty0 > tMin) tMin = ty0;
+    } else if (ty0 < tMax) {
+      tMax = ty0;
+      exitKind = 2;
+    }
+  }
+  if (tMin > tMax) return null;
+
+  // 3. Эллиптический цилиндр (y_l / radiusY)^2 + (z_l / halfZ)^2 <= 1
+  const invRy2 = 1 / (radiusY * radiusY);
+  const invRz2 = 1 / (halfZ * halfZ);
+  const A = Vly * Vly * invRy2 + Vlz * Vlz * invRz2;
+  const B = Oly * Vly * invRy2 + Olz * Vlz * invRz2;
+  const C = Oly * Oly * invRy2 + Olz * Olz * invRz2 - 1.0;
+
+  const disc = B * B - A * C;
+  if (disc < 0) return null;
+  const sqrtD = Math.sqrt(disc);
+  const tcEnter = (-B - sqrtD) / A;
+  const tcExit = (-B + sqrtD) / A;
+
+  if (tcEnter > tMin) tMin = tcEnter;
+  if (tcExit < tMax) {
+    tMax = tcExit;
+    exitKind = 0;
+  }
+  if (tMin > tMax) return null;
+
+  const lx = Olx + tMax * Vlx;
+  const ly = Oly + tMax * Vly;
+  const lz = Olz + tMax * Vlz;
+
+  let nx = 0;
+  let ny = 0;
+  let nz = 0;
+  if (exitKind === 1) {
+    nx = lx >= 0 ? 1 : -1;
+  } else if (exitKind === 2) {
+    ny = -ca;
+    nz = -sa;
+  } else {
+    const lny = ly * invRy2;
+    const lnz = lz * invRz2;
+    const invLen = 1 / Math.max(1e-5, Math.sqrt(lny * lny + lnz * lnz));
+    const nly = lny * invLen;
+    const nlz = lnz * invLen;
+    ny = nly * ca + nlz * sa;
+    nz = -nly * sa + nlz * ca;
+  }
+
+  return { t: tMax, lx, ly, lz, nx, ny, nz, exitKind };
+}
+
+/**
+ * Пересечение ортографического луча P(t) = O + t·V (|V| = 1) со сферой (cx, cy, cz, R).
+ */
+function intersectOrthoSphere(Ox, Oy, Oz, Vx, Vy, Vz, cx, cy, cz, R) {
+  const dx = Ox - cx;
+  const dy = Oy - cy;
+  const dz = Oz - cz;
+  const b = dx * Vx + dy * Vy + dz * Vz;
+  const c = dx * dx + dy * dy + dz * dz - R * R;
+  const disc = b * b - c;
+  if (disc < 0) return null;
+  const t = -b + Math.sqrt(disc); // точка выхода к камере (V направлен к камере)
+  const px = Ox + t * Vx;
+  const py = Oy + t * Vy;
+  const pz = Oz + t * Vz;
+  return {
+    t,
+    nx: (px - cx) / R,
+    ny: (py - cy) / R,
+    nz: (pz - cz) / R
+  };
+}
+
+function evalSculptedGoldBow(u, vTop, breath, sheenShift, palette) {
+  const tailL = Math.abs((u + 8.0) * 0.62 + (vTop + 2.6) * 0.78) <= 2.4 && u >= -16.5 && u <= -2.0 && vTop >= -9.0 && vTop <= 1.2;
+  const tailR = Math.abs((u - 8.0) * 0.62 - (vTop + 2.6) * 0.78) <= 2.4 && u >= 2.0 && u <= 16.5 && vTop >= -9.0 && vTop <= 1.2;
+
+  const kx = u / 5.1;
+  const ky = (vTop - 2.8) / 4.5;
   const knotSq = kx * kx + ky * ky;
   if (knotSq <= 1.0) {
     const kz = Math.sqrt(Math.max(0.05, 1 - knotSq));
-    const diff = clamp01(-kx * 0.35 + ky * 0.42 + kz * 0.82);
-    const spec = Math.exp(-((kx + 0.32) * (kx + 0.32) + (ky - 0.34) * (ky - 0.34)) * 7.5) * 0.65;
+    const diff = clamp01(-kx * 0.36 + ky * 0.44 + kz * 0.80);
+    const spec = Math.exp(-((kx + 0.32) * (kx + 0.32) + (ky - 0.34) * (ky - 0.34)) * 7.5) * 0.58;
     return samplePaletteRampRgb(palette, 77, 72, 0.24 + diff * 0.52 + spec + 0.08 * breath);
   }
 
-  // Две наклонные объёмные атласные петли (левая и правая)
   for (let side = -1; side <= 1; side += 2) {
-    const dx = u - side * 10.6;
-    const dy = vTop - 5.2;
+    const dx = u - side * 11.4;
+    const dy = vTop - 5.6;
     const ang = side * 0.36;
     const ca = Math.cos(ang);
     const sa = Math.sin(ang);
-    const rx = (dx * ca + dy * sa) / 9.2;
-    const ry = (-dx * sa + dy * ca) / 5.6;
+    const rx = (dx * ca + dy * sa) / 9.8;
+    const ry = (-dx * sa + dy * ca) / 6.0;
     const r = Math.sqrt(rx * rx + ry * ry);
 
     if (r <= 1.04) {
-      // Тёмная внутренняя ложбинка петли для реалистичного 3D-объёма
       if (r < 0.40) {
-        const innerShade = 0.08 + (r / 0.40) * 0.16;
-        return samplePaletteRampRgb(palette, 77, 72, innerShade);
+        return samplePaletteRampRgb(palette, 77, 72, 0.08 + (r / 0.40) * 0.16);
       }
-      // Выпуклая трубчатая стенка атласной ленты
-      const tubeU = (r - 0.72) / 0.32; // -1..+1 по сечению ленты
+      const tubeU = (r - 0.72) / 0.32;
       const tubeNz = Math.sqrt(Math.max(0.05, 1 - Math.min(1, tubeU * tubeU)));
       const upperLight = clamp01(0.50 + ry * 0.42 - side * rx * 0.18);
-      const diag = (u - sheenShift) / 11.0;
-      const satinSweep = Math.exp(-(diag * diag)) * 0.36;
-      const spec = Math.pow(tubeNz, 3.2) * upperLight * 0.48;
-      return samplePaletteRampRgb(palette, 77, 72, 0.20 + tubeNz * 0.34 + upperLight * 0.26 + spec + satinSweep);
+      const diag = (u - sheenShift) / 11.5;
+      const satinSweep = Math.exp(-(diag * diag)) * 0.32;
+      const spec = Math.pow(tubeNz, 3.2) * upperLight * 0.45;
+      return samplePaletteRampRgb(palette, 77, 72, 0.18 + tubeNz * 0.34 + upperLight * 0.26 + spec + satinSweep);
     }
   }
 
   if (tailL || tailR) {
-    const tShade = tailL ? 0.48 : 0.34;
-    return samplePaletteRampRgb(palette, 77, 72, tShade + 0.10 * breath);
+    return samplePaletteRampRgb(palette, 77, 72, (tailL ? 0.46 : 0.32) + 0.10 * breath);
   }
-
   return null;
 }
 
 /**
- * Шейдер 3D чеканной монеты (возвращает RGB-массив или null).
+ * Контрастный 3D-шейдер чеканной золотой монеты (с глубокой бронзовой тенью без выгорания в белый).
  */
 function evalCoin3DRgb(px, py, cx, cy, R, rimDepth, lightTiltX, sheenShift, palette) {
   const dx = px - cx;
@@ -861,41 +976,47 @@ function evalCoin3DRgb(px, py, cx, cy, R, rimDepth, lightTiltX, sheenShift, pale
     const nx = dx / R;
     const ny = dy / ry;
     const diag = (nx * 0.72 + ny * 0.52) - sheenShift;
-    const metalSweep = Math.exp(-(diag * diag) / 0.16) * 0.58;
-    const baseTilt = clamp01(0.54 + nx * lightTiltX * 0.85 - ny * 0.36);
+    const metalSweep = Math.exp(-(diag * diag) / 0.11) * 0.38;
+    const baseTilt = clamp01(0.48 + nx * lightTiltX * 0.78 - ny * 0.38);
 
+    // Внешний чеканный кант монеты с тёмной внутренней фаской
     if (rNorm >= 0.76) {
-      const bevel = Math.sin(((rNorm - 0.76) / 0.24) * Math.PI);
-      const topGlint = (ny < -0.52 && rNorm > 0.85) ? 0.26 : 0;
-      return samplePaletteRampRgb(palette, 77, 72, 0.26 + baseTilt * 0.42 + bevel * 0.24 + metalSweep * 0.72 + topGlint);
+      if (rNorm < 0.81) {
+        return samplePaletteRampRgb(palette, 77, 72, 0.14 + baseTilt * 0.22);
+      }
+      const bevel = Math.sin(((rNorm - 0.81) / 0.19) * Math.PI);
+      const topGlint = (ny < -0.52 && rNorm > 0.86) ? 0.22 : 0;
+      return samplePaletteRampRgb(palette, 77, 72, 0.24 + baseTilt * 0.40 + bevel * 0.20 + metalSweep + topGlint);
     }
 
+    // Рельефная 4-лучевая эмблема с собственной тенью снизу-справа
+    const starShadow = fourPointStarField(dx - 1.1, dy - 1.2, R * 0.48, ry * 0.48);
     const starVal = fourPointStarField(dx, dy, R * 0.48, ry * 0.48);
     if (starVal > 0.08) {
-      const emboss = clamp01(0.42 + (-nx * 0.35 - ny * 0.45) + starVal * 0.65);
-      return samplePaletteRampRgb(palette, 77, 72, 0.34 + emboss * 0.44 + metalSweep * 0.82);
+      const emboss = clamp01(0.36 + (-nx * 0.34 - ny * 0.44) + starVal * 0.56);
+      return samplePaletteRampRgb(palette, 77, 72, 0.28 + emboss * 0.44 + metalSweep * 0.9);
+    }
+    if (starShadow > 0.10) {
+      return samplePaletteRampRgb(palette, 77, 72, 0.12 + baseTilt * 0.22);
     }
 
-    const recessShadow = (ny < 0 && rNorm > 0.64) ? 0.14 : 0;
-    return samplePaletteRampRgb(palette, 77, 72, 0.18 + baseTilt * 0.44 + metalSweep * 0.76 - recessShadow);
+    const recessShadow = (ny < 0 && rNorm > 0.62) ? 0.14 : 0;
+    return samplePaletteRampRgb(palette, 77, 72, 0.16 + baseTilt * 0.38 + metalSweep * 0.85 - recessShadow);
   }
 
+  // Тёмно-бронзовый рифлёный гурт снизу
   if (Math.abs(dx) <= R && dy > 0) {
     const edgeBottomY = Math.sqrt(Math.max(0, 1 - (dx * dx) / (R * R))) * ry;
     if (dy >= edgeBottomY && dy <= edgeBottomY + rimDepth) {
-      const reed = 0.5 + 0.5 * Math.cos(dx * 1.65);
-      const cylShade = clamp01(0.52 + (dx / R) * lightTiltX);
-      return samplePaletteRampRgb(palette, 77, 72, 0.10 + cylShade * 0.34 + reed * 0.18);
+      const reed = 0.5 + 0.5 * Math.cos(dx * 1.55);
+      const cylShade = clamp01(0.46 + (dx / R) * lightTiltX);
+      return samplePaletteRampRgb(palette, 77, 72, 0.06 + cylShade * 0.28 + reed * 0.16);
     }
   }
 
   return null;
 }
 
-/**
- * Генератор 5 вариантов студийных 3D GIF-иконок 112×112 → 52×52px (20 FPS, 2×2 SSAA-сглаживание):
- * 'lootbox' | 'chest' | 'crown' | 'diamond' | 'coins'.
- */
 function generateLootboxIcon112x112Gif(colors, anim) {
   const W = 112;
   const H = 112;
@@ -916,6 +1037,11 @@ function generateLootboxIcon112x112Gif(colors, anim) {
   const pixels = new Uint8Array(W * H);
   const subOffsets = [-0.25, 0.25];
 
+  // Направление студийного источника света (сверху-слева-спереди)
+  const Lx = -0.34;
+  const Ly = 0.64;
+  const Lz = 0.69;
+
   for (let f = 0; f < frameCount; f++) {
     const phase = f / frameCount;
     const theta = phase * tau;
@@ -924,54 +1050,40 @@ function generateLootboxIcon112x112Gif(colors, anim) {
     const breath = 0.5 - 0.5 * cosT;
     pixels.fill(0);
 
-    // Предрасчёт параметров камеры и анимации кадра для 2×2 SSAA-сэмплера
-    const floatY = -2.4 * ampScale * sinT;
-    const yaw = 0.69 + 0.068 * ampScale * sinT; // ~39.5° ± 4° живой 3D-поворот изометрии
-    const pitch = 0.43;                         // ~24.6° угол обзора сверху
-    const cosY = Math.cos(yaw);
-    const sinY = Math.sin(yaw);
-    const cosP = Math.cos(pitch);
-    const sinP = Math.sin(pitch);
-
-    const Vx = cosP * sinY;
-    const Vy = sinP;
-    const Vz = cosP * cosY;
-    const invVx = 1 / Vx;
-    const invVy = 1 / Vy;
-    const invVz = 1 / Vz;
-
-    const Ex_x = cosY;
-    const Ex_z = -sinY;
-    const Ey_x = -sinP * sinY;
-    const Ey_y = cosP;
-    const Ey_z = -sinP * cosY;
-
-    const lidLift = 1.9 * ampScale * Math.pow(breath, 1.35);
+    const floatY = -2.3 * ampScale * sinT;
     const sheenShift = -36 + phase * 72;
 
     let sampleSubpixelRgb;
 
     if (iconKind === 'lootbox') {
-      // 3D Изометрический подарок как на референсе: корпус + нависающая крышка + атласные золотые ленты + 3D бант
-      const cx = 56.0;
-      const cy = 62.5 + floatY;
-      const bHalf = 21.0;
-      const bY0 = -23.0;
-      const bY1 = 8.5;
-      const lHalf = 23.4;
-      const lY0 = 8.5 + lidLift;
-      const lY1 = 17.6 + lidLift;
-      const ribHalf = 4.6;
+      // 1. 3D Изометрический подарок (поднят до cy = 54.0 и чуть укрупнён для идеальной пропорции к тексту)
+      const yaw = 0.69 + 0.068 * ampScale * sinT;
+      const pitch = 0.43;
+      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+      const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+      const Vx = cosP * sinY, Vy = sinP, Vz = cosP * cosY;
+      const invVx = 1 / Vx, invVy = 1 / Vy, invVz = 1 / Vz;
+      const Ex_x = cosY, Ex_z = -sinY;
+      const Ey_x = -sinP * sinY, Ey_y = cosP, Ey_z = -sinP * cosY;
 
+      const cx = 55.5;
+      const cy = 54.0 + floatY;
+      const lidLift = 1.9 * ampScale * Math.pow(breath, 1.35);
+      const bHalf = 22.8;
+      const bY0 = -24.5;
+      const bY1 = 9.2;
+      const lHalf = 25.4;
+      const lY0 = 9.2 + lidLift;
+      const lY1 = 19.0 + lidLift;
+      const ribHalf = 5.0;
       const bowScreenY = cy - (lY1 * Ey_y);
 
       sampleSubpixelRgb = (sx, sy) => {
         const u = sx - cx;
         const v = -(sy - cy);
 
-        // 1. Проверка скульптурного 3D-банта на крышке (выше плоскости крышки)
         const vBow = -(sy - bowScreenY);
-        if (vBow >= -7.5 && vBow <= 12.5 && Math.abs(u) <= 21.5) {
+        if (vBow >= -8.0 && vBow <= 13.5 && Math.abs(u) <= 23.0) {
           const bowRgb = evalSculptedGoldBow(u, vBow, breath, sheenShift, studioPalette);
           if (bowRgb && vBow > -2.2) return bowRgb;
         }
@@ -983,8 +1095,7 @@ function generateLootboxIcon112x112Gif(colors, anim) {
         const hitLid = intersectOrthoBox(Ox, Oy, Oz, invVx, invVy, invVz, Vx, Vy, Vz, -lHalf, lHalf, lY0, lY1, -lHalf, lHalf);
         const hitBase = intersectOrthoBox(Ox, Oy, Oz, invVx, invVy, invVz, Vx, Vy, Vz, -bHalf, bHalf, bY0, bY1, -bHalf, bHalf);
 
-        // Если хвостик банта лежит поверх верхней грани крышки
-        if (hitLid && hitLid.face === 0 && vBow >= -8.5 && vBow <= 1.5 && Math.abs(u) <= 16.0) {
+        if (hitLid && hitLid.face === 0 && vBow >= -9.0 && vBow <= 1.6 && Math.abs(u) <= 17.0) {
           const bowTailRgb = evalSculptedGoldBow(u, vBow, breath, sheenShift, studioPalette);
           if (bowTailRgb) return bowTailRgb;
         }
@@ -998,12 +1109,9 @@ function generateLootboxIcon112x112Gif(colors, anim) {
           hit = hitBase;
         }
 
-        // Тёплая золотая щель сокровищ при лёгком приоткрытии крышки
         if (!hit && lidLift > 0.35) {
           const hitGlow = intersectOrthoBox(Ox, Oy, Oz, invVx, invVy, invVz, Vx, Vy, Vz, -bHalf + 1.2, bHalf - 1.2, bY1, lY0, -bHalf + 1.2, bHalf - 1.2);
-          if (hitGlow) {
-            return samplePaletteRampRgb(studioPalette, 77, 72, 0.78 + 0.20 * breath);
-          }
+          if (hitGlow) return samplePaletteRampRgb(studioPalette, 77, 72, 0.78 + 0.20 * breath);
         }
 
         if (!hit) return null;
@@ -1013,11 +1121,10 @@ function generateLootboxIcon112x112Gif(colors, anim) {
           ? (Math.abs(hit.px) <= ribHalf || Math.abs(hit.pz) <= ribHalf)
           : (hit.face === 1 ? Math.abs(hit.px) <= ribHalf : Math.abs(hit.pz) <= ribHalf);
 
-        // Базовое студийное освещение граней: верхняя самая светлая, левая тёплая, правая контрастно-теневая
         let faceLit;
         if (hit.face === 0) {
           const topGrad = clamp01(0.55 + (hit.pz - hit.px) / (halfRef * 4.2));
-          const bowAO = Math.exp(-((hit.px * hit.px + hit.pz * hit.pz) / 145.0)) * 0.20;
+          const bowAO = Math.exp(-((hit.px * hit.px + hit.pz * hit.pz) / 165.0)) * 0.20;
           faceLit = 0.56 + topGrad * 0.24 - bowAO;
         } else if (hit.face === 1) {
           const hGrad = clamp01(0.5 + hit.px / (halfRef * 2.2));
@@ -1028,41 +1135,47 @@ function generateLootboxIcon112x112Gif(colors, anim) {
           faceLit = 0.20 + hGrad * 0.14;
         }
 
-        // Мягкая тень под нависающим козырьком крышки на стенках коробки
         if (!isLid && hit.face !== 0) {
           const distUnderLid = lY0 - hit.py;
-          if (distUnderLid >= 0 && distUnderLid < 6.5) {
-            faceLit -= (1 - distUnderLid / 6.5) * 0.22;
+          if (distUnderLid >= 0 && distUnderLid < 6.8) {
+            faceLit -= (1 - distUnderLid / 6.8) * 0.22;
           }
         }
 
-        // Ювелирная фаска на переднем вертикальном ребре и верхней кромке крышки
         const edgeDistXZ = Math.min(Math.abs(halfRef - hit.px), Math.abs(halfRef - hit.pz));
-        const frontRidge = (hit.px > halfRef - 2.2 && hit.pz > halfRef - 2.2) ? 0.16 : 0;
-        const topRimBevel = (isLid && hit.face !== 0 && hit.py > lY1 - 1.6) ? 0.14 : (edgeDistXZ < 1.1 && hit.face === 0 ? 0.10 : 0);
+        const frontRidge = (hit.px > halfRef - 2.3 && hit.pz > halfRef - 2.3) ? 0.16 : 0;
+        const topRimBevel = (isLid && hit.face !== 0 && hit.py > lY1 - 1.7) ? 0.14 : (edgeDistXZ < 1.1 && hit.face === 0 ? 0.10 : 0);
 
-        const diagSweep = ((u * 0.72 + v * 0.45) - sheenShift) / 16.0;
+        const diagSweep = ((u * 0.72 + v * 0.45) - sheenShift) / 17.0;
         const sheen = Math.exp(-(diagSweep * diagSweep)) * (onRibbon ? 0.34 : 0.15);
 
         if (onRibbon) {
           const ribEdge = hit.face === 0
             ? Math.min(Math.abs(Math.abs(hit.px) - ribHalf), Math.abs(Math.abs(hit.pz) - ribHalf))
             : (hit.face === 1 ? Math.abs(Math.abs(hit.px) - ribHalf) : Math.abs(Math.abs(hit.pz) - ribHalf));
-          const ribTrim = ribEdge < 0.9 ? 0.12 : 0;
-          return samplePaletteRampRgb(studioPalette, 77, 72, clamp01(faceLit * 0.92 + 0.10 + ribTrim + frontRidge * 0.6 + sheen));
+          return samplePaletteRampRgb(studioPalette, 77, 72, clamp01(faceLit * 0.92 + 0.10 + (ribEdge < 0.9 ? 0.12 : 0) + frontRidge * 0.6 + sheen));
         }
 
         return samplePaletteRampRgb(studioPalette, 1, 76, clamp01(faceLit + frontRidge + topRimBevel + sheen));
       };
     } else if (iconKind === 'chest') {
-      // 3D Изометрический VIP-сундук с бочкообразной крышкой, коваными золотыми полосами и замком
+      // 2. Настоящий 3D VIP-сундук: полуцилиндрическая крышка на петлях + золото внутри + кованые ремни + замок
+      const yaw = 0.60 + 0.065 * ampScale * sinT;
+      const pitch = 0.40;
+      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+      const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+      const Vx = cosP * sinY, Vy = sinP, Vz = cosP * cosY;
+      const invVx = 1 / Vx, invVy = 1 / Vy, invVz = 1 / Vz;
+      const Ex_x = cosY, Ex_z = -sinY;
+      const Ey_x = -sinP * sinY, Ey_y = cosP, Ey_z = -sinP * cosY;
+
       const cx = 56.0;
-      const cy = 61.5 + floatY;
-      const cHalfX = 20.5;
-      const cHalfZ = 23.5;
-      const baseY0 = -21.5;
-      const baseY1 = 3.5;
-      const lidGap = 2.6 * ampScale * Math.pow(breath, 1.3);
+      const cy = 54.5 + floatY;
+      const halfX = 24.5; // широкий фасад сундука (+Z)
+      const halfZ = 16.5; // глубина сундука (+X боковой арочный торец)
+      const baseY0 = -22.0;
+      const baseY1 = 2.0;
+      const openAngle = 0.13 + 0.12 * ampScale * Math.pow(breath, 1.3); // приоткрытие крышки 7°..14°
 
       sampleSubpixelRgb = (sx, sy) => {
         const u = sx - cx;
@@ -1071,255 +1184,361 @@ function generateLootboxIcon112x112Gif(colors, anim) {
         const Oy = v * Ey_y;
         const Oz = u * Ex_z + v * Ey_z;
 
-        const hitBase = intersectOrthoBox(Ox, Oy, Oz, invVx, invVy, invVz, Vx, Vy, Vz, -cHalfX, cHalfX, baseY0, baseY1, -cHalfZ, cHalfZ);
-        const hitLidBox = intersectOrthoBox(Ox, Oy, Oz, invVx, invVy, invVz, Vx, Vy, Vz, -cHalfX - 0.8, cHalfX + 0.8, baseY1 + lidGap, baseY1 + lidGap + 17.5, -cHalfZ - 0.8, cHalfZ + 0.8);
+        const hitLid = intersectHingedBarrelLid(Ox, Oy, Oz, Vx, Vy, Vz, halfX + 0.9, 14.8, halfZ + 0.8, baseY1, openAngle);
+        const hitBase = intersectOrthoBox(Ox, Oy, Oz, invVx, invVy, invVz, Vx, Vy, Vz, -halfX, halfX, baseY0, baseY1, -halfZ, halfZ);
+        const hitLock = intersectOrthoBox(Ox, Oy, Oz, invVx, invVy, invVz, Vx, Vy, Vz, -4.6, 4.6, baseY1 - 6.8, baseY1 + 2.2, halfZ - 0.4, halfZ + 1.9);
 
-        // Проверка арочного свода крышки (цилиндр вдоль оси Z: высота зависит от X)
-        let validLid = null;
-        if (hitLidBox) {
-          const archNormX = clamp(hitLidBox.px / (cHalfX + 0.8), -1, 1);
-          const archTopY = baseY1 + lidGap + 6.5 + 10.5 * Math.sqrt(Math.max(0, 1 - archNormX * archNormX * 0.82));
-          if (hitLidBox.py <= archTopY) {
-            validLid = hitLidBox;
-            validLid.archTopY = archTopY;
+        // Выбираем ближайшую к камере деталь
+        let bestT = -1e9;
+        let part = 0; // 1 = lid, 2 = lock, 3 = base
+        if (hitLid && hitLid.t > bestT) { bestT = hitLid.t; part = 1; }
+        if (hitLock && hitLock.t > bestT) { bestT = hitLock.t; part = 2; }
+        if (hitBase && hitBase.t > bestT) { bestT = hitBase.t; part = 3; }
+
+        if (part === 0) return null;
+
+        const diagSweep = ((u * 0.72 + v * 0.44) - sheenShift) / 18.0;
+        const sheen = Math.exp(-(diagSweep * diagSweep)) * 0.28;
+
+        if (part === 2) {
+          // Фронтальный золотой щиток замка с тёмной замочной скважиной
+          const kx = hitLock.px;
+          const ky = hitLock.py - (baseY1 - 1.8);
+          const isKeyhole = (kx * kx + ky * ky <= 2.2) || (Math.abs(kx) <= 0.95 && ky <= 0 && ky >= -3.4);
+          if (isKeyhole) return samplePaletteRampRgb(studioPalette, 1, 76, 0.05);
+          const lockLit = hitLock.face === 2 ? 0.34 : 0.62 + clamp01(1 - Math.abs(kx) / 5.0) * 0.18;
+          return samplePaletteRampRgb(studioPalette, 77, 72, clamp01(lockLit + sheen));
+        }
+
+        if (part === 1) {
+          // Полуцилиндрическая крышка сундука с двумя рельефными золотыми ремнями и окантовкой
+          if (hitLid.exitKind === 2) {
+            // Тёмно-золотистый свод изнутри приоткрытой крышки
+            return samplePaletteRampRgb(studioPalette, 77, 72, 0.22 + 0.16 * breath);
           }
-        }
 
-        // Золотая накладка замка на левой-передней грани (z = cHalfZ)
-        const hitLock = intersectOrthoBox(Ox, Oy, Oz, invVx, invVy, invVz, Vx, Vy, Vz, -4.5, 4.5, baseY1 - 6.5, baseY1 + 3.2, cHalfZ - 0.5, cHalfZ + 1.8);
-        if (hitLock && (!validLid || hitLock.t >= validLid.t)) {
-          const isKeyhole = Math.abs(hitLock.px) <= 1.1 && hitLock.py >= baseY1 - 4.2 && hitLock.py <= baseY1 + 0.4;
-          return isKeyhole
-            ? samplePaletteRampRgb(studioPalette, 1, 76, 0.06)
-            : samplePaletteRampRgb(studioPalette, 77, 72, 0.58 + 0.22 * breath);
-        }
+          const absLx = Math.abs(hitLid.lx);
+          const isStrap = Math.abs(absLx - 12.2) <= 2.5
+            || absLx >= (halfX + 0.9) - 2.6
+            || hitLid.ly <= 2.2
+            || (hitLid.exitKind === 1 && Math.sqrt((hitLid.ly / 14.8) * (hitLid.ly / 14.8) + (hitLid.lz / (halfZ + 0.8)) * (hitLid.lz / (halfZ + 0.8))) >= 0.85);
 
-        let hit = null;
-        let isLid = false;
-        if (validLid && (!hitBase || validLid.t >= hitBase.t)) {
-          hit = validLid;
-          isLid = true;
-        } else if (hitBase) {
-          hit = hitBase;
-        }
+          const ndotl = clamp01(hitLid.nx * Lx + hitLid.ny * Ly + hitLid.nz * Lz);
+          const hx = Lx + Vx, hy = Ly + Vy, hz = Lz + Vz;
+          const hLen = Math.sqrt(hx * hx + hy * hy + hz * hz);
+          const spec = Math.pow(clamp01((hitLid.nx * hx + hitLid.ny * hy + hitLid.nz * hz) / hLen), 7.0) * 0.38;
 
-        if (!hit && lidGap > 0.4) {
-          const hitTreasure = intersectOrthoBox(Ox, Oy, Oz, invVx, invVy, invVz, Vx, Vy, Vz, -cHalfX + 1.5, cHalfX - 1.5, baseY1, baseY1 + lidGap + 0.8, -cHalfZ + 1.5, cHalfZ - 1.5);
-          if (hitTreasure) {
-            return samplePaletteRampRgb(studioPalette, 77, 72, 0.80 + 0.20 * breath);
+          if (isStrap) {
+            const rivet = (Math.abs(absLx - 12.2) <= 0.9 && Math.abs(hitLid.lz - 9.5) <= 1.1) ? 0.20 : 0;
+            return samplePaletteRampRgb(studioPalette, 77, 72, clamp01(0.20 + ndotl * 0.56 + spec + rivet + sheen));
           }
+          // Благородный брендовый корпус крышки с лёгкими досками вдоль X
+          const lidPlank = Math.abs(Math.sin(hitLid.lz * 0.55)) < 0.10 ? 0.08 : 0;
+          return samplePaletteRampRgb(studioPalette, 1, 76, clamp01(0.16 + ndotl * 0.62 + spec * 0.5 - lidPlank + sheen * 0.5));
         }
 
-        if (!hit) return null;
-
-        const diagSweep = ((u * 0.7 + v * 0.45) - sheenShift) / 17.0;
-        const sheen = Math.exp(-(diagSweep * diagSweep)) * 0.26;
-
-        const isGoldBand = Math.abs(Math.abs(hit.pz) - 12.5) <= 2.6
-          || Math.abs(hit.pz) >= cHalfZ - 2.6
-          || Math.abs(hit.px) >= cHalfX - 2.4
-          || (!isLid && (hit.py <= baseY0 + 2.4 || hit.py >= baseY1 - 1.8))
-          || (isLid && hit.py <= baseY1 + lidGap + 2.0);
-
-        let lit;
-        if (isLid) {
-          const domeShade = clamp01(0.64 - (hit.px / (cHalfX * 2.1)) + (hit.py - (baseY1 + lidGap)) / 24.0);
-          lit = hit.face === 2 ? 0.26 + domeShade * 0.25 : 0.34 + domeShade * 0.42;
-        } else {
-          const plankLine = (!isGoldBand && (Math.abs(hit.py - (baseY0 + 8.5)) < 0.65 || Math.abs(hit.py - (baseY0 + 16.5)) < 0.65)) ? 0.12 : 0;
-          lit = (hit.face === 1 ? 0.50 : (hit.face === 2 ? 0.24 : 0.62)) - plankLine;
+        // part === 3: База сундука. Если луч попал в верхний срез базы (face === 0) в щели под открытой крышкой — рисуем горку золотых монет!
+        if (hitBase.face === 0) {
+          const inCavity = Math.abs(hitBase.px) <= halfX - 2.6 && Math.abs(hitBase.pz) <= halfZ - 2.4;
+          if (inCavity) {
+            const coinBump = 0.5 + 0.5 * Math.sin(hitBase.px * 0.85) * Math.cos(hitBase.pz * 0.95);
+            return samplePaletteRampRgb(studioPalette, 77, 72, clamp01(0.56 + coinBump * 0.36 + 0.10 * breath));
+          }
+          return samplePaletteRampRgb(studioPalette, 77, 72, 0.48 + sheen);
         }
 
-        return isGoldBand
-          ? samplePaletteRampRgb(studioPalette, 77, 72, clamp01(lit * 0.95 + 0.12 + sheen * 1.1))
-          : samplePaletteRampRgb(studioPalette, 1, 76, clamp01(lit + sheen * 0.6));
+        const absBx = Math.abs(hitBase.px);
+        const absBz = Math.abs(hitBase.pz);
+        const isBaseGold = (hitBase.face === 1 && (Math.abs(absBx - 12.2) <= 2.4 || absBx >= halfX - 2.6))
+          || (hitBase.face === 2 && absBz >= halfZ - 2.6)
+          || hitBase.py <= baseY0 + 2.6
+          || hitBase.py >= baseY1 - 1.8;
+
+        const baseLit = hitBase.face === 1
+          ? 0.44 + clamp01(0.5 + hitBase.px / (halfX * 2.3)) * 0.16
+          : 0.22 + clamp01(0.5 + hitBase.pz / (halfZ * 2.3)) * 0.14;
+
+        if (isBaseGold) {
+          return samplePaletteRampRgb(studioPalette, 77, 72, clamp01(baseLit * 0.94 + 0.12 + sheen));
+        }
+        const groove = (Math.abs(hitBase.py - (baseY0 + 8.5)) < 0.65 || Math.abs(hitBase.py - (baseY0 + 15.5)) < 0.65) ? 0.10 : 0;
+        return samplePaletteRampRgb(studioPalette, 1, 76, clamp01(baseLit - groove + sheen * 0.5));
       };
     } else if (iconKind === 'crown') {
-      // 3D Королевская корона с 2×2 SSAA, 5 шпилями, жемчужинами и самоцветами
-      const cx = 56.0;
-      const cy = 60.0 + floatY;
-      const tilt = 0.058 * ampScale * Math.sin(theta - 0.45);
-      const cosA = Math.cos(tilt);
-      const sinA = Math.sin(tilt);
-      const lightTiltX = -0.36 - sinT * 0.24;
+      // 3. Объёмная 3D Корона в перспективе 3/4: брендовый бархатный купол + передняя/задняя стенки цилиндра + 5 3D-шпилей
+      const yaw = 0.22 * ampScale * sinT;
+      const pitch = 0.36;
+      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+      const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+      const Vx = cosP * sinY, Vy = sinP, Vz = cosP * cosY;
+      const Ex_x = cosY, Ex_z = -sinY;
+      const Ey_x = -sinP * sinY, Ey_y = cosP, Ey_z = -sinP * cosY;
 
-      const spires = [
-        { x: -26.5, tipY: -11.0, rBall: 3.5 },
-        { x: -13.8, tipY: -19.0, rBall: 3.9 },
-        { x:   0.0, tipY: -25.0, rBall: 4.6 },
-        { x:  13.8, tipY: -19.0, rBall: 3.9 },
-        { x:  26.5, tipY: -11.0, rBall: 3.5 }
-      ];
-      const gems = [
-        { x: -16.5, y: 17.8, rx: 3.4, ry: 4.0, kind: 'emerald' },
-        { x:   0.0, y: 17.8, rx: 4.7, ry: 5.5, kind: 'brand' },
-        { x:  16.5, y: 17.8, rx: 3.4, ry: 4.0, kind: 'cyan' }
-      ];
-
-      sampleSubpixelRgb = (sx, sy) => {
-        const dx0 = sx - cx;
-        const dy0 = sy - cy;
-        const lx = dx0 * cosA - dy0 * sinA;
-        const ly = dx0 * sinA + dy0 * cosA;
-        if (Math.abs(lx) > 35 || ly < -31 || ly > 29) return null;
-
-        const sheenD = (lx - sheenShift) / 10.5;
-        const metalSheen = Math.exp(-(sheenD * sheenD)) * 0.48;
-
-        for (let s = 0; s < spires.length; s++) {
-          const sp = spires[s];
-          const bdx = lx - sp.x;
-          const bdy = ly - sp.tipY;
-          const rSq = bdx * bdx + bdy * bdy;
-          if (rSq <= sp.rBall * sp.rBall) {
-            const nx = bdx / sp.rBall;
-            const ny = bdy / sp.rBall;
-            const nz = Math.sqrt(Math.max(0.05, 1 - rSq / (sp.rBall * sp.rBall)));
-            const diff = clamp01(nx * lightTiltX - ny * 0.45 + nz * 0.80);
-            const spec = Math.exp(-((nx + 0.34) * (nx + 0.34) + (ny + 0.34) * (ny + 0.34)) * 8.0) * 0.78;
-            return samplePaletteRampRgb(studioPalette, 77, 72, 0.24 + diff * 0.52 + spec);
-          }
-        }
-
-        for (let g = 0; g < gems.length; g++) {
-          const gm = gems[g];
-          const gnx = (lx - gm.x) / gm.rx;
-          const gny = (ly - gm.y) / gm.ry;
-          const gSq = gnx * gnx + gny * gny;
-          if (gSq <= 1.28) {
-            if (gSq > 1.0) {
-              return samplePaletteRampRgb(studioPalette, 77, 72, 0.45 + metalSheen * 0.6);
-            }
-            const gnz = Math.sqrt(Math.max(0.05, 1 - gSq));
-            const gDiff = clamp01(gnx * lightTiltX - gny * 0.42 + gnz * 0.82);
-            const gSpec = Math.exp(-((gnx + 0.34) * (gnx + 0.34) + (gny + 0.34) * (gny + 0.34)) * 8.5) * 0.85;
-            const val = clamp01(0.18 + gDiff * 0.56 + gSpec);
-            if (gm.kind === 'emerald') return samplePaletteRampRgb(studioPalette, 241, 15, val);
-            if (gm.kind === 'cyan') return samplePaletteRampRgb(studioPalette, 225, 16, val);
-            return samplePaletteRampRgb(studioPalette, 1, 76, val);
-          }
-        }
-
-        const bandCurve = 1.8 * (1 - Math.pow(lx / 29.0, 2));
-        const bandTop = 10.2 + bandCurve * 0.4;
-        const bandBot = 25.0 + bandCurve;
-        if (Math.abs(lx) <= 28.5 && ly >= bandTop && ly <= bandBot) {
-          const cylNx = lx / 28.5;
-          const cylNz = Math.sqrt(Math.max(0.08, 1 - cylNx * cylNx));
-          const cylDiff = clamp01(cylNx * lightTiltX + cylNz * 0.82);
-          const isRim = (ly <= bandTop + 2.8) || (ly >= bandBot - 2.8);
-          const bead = isRim ? 0.10 * Math.cos(lx * 1.35) : 0;
-          return samplePaletteRampRgb(studioPalette, 77, 72, (isRim ? 0.24 : 0.15) + cylDiff * 0.48 + bead + metalSheen * 0.78);
-        }
-
-        if (ly < 11.8 && ly >= -25.5) {
-          for (let s = 0; s < spires.length; s++) {
-            const sp = spires[s];
-            if (ly < sp.tipY) continue;
-            const hProg = clamp01((ly - sp.tipY) / (11.8 - sp.tipY));
-            const halfW = 1.3 + Math.pow(hProg, 1.25) * (s === 2 ? 9.4 : 7.6);
-            const centerAtY = sp.x * (0.84 + 0.16 * (1 - hProg));
-            const distFromCenter = lx - centerAtY;
-            if (Math.abs(distFromCenter) <= halfW) {
-              const bestVal = 1 - Math.abs(distFromCenter) / halfW;
-              const facet = distFromCenter < 0 ? 0.78 : 0.36;
-              const ridge = bestVal > 0.80 ? 0.20 : 0;
-              return samplePaletteRampRgb(studioPalette, 77, 72, 0.18 + facet * 0.50 + ridge + metalSheen * 0.80);
-            }
-          }
-        }
-
-        return null;
-      };
-    } else if (iconKind === 'diamond') {
-      // 3D Кристалл бриллиантовой огранки с 2×2 SSAA и живой дисперсией граней
       const cx = 56.0;
       const cy = 55.5 + floatY;
-      const tilt = 0.068 * ampScale * cosT;
-      const cosA = Math.cos(tilt);
-      const sinA = Math.sin(tilt);
-      const lightX = Math.sin(theta) * 0.72;
-      const lightY = -0.48;
+      const R = 21.5;
+      const yBot = -16.5;
 
-      const tableY = -23.0;
-      const girdleY = -7.0;
-      const culetY = 31.0;
-      const tableHw = 17.8;
-      const girdleHw = 33.5;
+      // Предрасчёт мировых 3D-координат 5 золотых жемчужин и 3 передних кабошонов
+      const pearls = [];
+      const cabochons = [];
+      for (let k = 0; k < 5; k++) {
+        const phi = (k * tau) / 5;
+        const rTip = R + 3.4;
+        pearls.push({
+          x: rTip * Math.sin(phi),
+          y: 18.0,
+          z: rTip * Math.cos(phi),
+          r: k === 0 ? 3.8 : 3.2
+        });
+      }
+      const gemAngles = [0, tau / 5, -tau / 5];
+      const gemKinds = ['brand', 'emerald', 'cyan'];
+      for (let g = 0; g < 3; g++) {
+        const phi = gemAngles[g];
+        cabochons.push({
+          x: (R + 1.4) * Math.sin(phi),
+          y: -9.8,
+          z: (R + 1.4) * Math.cos(phi),
+          r: g === 0 ? 4.2 : 3.4,
+          kind: gemKinds[g]
+        });
+      }
+
+      const evalCrownShellHeight = (phi) => {
+        let local = ((phi % (tau / 5)) + (tau / 5)) % (tau / 5);
+        if (local > Math.PI / 5) local = (tau / 5) - local;
+        const d = local / (Math.PI / 5); // 0 на пике зубца, 1 во впадине
+        return -3.2 + 19.6 * Math.pow(1 - d, 1.42);
+      };
 
       sampleSubpixelRgb = (sx, sy) => {
-        const dx0 = sx - cx;
-        const dy0 = sy - cy;
-        const lx = dx0 * cosA - dy0 * sinA;
-        const ly = dx0 * sinA + dy0 * cosA;
-        if (ly < tableY || ly > culetY) return null;
+        const u = sx - cx;
+        const v = -(sy - cy);
+        const Ox = u * Ex_x + v * Ey_x;
+        const Oy = v * Ey_y;
+        const Oz = u * Ex_z + v * Ey_z;
 
-        const isCrown = ly <= girdleY;
-        const curHw = isCrown
-          ? tableHw + ((ly - tableY) / (girdleY - tableY)) * (girdleHw - tableHw)
-          : girdleHw * (1 - (ly - girdleY) / (culetY - girdleY));
-        if (curHw <= 0.35 || Math.abs(lx) > curHw) return null;
+        let bestT = -1e9;
+        let bestRgb = null;
 
-        const u = lx / curHw;
-        let onRidge = Math.abs(ly - girdleY) <= 0.9 || Math.abs(u) >= 0.95;
-        let fnx = 0;
-        let fny = -0.35;
-        let facetKind = 0;
+        const diagSweep = ((u * 0.75 + v * 0.35) - sheenShift) / 15.0;
+        const sheen = Math.exp(-(diagSweep * diagSweep)) * 0.32;
 
-        if (isCrown) {
-          const cProg = (ly - tableY) / (girdleY - tableY);
-          const tableLimit = 0.56 * (1 - 0.18 * cProg);
-          if (Math.abs(u) <= tableLimit && ly <= tableY + 11.5) {
-            fnx = 0.08; fny = -0.55; facetKind = 0;
-            onRidge = onRidge || Math.abs(Math.abs(u) - tableLimit) < 0.04 || ly <= tableY + 1.0 || Math.abs(ly - (tableY + 11.5)) < 0.8;
-          } else if (u < -0.52) {
-            fnx = -0.76; fny = -0.32; facetKind = 1;
-            if (Math.abs(u + 0.52) < 0.038) onRidge = true;
-          } else if (u < 0) {
-            fnx = -0.32; fny = -0.45; facetKind = 2;
-            if (Math.abs(u) < 0.032) onRidge = true;
-          } else if (u < 0.52) {
-            fnx = 0.32; fny = -0.45; facetKind = 0;
-            if (Math.abs(u - 0.52) < 0.038) onRidge = true;
-          } else {
-            fnx = 0.76; fny = -0.32; facetKind = 1;
-          }
-        } else {
-          if (u < -0.46) {
-            fnx = -0.68; fny = 0.28; facetKind = 1;
-            if (Math.abs(u + 0.46) < 0.042) onRidge = true;
-          } else if (u < 0) {
-            fnx = 0.26; fny = 0.18; facetKind = 0;
-            if (Math.abs(u) < 0.035) onRidge = true;
-          } else if (u < 0.46) {
-            fnx = -0.26; fny = 0.18; facetKind = 2;
-            if (Math.abs(u - 0.46) < 0.042) onRidge = true;
-          } else {
-            fnx = 0.68; fny = 0.28; facetKind = 3;
+        // A. Жемчужины на вершинах 5 зубцов
+        for (let p = 0; p < 5; p++) {
+          const pr = pearls[p];
+          const hitP = intersectOrthoSphere(Ox, Oy, Oz, Vx, Vy, Vz, pr.x, pr.y, pr.z, pr.r);
+          if (hitP && hitP.t > bestT) {
+            bestT = hitP.t;
+            const diff = clamp01(hitP.nx * Lx + hitP.ny * Ly + hitP.nz * Lz);
+            const spec = Math.pow(clamp01(hitP.nz * 0.7 + hitP.ny * 0.6 - hitP.nx * 0.3), 8.0) * 0.65;
+            bestRgb = samplePaletteRampRgb(studioPalette, 77, 72, 0.22 + diff * 0.52 + spec);
           }
         }
 
-        const fnz = Math.sqrt(Math.max(0.1, 1 - fnx * fnx - fny * fny));
-        const dot = clamp01(fnx * lightX + fny * lightY + fnz * 0.78);
-        const fireFlash = Math.pow(dot, 4.2) * 0.64;
-        const val = clamp01(0.22 + dot * 0.54 + fireFlash + (onRidge ? 0.28 : 0));
+        // B. Кабошоны самоцветов на передней части обруча
+        for (let g = 0; g < 3; g++) {
+          const cb = cabochons[g];
+          const hitG = intersectOrthoSphere(Ox, Oy, Oz, Vx, Vy, Vz, cb.x, cb.y, cb.z, cb.r);
+          if (hitG && hitG.t > bestT) {
+            bestT = hitG.t;
+            const diff = clamp01(hitG.nx * Lx + hitG.ny * Ly + hitG.nz * Lz);
+            const spec = Math.pow(clamp01(hitG.nz * 0.7 + hitG.ny * 0.6 - hitG.nx * 0.3), 10.0) * 0.78;
+            const val = clamp01(0.18 + diff * 0.56 + spec);
+            bestRgb = cb.kind === 'emerald'
+              ? samplePaletteRampRgb(studioPalette, 241, 15, val)
+              : (cb.kind === 'cyan' ? samplePaletteRampRgb(studioPalette, 225, 16, val) : samplePaletteRampRgb(studioPalette, 1, 76, val));
+          }
+        }
 
-        if (onRidge || fireFlash > 0.36) return samplePaletteRampRgb(studioPalette, 185, 40, clamp01(val + 0.18));
-        if (facetKind === 1) return samplePaletteRampRgb(studioPalette, 1, 76, 0.28 + val * 0.68);
-        if (facetKind === 2) return samplePaletteRampRgb(studioPalette, 225, 16, 0.26 + val * 0.70);
-        if (facetKind === 3) return samplePaletteRampRgb(studioPalette, 77, 72, 0.32 + val * 0.65);
-        return samplePaletteRampRgb(studioPalette, 185, 40, val);
+        // C. Пересечение луча с золотым коническим цилиндром короны r(y) = R + 0.16 * max(0, y + 3)
+        const aC = Vx * Vx + Vz * Vz;
+        const bC = Ox * Vx + Oz * Vz;
+        const cC = Ox * Ox + Oz * Oz - R * R;
+        const discC = bC * bC - aC * cC;
+        if (discC >= 0 && aC > 1e-6) {
+          const sq = Math.sqrt(discC);
+          const roots = [(-bC + sq) / aC, (-bC - sq) / aC]; // передняя и задняя стенки короны!
+          for (let rIdx = 0; rIdx < 2; rIdx++) {
+            let tHit = roots[rIdx];
+            // Одна итерация уточнения конусного расширения зубцов наружу
+            const yEst = Oy + tHit * Vy;
+            const rFlare = R + 0.16 * Math.max(0, yEst + 3.2);
+            const discF = bC * bC - aC * (Ox * Ox + Oz * Oz - rFlare * rFlare);
+            if (discF < 0) continue;
+            tHit = (-bC + (rIdx === 0 ? 1 : -1) * Math.sqrt(discF)) / aC;
+            if (tHit <= bestT) continue;
+
+            const px = Ox + tHit * Vx;
+            const py = Oy + tHit * Vy;
+            const pz = Oz + tHit * Vz;
+            const phi = Math.atan2(px, pz);
+            const yTop = evalCrownShellHeight(phi);
+
+            if (py >= yBot && py <= yTop) {
+              bestT = tHit;
+              const isFront = rIdx === 0;
+              const nx = (px / rFlare) * (isFront ? 1 : -1);
+              const nz = (pz / rFlare) * (isFront ? 1 : -1);
+              // Двухскатная золотая грань на зубцах
+              const sectorSin = Math.sin(phi * 5);
+              const facetBoost = (py > -3.0 && isFront) ? sectorSin * 0.16 : 0;
+              const ndotl = clamp01(nx * Lx + 0.25 * Ly + nz * Lz + facetBoost);
+              const isRim = py <= yBot + 2.8 || (py >= -5.6 && py <= -3.0) || py >= yTop - 1.5;
+
+              if (!isFront) {
+                // Внутренняя золотая стенка задних зубцов (чуть темнее для глубокого 3D-объёма)
+                bestRgb = samplePaletteRampRgb(studioPalette, 77, 72, clamp01(0.14 + ndotl * 0.34));
+              } else {
+                const bead = isRim ? 0.08 * Math.cos(phi * 28) : 0;
+                bestRgb = samplePaletteRampRgb(studioPalette, 77, 72, clamp01((isRim ? 0.26 : 0.18) + ndotl * 0.54 + bead + sheen));
+              }
+            }
+          }
+        }
+
+        // D. Брендовый бархатный купол внутри короны (эллипсоид)
+        const vRx = 19.8, vRy = 14.5;
+        const vCy = -4.0;
+        const dVy = Oy - vCy;
+        const Av = (Vx * Vx + Vz * Vz) / (vRx * vRx) + (Vy * Vy) / (vRy * vRy);
+        const Bv = (Ox * Vx + Oz * Vz) / (vRx * vRx) + (dVy * Vy) / (vRy * vRy);
+        const Cv = (Ox * Ox + Oz * Oz) / (vRx * vRx) + (dVy * dVy) / (vRy * vRy) - 1.0;
+        const discV = Bv * Bv - Av * Cv;
+        if (discV >= 0) {
+          const tV = (-Bv + Math.sqrt(discV)) / Av;
+          const pyV = Oy + tV * Vy;
+          if (tV > bestT && pyV >= yBot + 1.0) {
+            const pxV = Ox + tV * Vx;
+            const pzV = Oz + tV * Vz;
+            const vnx = pxV / vRx, vny = (pyV - vCy) / vRy, vnz = pzV / vRx;
+            const vDiff = clamp01(vnx * Lx + vny * Ly + vnz * Lz);
+            const velvetRim = Math.pow(1 - clamp01(vnx * Vx + vny * Vy + vnz * Vz), 2.0) * 0.26;
+            bestRgb = samplePaletteRampRgb(studioPalette, 1, 76, clamp01(0.16 + vDiff * 0.56 + velvetRim));
+          }
+        }
+
+        return bestRgb;
+      };
+    } else if (iconKind === 'diamond') {
+      // 4. Настоящий 3D Бриллиант (рейкастинг 25 плоскостей огранки в перспективе 3/4 + тёплое рубиново-золотое преломление)
+      const yaw = 0.22 + 0.34 * ampScale * sinT;
+      const pitch = 0.44; // чётко видна верхняя 8-угольная площадка и корона граней в 3D
+      const roll = 0.05 * ampScale * cosT;
+      const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+      const cosR = Math.cos(roll), sinR = Math.sin(roll);
+
+      const Vx = sinR * sinP, Vy = sinP * cosR, Vz = cosP;
+      const Ex_x = cosR, Ex_y = -sinR;
+      const Ey_x = -sinP * sinR, Ey_y = cosP * cosR, Ey_z = -sinP;
+
+      const cx = 56.0;
+      const cy = 53.0 + floatY;
+
+      // Собираем 25 полупространств (N_i · P <= d_i) бриллиантовой огранки, повернутых на угол yaw
+      const planes = [{ nx: 0, ny: 1, nz: 0, d: 14.5, kind: 0 }]; // Верхняя площадка (Table)
+      const sCrown = Math.sin(0.68), cCrown = Math.cos(0.68);     // 8 основных граней короны (39°)
+      const sStar = Math.sin(0.84), cStar = Math.cos(0.84);       // 8 звёздных граней пояса (48°)
+      const sPav = Math.sin(0.86), cPav = -Math.cos(0.86);        // 8 граней павильона вниз (49°)
+
+      for (let k = 0; k < 8; k++) {
+        const a1 = (k * Math.PI) / 4 + yaw;
+        const a2 = ((k + 0.5) * Math.PI) / 4 + yaw;
+        planes.push({ nx: sCrown * Math.sin(a1), ny: cCrown, nz: sCrown * Math.cos(a1), d: 22.8, kind: 1 + (k & 1) });
+        planes.push({ nx: sStar * Math.sin(a2),  ny: cStar,  nz: sStar * Math.cos(a2),  d: 24.4, kind: 3 });
+        planes.push({ nx: sPav * Math.sin(a1),   ny: cPav,   nz: sPav * Math.cos(a1),   d: 19.6, kind: 4 + (k & 1) });
+      }
+
+      sampleSubpixelRgb = (sx, sy) => {
+        const u = sx - cx;
+        const v = -(sy - cy);
+        const Ox = u * Ex_x + v * Ey_x;
+        const Oy = u * Ex_y + v * Ey_y;
+        const Oz = v * Ey_z;
+
+        let tEnter = -1e9;
+        let tExit = 1e9;
+        let frontPlane = null;
+        let secondExitDiff = 1e9;
+        let backPlane = null;
+
+        for (let i = 0; i < planes.length; i++) {
+          const pl = planes[i];
+          const vn = pl.nx * Vx + pl.ny * Vy + pl.nz * Vz;
+          const dist = pl.d - (pl.nx * Ox + pl.ny * Oy + pl.nz * Oz);
+
+          if (Math.abs(vn) < 1e-6) {
+            if (dist < 0) return null;
+            continue;
+          }
+
+          const t = dist / vn;
+          if (vn > 0) {
+            // Передняя грань (обращена к камере)
+            const diff = Math.abs(t - tExit);
+            if (t < tExit) {
+              secondExitDiff = tExit - t;
+              tExit = t;
+              frontPlane = pl;
+            } else if (diff < secondExitDiff) {
+              secondExitDiff = diff;
+            }
+          } else {
+            // Задняя внутренняя грань (для преломления света!)
+            if (t > tEnter) {
+              tEnter = t;
+              backPlane = pl;
+            }
+          }
+          if (tEnter > tExit) return null;
+        }
+
+        if (!frontPlane) return null;
+
+        // Хрустальный искрящийся кант точно вдоль 3D-рёбер пересечения граней
+        const edgeHighlight = secondExitDiff < 0.85 ? (1 - secondExitDiff / 0.85) * 0.28 : 0;
+
+        // Внешнее зеркальное отражение от передней 3D-грани
+        const fDot = clamp01(frontPlane.nx * Lx + frontPlane.ny * Ly + frontPlane.nz * Lz);
+        const specFlash = Math.pow(fDot, 6.5) * 0.78;
+
+        // Внутреннее преломление через задние грани павильона (тёплый рубин бренда + золотой огонь + шампань)
+        const bDot = backPlane
+          ? clamp01(-backPlane.nx * Lx - backPlane.ny * 0.35 + backPlane.nz * 0.75)
+          : 0.5;
+
+        if (specFlash > 0.44 || edgeHighlight > 0.20) {
+          return samplePaletteRampRgb(studioPalette, 185, 40, clamp01(0.56 + specFlash * 0.55 + edgeHighlight));
+        }
+
+        if (frontPlane.kind === 0) {
+          // Верхняя площадка: чистый шампань-хрусталь с тёплым золотистым отблеском из глубины
+          const c1 = samplePaletteRampRgb(studioPalette, 185, 40, 0.42 + fDot * 0.38);
+          const c2 = samplePaletteRampRgb(studioPalette, 77, 72, 0.35 + bDot * 0.45);
+          return lerpColor(c1, c2, 0.32);
+        }
+        if (frontPlane.kind === 1 || frontPlane.kind === 4) {
+          // Рубиново-брендовая дисперсия
+          return samplePaletteRampRgb(studioPalette, 1, 76, clamp01(0.24 + fDot * 0.44 + bDot * 0.34 + edgeHighlight));
+        }
+        if (frontPlane.kind === 2 || frontPlane.kind === 5) {
+          // Тёплая золотая дисперсия
+          return samplePaletteRampRgb(studioPalette, 77, 72, clamp01(0.26 + fDot * 0.46 + bDot * 0.30 + edgeHighlight));
+        }
+        // Платиново-шампань боковые звёздные грани
+        return samplePaletteRampRgb(studioPalette, 185, 40, clamp01(0.28 + fDot * 0.52 + edgeHighlight));
       };
     } else {
-      // 'coins': Каскад из трёх чеканных 3D золотых монет с 2×2 SSAA
-      const bobBackL = -2.8 * ampScale * Math.sin(theta - 1.15);
-      const bobBackR = -3.0 * ampScale * Math.sin(theta - 2.30);
-      const bobFront = -3.6 * ampScale * sinT;
+      // 5. 'coins': Каскад из трёх чеканных 3D золотых монет (поднят выше до cy = 59.5 и с глубоким бронзовым контрастом)
+      const bobBackL = -2.6 * ampScale * Math.sin(theta - 1.15);
+      const bobBackR = -2.8 * ampScale * Math.sin(theta - 2.30);
+      const bobFront = -3.4 * ampScale * sinT;
 
       const coinDefs = [
-        { cx: 56.0, cy: 67.5 + bobFront, R: 23.8, rim: 4.6, tilt: -0.38 - sinT * 0.18, sheen: -0.75 + phase * 1.5 },
-        { cx: 77.5, cy: 45.5 + bobBackR, R: 19.5, rim: 3.6, tilt: -0.30, sheen: -0.7 + ((phase + 0.66) % 1) * 1.4 },
-        { cx: 34.5, cy: 49.5 + bobBackL, R: 19.5, rim: 3.6, tilt: -0.45, sheen: -0.7 + ((phase + 0.33) % 1) * 1.4 }
+        { cx: 56.0, cy: 59.5 + bobFront, R: 24.5, rim: 4.8, tilt: -0.38 - sinT * 0.18, sheen: -0.75 + phase * 1.5 },
+        { cx: 78.5, cy: 38.5 + bobBackR, R: 19.8, rim: 3.8, tilt: -0.30, sheen: -0.7 + ((phase + 0.66) % 1) * 1.4 },
+        { cx: 33.5, cy: 42.5 + bobBackL, R: 19.8, rim: 3.8, tilt: -0.45, sheen: -0.7 + ((phase + 0.33) % 1) * 1.4 }
       ];
 
       sampleSubpixelRgb = (sx, sy) => {
@@ -1332,9 +1551,9 @@ function generateLootboxIcon112x112Gif(colors, anim) {
       };
     }
 
-    // Рендер 112×112 с честным 2×2 SSAA (усредняются только попавшие субпиксели -> гладкие грани без тёмной каймы)
-    for (let y = 8; y < H - 4; y++) {
-      for (let x = 8; x < W - 8; x++) {
+    // Честный 2×2 SSAA рендер без ступенек и тёмного ореола на прозрачности
+    for (let y = 4; y < H - 4; y++) {
+      for (let x = 6; x < W - 6; x++) {
         let hits = 0;
         let rSum = 0;
         let gSum = 0;
@@ -1363,14 +1582,14 @@ function generateLootboxIcon112x112Gif(colors, anim) {
       }
     }
 
-    // Деликатные ювелирные искорки вокруг 3D-иконки (в точности как на референсе)
+    // Деликатные студийные искорки вокруг иконки (сбалансированы под новый высокий центр масс)
     const p1 = Math.pow(breath, 1.55);
     const p2 = Math.pow(0.5 - 0.5 * Math.cos(theta - tau * 0.38), 1.55);
     const p3 = Math.pow(0.5 - 0.5 * Math.cos(theta - tau * 0.71), 1.65);
 
-    splatCrispStudioSparkle(pixels, W, H, 31.0, 21.0 + floatY * 0.4, 5.4 * (0.45 + 0.55 * p1), p1, studioPalette, mapRgb);
-    splatCrispStudioSparkle(pixels, W, H, 18.0, 56.0 + floatY * 0.3, 4.4 * (0.45 + 0.55 * p2), p2, studioPalette, mapRgb);
-    splatCrispStudioSparkle(pixels, W, H, 88.0, 30.0 + floatY * 0.4, 4.8 * (0.45 + 0.55 * p3), p3, studioPalette, mapRgb);
+    splatCrispStudioSparkle(pixels, W, H, 26.0, 15.0 + floatY * 0.35, 5.0 * (0.45 + 0.55 * p1), p1, studioPalette, mapRgb);
+    splatCrispStudioSparkle(pixels, W, H, 15.0, 49.0 + floatY * 0.25, 4.2 * (0.45 + 0.55 * p2), p2, studioPalette, mapRgb);
+    splatCrispStudioSparkle(pixels, W, H, 91.0, 22.0 + floatY * 0.35, 4.6 * (0.45 + 0.55 * p3), p3, studioPalette, mapRgb);
 
     encoder.addFrame(pixels);
   }
@@ -1382,11 +1601,6 @@ function generateLootboxIcon112x112Gif(colors, anim) {
    2. СОХРАНЕНИЕ И САНИТИЗАЦИЯ СОСТОЯНИЯ (БЕЗОПАСНО ДЛЯ IFRAME GOOGLE SITES)
    ========================================================================= */
 
-/**
- * Подбирает контрастный тёпло-золотой оттенок декора/лент/боке для пресета проекта:
- * если в проекте highlightColor совпадает с красным/синим/зелёным accentColor (например N1Bet, N1, SlotLords),
- * возвращает благородное тёплое золото #FFC857 (как на референсе), чтобы ленты на подарке и шкала не сливались.
- */
 function getSmartLootboxHighlightHex(resolved) {
   const accRgb = hexToRgb(resolved.accentColor);
   const hiRgb = hexToRgb(resolved.highlightColor);
@@ -1421,7 +1635,7 @@ function sanitizeStepsArray(rawSteps) {
 
 function saveLootboxState() {
   writeSectionState('lootbox', {
-    schemaVer: 2,
+    schemaVer: 3,
     subtype: stateLootbox.subtype,
     iconKind: stateLootbox.iconKind,
     layoutMode: stateLootbox.layoutMode,
@@ -1561,7 +1775,6 @@ function buildSingleLootboxSurfacePalette(params) {
 
   const anchorHex = isCardMode ? cardBgHex : hostBgHex;
 
-  // Цвет матовой стеклянной панели ступеней
   let panelBgHex;
   if (isLightSurface) {
     panelBgHex = deriveSolidTintHex(cardBgHex, '#FFFFFF', 0.30);
@@ -1746,9 +1959,6 @@ function buildLootboxNativeDarkStyle(nativeDark, isCardMode) {
 </style>`;
 }
 
-/**
- * Вычисляет RGB-цвет заполненной шкалы в позиции t in [0..1] (бронзовое золото -> яркое золото -> акцентный финал).
- */
 function evalLootboxBarRgbAt(t, pal) {
   const ct = clamp01(t);
   if (ct <= 0.50) {
@@ -1757,10 +1967,6 @@ function evalLootboxBarRgbAt(t, pal) {
   return lerpColor(pal.barGoldRgb, pal.accentRgb, (ct - 0.50) / 0.50);
 }
 
-/**
- * Строит табличную капсульную шкалу со светящимися круглыми узлами под каждым шагом (100% без position: absolute,
- * совместимо с Gmail Web/Mobile, Apple Mail и JSON-вебхуками Inbox).
- */
 function buildLootboxTrackRowHtml(stepsCount, targetIdx, pal, lockSurface, hasNativeDark, isCompactInbox) {
   const colPct = (100 / stepsCount).toFixed(2);
   const barH = isCompactInbox ? 4 : 5;
@@ -1776,7 +1982,6 @@ function buildLootboxTrackRowHtml(stepsCount, targetIdx, pal, lockSurface, hasNa
     const isTarget = idx === targetIdx;
     const isReached = idx < targetIdx;
 
-    // 1. Левый полусегмент дорожки до узла
     let leftDivHtml;
     if (isFirst) {
       leftDivHtml = `<div${recessClsAttr} style="height: ${barH}px; margin-left: 4px; ${recessCss} border-radius: 999px 0 0 999px; font-size: 0; line-height: 0;">&nbsp;</div>`;
@@ -1791,7 +1996,6 @@ function buildLootboxTrackRowHtml(stepsCount, targetIdx, pal, lockSurface, hasNa
       leftDivHtml = `<div${recessClsAttr} style="height: ${barH}px; ${recessCss} font-size: 0; line-height: 0;">&nbsp;</div>`;
     }
 
-    // 2. Центральный круглый узел шага
     let nodeDivHtml;
     if (isTarget) {
       const corePx = isCompactInbox ? 6 : 7;
@@ -1808,7 +2012,6 @@ function buildLootboxTrackRowHtml(stepsCount, targetIdx, pal, lockSurface, hasNa
       nodeDivHtml = `<div style="width: ${corePx}px; min-width: ${corePx}px; height: ${corePx}px; border-radius: 999px; ${surfaceBgStyle(pal.panelBgHex, lockSurface)} border: 1.5px solid ${pal.trackRecessHex}; margin: 0 auto; font-size: 0; line-height: 0;">&nbsp;</div>`;
     }
 
-    // 3. Правый полусегмент дорожки после узла
     let rightDivHtml;
     if (isLast) {
       rightDivHtml = `<div${recessClsAttr} style="height: ${barH}px; margin-right: 4px; ${recessCss} border-radius: 0 999px 999px 0; font-size: 0; line-height: 0;">&nbsp;</div>`;
@@ -1878,7 +2081,7 @@ function buildLootboxEmailHtml(forPreview = false) {
   const stepClsAttr = hasNativeDark ? ' class="gh-lb-step"' : '';
   const subClsAttr = hasNativeDark ? ' class="gh-lb-sub"' : '';
 
-  const iconPx = isCompactInbox ? 46 : 52;
+  const iconPx = isCompactInbox ? 48 : 54;
   const iconLinkOpen = safeHref
     ? `<a href="${safeHref}"${forPreview ? ' onclick="return false;"' : ''} style="display: inline-block; text-decoration: none; border: 0;">`
     : '';
@@ -1923,7 +2126,6 @@ function buildLootboxEmailHtml(forPreview = false) {
 
   const trackRowHtml = buildLootboxTrackRowHtml(stepsCount, activeTargetIdx, pal, lockSurface, hasNativeDark, isCompactInbox);
 
-  // В симуляции светлой инверсии Gmail скрываем тёмно-стеклянный тайл, чтобы превью отображало чистую светлую поверхность
   const showBgTile = !(forPreview && usePreviewDark && pal.isLightInverted);
   const bgImageRule = showBgTile
     ? ` background-image: url('${bgGifUrl}'); background-repeat: ${bgMeta.cssRepeat}; background-position: ${bgMeta.cssPos}; background-size: ${bgMeta.cssSize};`
@@ -1933,12 +2135,12 @@ function buildLootboxEmailHtml(forPreview = false) {
 
   const headerTable = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; border-collapse: collapse; margin-bottom: ${isCompactInbox ? '9px' : '11px'};">
           <tr>
-            <td width="${iconPx + 14}" style="padding: 2px 12px 0 0; vertical-align: middle; font-size: 0; line-height: 0;">
+            <td width="${iconPx + 12}" valign="middle" style="width: ${iconPx + 12}px; padding: 0 12px 2px 0; vertical-align: middle; font-size: 0; line-height: 0;">
               ${iconLinkOpen}<img src="${iconGifUrl}" alt="${iconMeta.alt}" width="${iconPx}" height="${iconPx}" style="display: block; width: ${iconPx}px; min-width: ${iconPx}px; max-width: ${iconPx}px; height: ${iconPx}px; border: 0;" />${iconLinkClose}
             </td>
-            <td style="padding: 2px 0 0 0; vertical-align: middle;">
-              <div${titleClsAttr} style="font-size: ${isCompactInbox ? '14.5px' : '16px'}; font-weight: 700; color: ${pal.titleHex}; line-height: 1.25; margin-bottom: 3px;">${safeHeadline}</div>
-              <div${copyClsAttr} style="font-size: ${isCompactInbox ? '13px' : '14px'}; color: ${pal.subtitleHex}; line-height: 1.38;">${subLineHtml}</div>
+            <td valign="middle" style="padding: 0; vertical-align: middle;">
+              <div${titleClsAttr} style="font-size: ${isCompactInbox ? '14.5px' : '16px'}; font-weight: 700; color: ${pal.titleHex}; line-height: 1.24; margin-bottom: 3px;">${safeHeadline}</div>
+              <div${copyClsAttr} style="font-size: ${isCompactInbox ? '13px' : '14px'}; color: ${pal.subtitleHex}; line-height: 1.36;">${subLineHtml}</div>
             </td>
           </tr>
         </table>`;
@@ -2035,14 +2237,9 @@ function rebuildLootboxGifsAndRender() {
     const panelBgRgb = hexToRgb(tokens.base.panelBgHex);
     const profile = getSpeedProfile(stateLootbox.speedKey);
 
-    // Оптимальное число кадров для плавного подстеклянного движения с гарантией < 100 КБ
-    const targetBgFrames = stateLootbox.speedKey === 'calm'
-      ? 36
-      : (stateLootbox.speedKey === 'mid' ? 28 : 20);
-
     const anim = {
       iconFrames: profile.iconFrames,
-      bgFrames: targetBgFrames,
+      bgFrames: profile.bgFrames,
       iconKind: stateLootbox.iconKind,
       motionScale: getMotionScale(stateLootbox.motionMode),
       bgIntensity: stateLootbox.bgIntensity
@@ -2054,20 +2251,17 @@ function rebuildLootboxGifsAndRender() {
     const iconBytes = generateLootboxIcon112x112Gif(colors, anim);
     let bgBytes = generateLootboxBgGif(stateLootbox.subtype, panelBgRgb, colors, anim);
 
-    // Автоматическая страховка лимита 100 КБ для широких каустических волн на максимальной яркости
-    if (bgBytes.byteLength > 98 * 1024 && anim.bgFrames > 18) {
-      const ratio = (92 * 1024) / bgBytes.byteLength;
-      const safeFrames = Math.max(18, Math.floor(anim.bgFrames * ratio));
-      bgBytes = generateLootboxBgGif(stateLootbox.subtype, panelBgRgb, colors, {
-        ...anim,
-        bgFrames: safeFrames
-      });
+    // Автоматический контроль веса < 100 КБ для email-рассылок
+    while (bgBytes.byteLength > 98 * 1024 && anim.bgFrames > 16) {
+      const ratio = Math.min(0.84, (92 * 1024) / bgBytes.byteLength);
+      anim.bgFrames = Math.max(16, Math.floor(anim.bgFrames * ratio));
+      bgBytes = generateLootboxBgGif(stateLootbox.subtype, panelBgRgb, colors, anim);
     }
 
     stateLootbox.assets.icon = createManagedGifAsset(
       iconBytes,
       iconMeta.filename,
-      '112×112 → 52×52',
+      '112×112 → 54×54',
       'lootbox'
     );
 
@@ -2128,14 +2322,14 @@ function renderLootboxAssetCards() {
 
       <div class="bg-[#090A0D] border ${bgBorderCls} rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
         <div class="flex items-center gap-3 sm:w-64 shrink-0">
-          <div class="w-11 h-11 rounded-lg border border-[#242735] shrink-0 overflow-hidden" style="background-color: ${escapeHtmlText(panelHex)}; background-image: url('${bgAsset.dataUrl}'); background-size: 80px 44px; background-repeat: repeat; background-position: center center;"></div>
+          <div class="w-11 h-11 rounded-lg border border-[#242735] shrink-0 overflow-hidden" style="background-color: ${escapeHtmlText(panelHex)}; background-image: url('${bgAsset.dataUrl}'); background-size: cover; background-repeat: no-repeat; background-position: center center;"></div>
           <div class="min-w-0">
             <div class="text-xs font-medium text-white mono truncate">${escapeHtmlText(bgAsset.filename)}</div>
             <div class="text-[11px] text-[#6C7082] mono mt-0.5">${escapeHtmlText(bgAsset.dims)} • ${formatAssetSizeHtml(bgAsset)}</div>
           </div>
         </div>
         <div class="flex-1 min-w-0">
-          <input type="text" data-lb-cdn="${escapeHtmlText(bgMeta.cdnKey)}" value="${escapeHtmlText(stateLootbox.cdnUrls[bgMeta.cdnKey] || '')}" placeholder="CDN URL подстеклянных частиц (https://...gif)" class="lb-cdn-input mono w-full h-8 px-3 text-xs rounded-lg bg-[#101116] border border-[#1F212B] text-white placeholder-[#555869] focus:outline-none focus:border-[#3B82F6]" />
+          <input type="text" data-lb-cdn="${escapeHtmlText(bgMeta.cdnKey)}" value="${escapeHtmlText(stateLootbox.cdnUrls[bgMeta.cdnKey] || '')}" placeholder="CDN URL подстеклянного фона (https://...gif)" class="lb-cdn-input mono w-full h-8 px-3 text-xs rounded-lg bg-[#101116] border border-[#1F212B] text-white placeholder-[#555869] focus:outline-none focus:border-[#3B82F6]" />
         </div>
         <a href="${bgAsset.blobUrl}" download="${escapeHtmlText(bgAsset.filename)}" class="inline-flex items-center justify-center px-3.5 h-8 rounded-lg bg-[#F4F4F6] hover:bg-white text-[#09090B] font-semibold text-xs transition shrink-0">
           Скачать .gif
@@ -2427,7 +2621,6 @@ function bindLootboxEvents() {
     });
   });
 
-  // При смене «Открытый / Карточка» оттенок матового стекла панели слегка меняется — пересобираем под него ambient-GIF
   document.querySelectorAll('.lb-layout-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       debouncedRebuildLootboxGifs.cancel();

@@ -252,49 +252,54 @@ function generateDivider480x2Gif(colors, anim) {
   const W = 480;
   const H = 2;
   const frameCount = anim.frameCount;
-  const glowEdgeRgb = lerpColor(colors.borderDarkRgb, colors.borderRgb, 0.55);
+  const baseLineRgb = colors.dividerRgb || lerpColor(colors.cardBgRgb || [26, 26, 46], [120, 124, 156], 0.28);
+  const subtleWarmRgb = lerpColor(baseLineRgb, colors.borderDarkRgb, 0.58);
+  const brightCoreRgb = lerpColor(colors.shimmerRgb, [255, 255, 255], 0.68);
+
   const palette = buildGradientPalette([
-    { pos: 0.00, rgb: glowEdgeRgb },
-    { pos: 0.45, rgb: colors.borderRgb },
-    { pos: 1.00, rgb: colors.shimmerRgb }
+    { pos: 0.00, rgb: baseLineRgb },
+    { pos: 0.24, rgb: subtleWarmRgb },
+    { pos: 0.56, rgb: colors.borderRgb },
+    { pos: 0.84, rgb: colors.shimmerRgb },
+    { pos: 1.00, rgb: brightCoreRgb }
   ]);
 
   const encoder = new PureGifEncoder(W, H, palette, {
     delayCs: BONUS_FRAME_DELAY_CS,
-    transparent: true,
-    transparentIndex: 0
+    transparent: false
   });
+
   const pixels = new Uint8Array(W * H);
-  const alphaCutoff = 0.075;
 
   for (let f = 0; f < frameCount; f++) {
     const phase = f / frameCount;
     const breath = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
 
     for (let x = 0; x < W; x++) {
-      const distFromCenter = Math.abs((x / (W - 1)) - 0.5);
+      const nx = x / (W - 1);
+      const distFromCenter = Math.abs(nx - 0.5); // 0 в центре -> 0.5 на краях
+      const envelope = Math.pow(Math.sin(nx * Math.PI), 0.75);
 
+      // Две плавные симметричные волны, расходящиеся от центра к левому и правому краю
       let waveSum = 0;
       for (let w = 0; w < 2; w++) {
         const wLife = (phase + w * 0.5) % 1;
         const wEnv = Math.sin(wLife * Math.PI);
-        const wFront = wLife * 0.48;
-        const diff = distFromCenter - wFront;
-        waveSum += Math.exp(-(diff * diff) / 0.0075) * wEnv;
+        const wFront = wLife * 0.52;
+        const d = distFromCenter - wFront;
+        const sigma = d >= 0 ? 0.055 : 0.095;
+        waveSum += Math.exp(-(d * d) / (2 * sigma * sigma)) * wEnv;
       }
 
-      const centerCore = Math.exp(-(distFromCenter * distFromCenter) / 0.018) * (0.28 + 0.46 * breath);
-      const ambientTaper = Math.max(0, 1 - distFromCenter * 2.15) * 0.11;
-      const val = clamp01(ambientTaper + waveSum * 0.64 + centerCore);
+      const baseGlow = 0.22 + 0.12 * breath;
+      const centerCore = Math.exp(-(distFromCenter * distFromCenter) / 0.018) * (0.20 + 0.28 * breath);
+      const val = clamp01((baseGlow + centerCore + waveSum * 0.54) * envelope);
 
-      let pIdx = 0;
-      if (val > alphaCutoff) {
-        const norm = clamp01((val - alphaCutoff) / (1 - alphaCutoff));
-        pIdx = 1 + Math.min(254, Math.round(norm * 254));
-      }
+      const pIdx = 1 + Math.min(254, Math.round(val * 254));
       pixels[x] = pIdx;
       pixels[W + x] = pIdx;
     }
+
     encoder.addFrame(pixels);
   }
 
@@ -776,7 +781,8 @@ function rebuildBonusGifsAndRender() {
       shimmerRgb: hexToRgb(stateBonus.shimmerColor),
       borderDarkRgb: hexToRgb(stateBonus.borderDarkColor),
       promoRgb: hexToRgb(stateBonus.promoColor),
-      cardBgRgb: hexToRgb(stateBonus.cardBgColor)
+      cardBgRgb: hexToRgb(stateBonus.cardBgColor),
+      dividerRgb: hexToRgb(resolved.dividerColor || '#383852')
     };
     const profile = getSpeedProfile(stateBonus.delayCs);
     const anim = {
