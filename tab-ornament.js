@@ -6,7 +6,7 @@
  *
  * Подтипы фоновой анимации (20 FPS, delayCs = 5, прозрачный индекс 0, все GIF < 100 КБ):
  *   1. snowfall — «Снежная вуаль» (ornament-bg-snow-240x132.gif repeat: двуслойный параллакс-снег + морозные искры)
- *   2. bokeh    — «Звёздное боке» (ornament-bg-bokeh-300x132.gif: световая аура за игрушкой + всплывающее боке + блики линий)
+ *   2. bokeh    — «Звёздное боке» (ornament-bg-bokeh-280x216.gif: световая аура за игрушкой + всплывающее боке + блики линий)
  *   3. garland  — «Хвойный кант»  (ornament-bg-garland-240x156.gif -> 160×104px repeat-x: хвоя с 4-цветными огоньками + пыльца)
  *
  * Варианты 3D ёлочных игрушек (Retina 2x 152×168 -> 76×84px, маятниковое качание + скользящий блик + ореол искр):
@@ -100,15 +100,15 @@ const SHAPE_META = {
 function getOrnamentBgMeta(subtype) {
   if (subtype === 'bokeh') {
     return {
-      width: 300,
-      height: 132,
-      dimsLabel: '300×132',
-      filename: 'ornament-bg-bokeh-300x132.gif',
-      placeholder: 'URL_GIF_ORNAMENT_BG_BOKEH_300X132',
+      width: 280,
+      height: 216,
+      dimsLabel: '280×216 → 140×108',
+      filename: 'ornament-bg-bokeh-280x216.gif',
+      placeholder: 'URL_GIF_ORNAMENT_BG_BOKEH_280X216',
       cdnKey: 'bgBokeh',
-      cssRepeat: 'no-repeat',
-      cssPos: 'left center',
-      cssSize: '100% 100%',
+      cssRepeat: 'repeat',
+      cssPos: 'center center',
+      cssSize: '140px 108px',
       cellTopPad: 12,
       cellBotPad: 12
     };
@@ -519,34 +519,85 @@ function generateOrnamentSnowfallBgGif(palette, anim) {
   return encoder.finish();
 }
 
+const BAYER_4X4 = new Uint8Array([
+   0,  8,  2, 10,
+  12,  4, 14,  6,
+   3, 11,  1,  9,
+  15,  7, 13,  5
+]);
+
 const BOKEH_ORBS = [
-  { x0: 0.10, y0: 0.82, r: 7.5, driftY: 1, sway: 4.0, phase: 0.10, kind: 'gold' },
-  { x0: 0.22, y0: 0.34, r: 6.0, driftY: 1, sway: 3.5, phase: 0.55, kind: 'body' },
-  { x0: 0.38, y0: 0.74, r: 5.2, driftY: 1, sway: 3.8, phase: 0.28, kind: 'gold' },
-  { x0: 0.52, y0: 0.22, r: 6.8, driftY: 1, sway: 4.2, phase: 0.76, kind: 'frost' },
-  { x0: 0.67, y0: 0.64, r: 5.6, driftY: 1, sway: 3.4, phase: 0.42, kind: 'gold' },
-  { x0: 0.81, y0: 0.30, r: 6.4, driftY: 1, sway: 3.9, phase: 0.88, kind: 'body' },
-  { x0: 0.93, y0: 0.78, r: 5.0, driftY: 1, sway: 3.2, phase: 0.18, kind: 'gold' }
+  { x0: 0.12, y0: 0.25, r: 12.5, ox:  6.0, oy:  4.5, phase: 0.00, kind: 'gold' },
+  { x0: 0.37, y0: 0.72, r: 14.0, ox: -5.5, oy:  5.0, phase: 0.38, kind: 'warm' },
+  { x0: 0.64, y0: 0.28, r: 11.0, ox:  5.0, oy: -4.5, phase: 0.71, kind: 'frost' },
+  { x0: 0.87, y0: 0.68, r: 13.0, ox: -6.0, oy: -4.5, phase: 0.19, kind: 'gold' },
+  { x0: 0.24, y0: 0.84, r:  9.0, ox:  4.5, oy: -4.0, phase: 0.56, kind: 'frost' },
+  { x0: 0.51, y0: 0.46, r: 10.5, ox: -4.5, oy:  4.0, phase: 0.84, kind: 'gold' },
+  { x0: 0.76, y0: 0.86, r:  9.5, ox:  4.5, oy:  4.0, phase: 0.44, kind: 'warm' }
 ];
 
 const BOKEH_STARS = [
-  { x: 0.06, y: 0.24, r: 5.6, phase: 0.05, warm: true },
-  { x: 0.26, y: 0.80, r: 5.2, phase: 0.48, warm: true },
-  { x: 0.46, y: 0.42, r: 4.8, phase: 0.22, warm: false },
-  { x: 0.61, y: 0.84, r: 5.4, phase: 0.66, warm: true },
-  { x: 0.76, y: 0.18, r: 4.6, phase: 0.85, warm: false },
-  { x: 0.91, y: 0.48, r: 5.5, phase: 0.36, warm: true }
+  { x: 0.22, y: 0.44, r: 9.4, phase: 0.12, eightRay: true,  warm: true },
+  { x: 0.55, y: 0.17, r: 8.6, phase: 0.58, eightRay: true,  warm: false },
+  { x: 0.79, y: 0.47, r: 9.8, phase: 0.86, eightRay: true,  warm: true },
+  { x: 0.42, y: 0.90, r: 8.4, phase: 0.34, eightRay: true,  warm: true },
+  { x: 0.07, y: 0.62, r: 6.0, phase: 0.47, eightRay: false, warm: false },
+  { x: 0.32, y: 0.14, r: 5.8, phase: 0.76, eightRay: false, warm: true },
+  { x: 0.67, y: 0.66, r: 6.2, phase: 0.04, eightRay: false, warm: true },
+  { x: 0.91, y: 0.38, r: 5.6, phase: 0.29, eightRay: false, warm: false }
 ];
 
+const BOKEH_DUST = [
+  { x0: 0.16, y0: 0.56, ox:  3.5, oy: -3.5, phase: 0.22, warm: true },
+  { x0: 0.45, y0: 0.26, ox: -3.5, oy:  3.5, phase: 0.67, warm: true },
+  { x0: 0.60, y0: 0.78, ox:  3.5, oy:  3.0, phase: 0.91, warm: false },
+  { x0: 0.83, y0: 0.16, ox: -3.0, oy: -3.5, phase: 0.11, warm: true },
+  { x0: 0.95, y0: 0.88, ox:  3.0, oy: -3.0, phase: 0.51, warm: false }
+];
+
+function splatEightRayJewelStar(pixels, W, H, cx, cy, radius, power, colorMapper) {
+  if (power <= 0.10) return;
+  const c45 = 0.70710678;
+  const diagR = radius * 0.58;
+  const span = Math.ceil(radius + 1);
+
+  for (let dy = -span; dy <= span; dy++) {
+    const py = ((Math.round(cy) + dy) % H + H) % H;
+    const fdy = (Math.round(cy) + dy) - cy;
+    for (let dx = -span; dx <= span; dx++) {
+      const px = ((Math.round(cx) + dx) % W + W) % W;
+      const fdx = (Math.round(cx) + dx) - cx;
+
+      const stMain = fourPointStarField(fdx, fdy, radius, radius * 0.92);
+      const rx45 = (fdx + fdy) * c45;
+      const ry45 = (fdy - fdx) * c45;
+      const stDiag = fourPointStarField(rx45, ry45, diagR, diagR);
+      const st = Math.max(stMain, stDiag * 0.90);
+
+      if (st > 0.14) {
+        const val = clamp01(((st - 0.12) / 0.42) * (0.38 + 0.62 * power));
+        pixels[py * W + px] = colorMapper(val);
+      }
+    }
+  }
+}
+
 /**
- * Подтип 2: «Звёздное боке» (300×132, прозрачная панорама с ореолом за игрушкой, огнями боке и импульсами по краям).
+ * Подтип 2: «Звёздное боке» (Retina 2x 280×216 -> 140×108px repeat, строгие пропорции 1:1):
+ * Полупрозрачные оптические круги боке с серповидным бликом (через бесшовный 4×4 Bayer-дизеринг без тёмных пятен),
+ * чёткие 8- и 4-лучевые ювелирные звёзды переднего плана и парящая золотая пыльца.
  */
 function generateOrnamentBokehBgGif(palette, anim) {
-  const W = 300;
-  const H = 132;
+  const W = 280; // кратно 4 для бесшовной 4x4 Bayer-сетки
+  const H = 216; // кратно 4 для бесшовной 4x4 Bayer-сетки
   const tau = Math.PI * 2;
   const frameCount = anim.frameCount;
   const bFactor = clamp(anim.bgIntensity / 100, 0.4, 1.5);
+
+  // Светлые верхние диапазоны палитры (исключают тёмно-коричневую/бордовую кайму на прозрачном фоне)
+  const mapBokehGold = (v) => mapGoldIdx(0.48 + 0.52 * clamp01(v), 28);
+  const mapBokehFrost = (v) => mapFrostIdx(0.44 + 0.56 * clamp01(v), 24);
+  const mapBokehWarm = (v) => mapBodyIdx(0.54 + 0.46 * clamp01(v), 28);
 
   const encoder = new PureGifEncoder(W, H, palette, {
     delayCs: ORNAMENT_FRAME_DELAY_CS,
@@ -559,108 +610,105 @@ function generateOrnamentBokehBgGif(palette, anim) {
   for (let f = 0; f < frameCount; f++) {
     const phase = f / frameCount;
     const theta = phase * tau;
-    const breath = 0.5 - 0.5 * Math.cos(theta);
     pixels.fill(0);
 
-    // 1. Мягкие золотистые лучи-кольца ауры вокруг левого слота игрушки (центр ~ x=42, y=66)
-    const auraCx = 42;
-    const auraCy = 66;
-    const ringR = 26 + 10 * breath;
-    const ringSpan = Math.ceil(ringR + 4);
-    for (let dy = -ringSpan; dy <= ringSpan; dy++) {
-      const py = auraCy + dy;
-      if (py < 2 || py >= H - 2) continue;
-      for (let dx = -ringSpan; dx <= ringSpan; dx++) {
-        const px = auraCx + dx;
-        if (px < 0 || px >= W) continue;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        // Пунктирное звёздное кольцо боке вокруг игрушки (8 мягких жемчужин по орбите)
-        if (Math.abs(dist - ringR) <= 2.2) {
-          const ang = Math.atan2(dy, dx) + phase * tau * 0.25;
-          const bead = 0.5 + 0.5 * Math.cos(ang * 8);
-          if (bead > 0.52) {
-            const edge = 1 - Math.abs(dist - ringR) / 2.3;
-            const lum = clamp01(edge * bead * (0.28 + 0.52 * (1 - breath * 0.4)) * bFactor);
-            if (lum > 0.16) {
-              pixels[py * W + px] = mapGoldIdx(lum);
-            }
-          }
-        }
-      }
-    }
-
-    // 2. Всплывающие мягкие круги праздничного боке (с плавным появлением и растворением)
+    // 1. Полупрозрачные плавающие круги боке второго плана (мягкое дыхание + серповидный блик линзы)
     for (let i = 0; i < BOKEH_ORBS.length; i++) {
       const orb = BOKEH_ORBS[i];
-      const life = (phase * orb.driftY + orb.phase) % 1;
-      const env = Math.sin(life * Math.PI);
-      if (env < 0.18) continue;
-
-      const rNow = orb.r * (0.65 + 0.35 * env) * (0.85 + 0.15 * bFactor);
-      const cy = ((orb.y0 - life * 0.52 + 1) % 1) * (H - 16) + 8;
-      const cx = orb.x0 * W + Math.sin(theta + orb.phase * tau) * orb.sway;
+      const rawWave = 0.5 - 0.5 * Math.cos(theta - orb.phase * tau);
+      const env = Math.round((0.14 + 0.86 * Math.pow(rawWave, 1.3)) * 24) / 24;
+      const rNow = orb.r * (0.86 + 0.14 * env) * (0.88 + 0.12 * bFactor);
+      const cx = orb.x0 * W + Math.sin(theta + orb.phase * tau) * orb.ox;
+      const cy = orb.y0 * H + Math.cos(theta + orb.phase * tau) * orb.oy;
       const span = Math.ceil(rNow + 1);
 
-      const mapper = orb.kind === 'body'
-        ? mapBodyIdx
-        : (orb.kind === 'frost' ? mapFrostIdx : mapGoldIdx);
+      const mapper = orb.kind === 'warm'
+        ? mapBokehWarm
+        : (orb.kind === 'frost' ? mapBokehFrost : mapBokehGold);
 
       for (let dy = -span; dy <= span; dy++) {
-        const py = Math.round(cy) + dy;
-        if (py < 2 || py >= H - 2) continue;
+        const rawY = Math.round(cy) + dy;
+        const py = ((rawY % H) + H) % H;
+        const ddy = rawY - cy;
+
         for (let dx = -span; dx <= span; dx++) {
-          const px = Math.round(cx) + dx;
-          if (px < 0 || px >= W) continue;
-          const ddx = px - cx;
-          const ddy = py - cy;
+          const rawX = Math.round(cx) + dx;
+          const px = ((rawX % W) + W) % W;
+          const ddx = rawX - cx;
+
           const rNorm = Math.sqrt(ddx * ddx + ddy * ddy) / Math.max(1, rNow);
-          if (rNorm <= 1.0) {
-            // Классический оптический профиль линзового боке (мягкий диск с более ярким ободком)
-            const rimBoost = 0.28 + 0.62 * Math.pow(rNorm, 1.6);
-            const softEdge = clamp01((1.02 - rNorm) / 0.22);
-            const lum = clamp01(rimBoost * softEdge * env * 0.76 * bFactor);
-            if (lum > 0.12) {
-              pixels[py * W + px] = mapper(lum);
-            }
+          if (rNorm > 1.0) continue;
+
+          const nx = ddx / rNow;
+          const ny = ddy / rNow;
+          const crescent = clamp01(0.70 + 0.30 * (-nx * 0.65 - ny * 0.75));
+
+          let discAlpha;
+          let rimLum;
+          if (rNorm < 0.74) {
+            const innerT = rNorm / 0.74;
+            discAlpha = (0.12 + 0.14 * innerT * innerT) * crescent;
+            rimLum = 0.25 + 0.30 * innerT;
+          } else {
+            const u = (rNorm - 0.74) / 0.26;
+            const rimBell = Math.sin(u * Math.PI);
+            discAlpha = (0.24 * (1 - u) + 0.56 * rimBell) * crescent;
+            rimLum = 0.40 + 0.60 * rimBell * crescent;
+          }
+
+          const alpha = discAlpha * env * bFactor;
+          const threshold = (BAYER_4X4[((py & 3) << 2) | (px & 3)] + 0.5) / 16;
+          if (alpha > threshold) {
+            pixels[py * W + px] = mapper(rimLum);
           }
         }
       }
     }
 
-    // 3. Мерцающие 4-лучевые звёзды
+    // 2. Тонкая золотая и морозная звёздная пыльца
+    for (let d = 0; d < BOKEH_DUST.length; d++) {
+      const dt = BOKEH_DUST[d];
+      const wave = 0.5 - 0.5 * Math.cos(theta - dt.phase * tau);
+      const pulse = Math.pow(wave, 1.4) * bFactor;
+      if (pulse <= 0.20) continue;
+
+      const cx = dt.x0 * W + Math.sin(theta + dt.phase * tau) * dt.ox;
+      const cy = dt.y0 * H + Math.cos(theta + dt.phase * tau) * dt.oy;
+      const mapper = dt.warm ? mapBokehGold : mapBokehFrost;
+
+      for (let dy = -1; dy <= 1; dy++) {
+        const py = ((Math.round(cy) + dy) % H + H) % H;
+        for (let dx = -1; dx <= 1; dx++) {
+          if (Math.abs(dx) + Math.abs(dy) > 1) continue;
+          const px = ((Math.round(cx) + dx) % W + W) % W;
+          const isCore = dx === 0 && dy === 0;
+          if (isCore || pulse > 0.55) {
+            pixels[py * W + px] = mapper(isCore ? clamp01(0.55 + 0.45 * pulse) : 0.35);
+          }
+        }
+      }
+    }
+
+    // 3. Чёткие 8- и 4-лучевые ювелирные звёзды переднего плана
     for (let s = 0; s < BOKEH_STARS.length; s++) {
       const st = BOKEH_STARS[s];
       const wave = 0.5 - 0.5 * Math.cos(theta - st.phase * tau);
-      const pulse = Math.pow(wave, 1.6) * bFactor;
-      if (pulse > 0.14) {
-        const rNow = st.r * (0.50 + 0.50 * Math.min(1.25, pulse));
+      const pulse = Math.pow(wave, 1.65) * bFactor;
+      if (pulse <= 0.12) continue;
+
+      const rNow = st.r * (0.52 + 0.48 * Math.min(1.22, pulse));
+      const mapper = st.warm ? mapBokehGold : mapBokehFrost;
+      if (st.eightRay) {
+        splatEightRayJewelStar(pixels, W, H, st.x * W, st.y * H, rNow, clamp01(pulse), mapper);
+      } else {
         splatFourPointSparkle(
           pixels, W, H,
           st.x * W, st.y * H,
-          rNow * 1.1, rNow * 0.95,
+          rNow * 1.05, rNow * 0.95,
           clamp01(pulse),
-          st.warm ? mapGoldIdx : mapFrostIdx,
-          false, false
+          mapper,
+          true, true
         );
-      }
-    }
-
-    // 4. Тонкие встречные световые блики вдоль верхней и нижней разделительных линий витрины
-    const topSweepX = phase * W;
-    const botSweepX = (1 - phase) * W;
-    for (let x = 0; x < W; x++) {
-      let dTop = Math.abs(x - topSweepX);
-      if (dTop > W * 0.5) dTop = W - dTop;
-      const gTop = Math.exp(-(dTop * dTop) / (38 * 38)) * 0.85 * bFactor;
-      if (gTop > 0.14) {
-        pixels[x] = mapGoldIdx(clamp01(gTop));
-      }
-
-      let dBot = Math.abs(x - botSweepX);
-      if (dBot > W * 0.5) dBot = W - dBot;
-      const gBot = Math.exp(-(dBot * dBot) / (38 * 38)) * 0.85 * bFactor;
-      if (gBot > 0.14) {
-        pixels[(H - 1) * W + x] = mapGoldIdx(clamp01(gBot));
       }
     }
 
@@ -921,14 +969,21 @@ function generateSwingingOrnament152x168Gif(palette, anim) {
   });
 
   const pivotX = 76.0;
-  const pivotY = 2.0;
+  const pivotYByShape = {
+    bauble: 15.0,
+    finial: 9.5,
+    star: 18.0,
+    bell: 14.5,
+    gift: 17.5
+  };
+  const pivotY = pivotYByShape[shape] || 15.0;
 
-  // Мировые искорки вокруг игрушки (не вращаются вместе с нитью — парят в воздухе)
+  // Мировые искорки вокруг отцентрированной игрушки (не вращаются вместе с нитью — парят в воздухе)
   const ambientSparks = [
-    { x: 22,  y: 34,  r: 7.2, phase: 0.08, warm: true },
-    { x: 131, y: 42,  r: 8.4, phase: 0.54, warm: true },
-    { x: 19,  y: 116, r: 6.6, phase: 0.78, warm: false },
-    { x: 132, y: 124, r: 7.6, phase: 0.31, warm: true }
+    { x: 22,  y: 44,  r: 7.2, phase: 0.08, warm: true },
+    { x: 131, y: 52,  r: 8.4, phase: 0.54, warm: true },
+    { x: 19,  y: 124, r: 6.6, phase: 0.78, warm: false },
+    { x: 132, y: 132, r: 7.6, phase: 0.31, warm: true }
   ];
 
   const pixels = new Uint8Array(W * H);
@@ -1598,12 +1653,14 @@ function buildOrnamentEmailHtml(forPreview = false) {
   const topRuleIfNoValid = !safeValid ? ` border-top: 1px solid ${pal.goldRuleHex};` : '';
   const botRuleOnShowcase = (!isCardMode || safeTerms) ? ` border-bottom: 1px solid ${pal.goldRuleHex};` : '';
 
+  const toySidePad = isCardMode ? 13 : 10;
+
   const showcaseRowTable = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: collapse;">
           <tr>
-            <td width="86" valign="middle" align="center" style="width: 86px; padding: ${bgMeta.cellTopPad}px 12px ${bgMeta.cellBotPad}px 0; vertical-align: middle; text-align: center; font-size: 0; line-height: 0;">
+            <td width="76" valign="middle" align="center" style="width: 76px; box-sizing: content-box; padding: ${bgMeta.cellTopPad}px ${toySidePad}px ${bgMeta.cellBotPad}px ${toySidePad}px; vertical-align: middle; text-align: center; font-size: 0; line-height: 0;">
               ${toyLinkOpen}<img src="${toyGifUrl}" width="76" height="84" alt="${shapeInfo.alt}" style="display: block; width: 76px; min-width: 76px; max-width: 76px; height: 84px; margin: 0 auto; border: 0;" />${toyLinkClose}
             </td>
-            <td${splitClsAttr} valign="middle" align="left" style="padding: ${bgMeta.cellTopPad}px 0 ${bgMeta.cellBotPad}px 13px; vertical-align: middle; text-align: left; border-left: 1px solid ${pal.vertSplitHex};">
+            <td${splitClsAttr} valign="middle" align="left" style="padding: ${bgMeta.cellTopPad}px 0 ${bgMeta.cellBotPad}px 14px; vertical-align: middle; text-align: left; border-left: 1px solid ${pal.vertSplitHex};">
               <div${titleClsAttr} style="font-family: 'Roboto', 'Segoe UI', Arial, sans-serif; font-size: 18px; line-height: 1.2; font-weight: 800; color: ${pal.titleHex};">${safeTitle}</div>${claimLineHtml}${depositLineHtml}
             </td>
           </tr>
@@ -1689,7 +1746,7 @@ ${indentBlock(showcaseRowTable, 6)}
       <div style="border-radius: 15px; overflow: hidden;">
         <table${surfClsAttr} role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${pal.cardBgHex}" style="width: 100%; border-collapse: separate !important; border-spacing: 0; ${cardBgCss}">
 ${cardHeaderRows.length ? cardHeaderRows.join('\n') + '\n' : ''}          <tr>
-            <td${ruleClsAttr} background="${bgGifUrl}" style="padding: 0 16px;${cardTopBorderIfNoHeader}${botRuleOnShowcase} background-image: url('${bgGifUrl}'); background-repeat: ${bgMeta.cssRepeat}; background-position: ${bgMeta.cssPos}; background-size: ${bgMeta.cssSize};">
+            <td${ruleClsAttr} background="${bgGifUrl}" style="padding: 0 16px 0 0;${cardTopBorderIfNoHeader}${botRuleOnShowcase} background-image: url('${bgGifUrl}'); background-repeat: ${bgMeta.cssRepeat}; background-position: ${bgMeta.cssPos}; background-size: ${bgMeta.cssSize};">
 ${indentBlock(showcaseRowTable, 14)}
             </td>
           </tr>${cardTermsRow}
@@ -1826,7 +1883,7 @@ function renderOrnamentAssetCards() {
 
       <div class="bg-[#090A0D] border ${bgBorderCls} rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
         <div class="flex items-center gap-3 sm:w-64 shrink-0">
-          <div class="w-11 h-11 rounded-lg checkerboard border border-[#242735] shrink-0 overflow-hidden" style="background-image: url('${bg.dataUrl}'); background-size: cover; background-position: center top;"></div>
+          <div class="w-11 h-11 rounded-lg checkerboard border border-[#242735] shrink-0 overflow-hidden" style="background-image: url('${bg.dataUrl}'); background-size: 64px 48px; background-repeat: repeat; background-position: center top;"></div>
           <div class="min-w-0">
             <div class="text-xs font-medium text-white mono truncate">${escapeHtmlText(bg.filename)}</div>
             <div class="text-[11px] text-[#6C7082] mono mt-0.5">${escapeHtmlText(bg.dims)} • ${formatAssetSizeHtml(bg)}</div>
