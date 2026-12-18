@@ -805,16 +805,26 @@ function generateAdventDivider480x2Gif(colors, anim) {
   for (let f = 0; f < frameCount; f++) {
     const phase = f / frameCount;
     const breath = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
-    const sweepPos = -0.22 + phase * 1.44;
 
     for (let x = 0; x < W; x++) {
       const nx = x / (W - 1);
-      // Плавная огибающая от 0 на краях до 1 в центре — гарантирует отсутствие обрывов
+      const distFromCenter = Math.abs(nx - 0.5); // 0 в центре -> 0.5 на краях
       const envelope = Math.pow(Math.sin(nx * Math.PI), 0.75);
-      const baseGlow = 0.26 + 0.16 * breath;
-      const dSweep = nx - sweepPos;
-      const glare = Math.exp(-(dSweep * dSweep) / 0.018) * 0.58;
-      const val = clamp01((baseGlow + glare) * envelope);
+
+      // Две плавные симметричные волны, расходящиеся от центра к левому и правому краю
+      let waveSum = 0;
+      for (let w = 0; w < 2; w++) {
+        const wLife = (phase + w * 0.5) % 1;
+        const wEnv = Math.sin(wLife * Math.PI);
+        const wFront = wLife * 0.52;
+        const d = distFromCenter - wFront;
+        const sigma = d >= 0 ? 0.055 : 0.095;
+        waveSum += Math.exp(-(d * d) / (2 * sigma * sigma)) * wEnv;
+      }
+
+      const baseGlow = 0.22 + 0.12 * breath;
+      const centerCore = Math.exp(-(distFromCenter * distFromCenter) / 0.018) * (0.20 + 0.28 * breath);
+      const val = clamp01((baseGlow + centerCore + waveSum * 0.54) * envelope);
 
       const pIdx = 1 + Math.min(254, Math.round(val * 254));
       pixels[x] = pIdx;
