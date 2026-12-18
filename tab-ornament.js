@@ -78,9 +78,9 @@ const VALID_CHANNELS = ['email', 'inbox'];
 const VALID_PREVIEW_THEMES = ['base', 'dark'];
 
 const SPEED_PROFILES = {
-  calm: { frames: 108, cycleSec: '2.7с', label: 'Спокойно' },
-  mid:  { frames: 80, cycleSec: '2.0с', label: 'Умеренно' },
-  fast: { frames: 56, cycleSec: '1.4с', label: 'Динамично' }
+  calm: { frames: 140, cycleSec: '7.0с', label: 'Спокойно' },
+  mid:  { frames: 108, cycleSec: '5.4с', label: 'Умеренно' },
+  fast: { frames: 56,  cycleSec: '2.8с', label: 'Динамично' }
 };
 
 const SWAY_PROFILES = {
