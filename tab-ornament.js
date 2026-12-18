@@ -78,9 +78,9 @@ const VALID_CHANNELS = ['email', 'inbox'];
 const VALID_PREVIEW_THEMES = ['base', 'dark'];
 
 const SPEED_PROFILES = {
-  calm: { frames: 54, cycleSec: '2.7с', label: 'Спокойно' },
-  mid:  { frames: 40, cycleSec: '2.0с', label: 'Умеренно' },
-  fast: { frames: 28, cycleSec: '1.4с', label: 'Динамично' }
+  calm: { frames: 108, cycleSec: '2.7с', label: 'Спокойно' },
+  mid:  { frames: 80, cycleSec: '2.0с', label: 'Умеренно' },
+  fast: { frames: 56, cycleSec: '1.4с', label: 'Динамично' }
 };
 
 const SWAY_PROFILES = {
@@ -407,23 +407,23 @@ function splatFourPointSparkle(pixels, W, H, cx, cy, rx, ry, power, colorMapper,
 
 const SNOWFALL_PARTICLES = [
   // Крупные резные снежинки и пушистые хлопья (скорость 1 цикл по Y)
-  { x0: 0.08, y0: 0.11, r: 4.4, speedY: 0.5, sway: 5.5, phase: 0.05, kind: 'crystal' },
-  { x0: 0.34, y0: 0.58, r: 3.8, speedY: 0.5, sway: 4.8, phase: 0.42, kind: 'crystal' },
-  { x0: 0.63, y0: 0.27, r: 4.6, speedY: 0.5, sway: 5.8, phase: 0.73, kind: 'crystal' },
-  { x0: 0.87, y0: 0.79, r: 3.9, speedY: 0.5, sway: 4.5, phase: 0.19, kind: 'crystal' },
-  { x0: 0.21, y0: 0.84, r: 2.5, speedY: 0.5, sway: 4.2, phase: 0.61, kind: 'flake' },
-  { x0: 0.49, y0: 0.14, r: 2.7, speedY: 0.5, sway: 4.6, phase: 0.28, kind: 'flake' },
-  { x0: 0.76, y0: 0.52, r: 2.4, speedY: 0.5, sway: 3.9, phase: 0.88, kind: 'flake' },
-  { x0: 0.94, y0: 0.36, r: 2.3, speedY: 0.5, sway: 3.6, phase: 0.51, kind: 'flake' },
+  { x0: 0.08, y0: 0.11, r: 4.4, speedY: 1, sway: 5.5, phase: 0.05, kind: 'crystal' },
+  { x0: 0.34, y0: 0.58, r: 3.8, speedY: 1, sway: 4.8, phase: 0.42, kind: 'crystal' },
+  { x0: 0.63, y0: 0.27, r: 4.6, speedY: 1, sway: 5.8, phase: 0.73, kind: 'crystal' },
+  { x0: 0.87, y0: 0.79, r: 3.9, speedY: 1, sway: 4.5, phase: 0.19, kind: 'crystal' },
+  { x0: 0.21, y0: 0.84, r: 2.5, speedY: 1, sway: 4.2, phase: 0.61, kind: 'flake' },
+  { x0: 0.49, y0: 0.14, r: 2.7, speedY: 1, sway: 4.6, phase: 0.28, kind: 'flake' },
+  { x0: 0.76, y0: 0.52, r: 2.4, speedY: 1, sway: 3.9, phase: 0.88, kind: 'flake' },
+  { x0: 0.94, y0: 0.36, r: 2.3, speedY: 1, sway: 3.6, phase: 0.51, kind: 'flake' },
   // Быстрая мелкая снежная пыльца второго плана (скорость 2 цикла по Y для параллакса)
-  { x0: 0.04, y0: 0.46, r: 1.5, speedY: 1, sway: 2.6, phase: 0.14, kind: 'dust' },
-  { x0: 0.15, y0: 0.29, r: 1.4, speedY: 1, sway: 2.2, phase: 0.67, kind: 'dust' },
-  { x0: 0.28, y0: 0.06, r: 1.6, speedY: 1, sway: 2.8, phase: 0.33, kind: 'dust' },
-  { x0: 0.42, y0: 0.72, r: 1.5, speedY: 1, sway: 2.4, phase: 0.81, kind: 'dust' },
-  { x0: 0.56, y0: 0.41, r: 1.6, speedY: 1, sway: 2.5, phase: 0.09, kind: 'dust' },
-  { x0: 0.69, y0: 0.91, r: 1.4, speedY: 1, sway: 2.2, phase: 0.54, kind: 'dust' },
-  { x0: 0.81, y0: 0.18, r: 1.6, speedY: 1, sway: 2.7, phase: 0.37, kind: 'dust' },
-  { x0: 0.92, y0: 0.64, r: 1.4, speedY: 1, sway: 2.3, phase: 0.95, kind: 'dust' }
+  { x0: 0.04, y0: 0.46, r: 1.5, speedY: 1.7, sway: 2.6, phase: 0.14, kind: 'dust' },
+  { x0: 0.15, y0: 0.29, r: 1.4, speedY: 1.7, sway: 2.2, phase: 0.67, kind: 'dust' },
+  { x0: 0.28, y0: 0.06, r: 1.6, speedY: 1.7, sway: 2.8, phase: 0.33, kind: 'dust' },
+  { x0: 0.42, y0: 0.72, r: 1.5, speedY: 1.7, sway: 2.4, phase: 0.81, kind: 'dust' },
+  { x0: 0.56, y0: 0.41, r: 1.6, speedY: 1.7, sway: 2.5, phase: 0.09, kind: 'dust' },
+  { x0: 0.69, y0: 0.91, r: 1.4, speedY: 1.7, sway: 2.2, phase: 0.54, kind: 'dust' },
+  { x0: 0.81, y0: 0.18, r: 1.6, speedY: 1.7, sway: 2.7, phase: 0.37, kind: 'dust' },
+  { x0: 0.92, y0: 0.64, r: 1.4, speedY: 1.7, sway: 2.3, phase: 0.95, kind: 'dust' }
 ];
 
 const SNOWFALL_SPARKS = [
