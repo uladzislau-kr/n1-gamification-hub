@@ -744,13 +744,15 @@ function generatePerimeterShimmerGif(width, height, ringX, ringY, colors, anim) 
       let intensity;
 
       if (anim.glowStyle === 'conic') {
-        // Асимметричная комета: резкий яркий фронт и длинный плазменный хвост
+        // Периодическая асимметричная комета (период 0.5): плавный фронт + бесшовный хвост позади движения луча
         const u = (angles[i] - phase * 0.5 + 2) % 0.5; // 0..0.5
         const distHead = Math.min(u, 0.5 - u);
-        const hotCore = Math.exp(-(distHead * distHead) / 0.0018) * 0.56;
-        const plasmaTail = Math.exp(-(u * u) / 0.022) * 0.44;
+        const behind = (0.5 - u) % 0.5; // расстояние позади головы луча по ходу вращения
+        const tailFade = Math.sin((u / 0.5) * Math.PI); // гарантирует 0 на стыке с соседним лучом
+        const hotCore = Math.exp(-(distHead * distHead) / 0.0022) * 0.58;
+        const plasmaTail = Math.exp(-(behind * behind) / 0.026) * tailFade * 0.46;
         const baseMetallic = 0.18 + 0.12 * Math.cos(u * Math.PI * 4);
-        intensity = clamp01(baseMetallic + plasmaTail + hotCore + cornerBoost[i] * (hotCore + 0.3));
+        intensity = clamp01(baseMetallic + plasmaTail + hotCore + cornerBoost[i] * (hotCore + 0.28));
       } else {
         const pos = (diagProj[i] - phase * 0.5 + 2) % 0.5;
         const dist1 = Math.min(pos, 0.5 - pos);
@@ -3089,8 +3091,9 @@ function buildAdventEmailHtml(forPreview = false) {
     const divUrl = forPreview
       ? (stateAdvent.assets.divider ? stateAdvent.assets.divider.dataUrl : '')
       : (stateAdvent.cdnUrls.divider.trim() || 'URL_GIF_ADVENT_DIVIDER_480X2');
+    const divBottomRadius = conditionsRowHtml ? '' : ` border-radius: 0 0 ${innerRadius}px ${innerRadius}px; overflow: hidden;`;
     dividerBetweenOfferAndTerms = `          <tr>
-            <td${divClsAttr} bgcolor="${dividerHex}" height="2" style="height: 2px; font-size: 0; line-height: 0; ${divBgCss}">
+            <td${divClsAttr} bgcolor="${dividerHex}" height="2" style="height: 2px; font-size: 0; line-height: 0; ${divBgCss}${divBottomRadius}">
               <img src="${divUrl}" width="480" height="2" alt="" style="display: block; width: 100%; max-width: 480px; height: 2px; border: 0;" />
             </td>
           </tr>`;
@@ -3137,7 +3140,12 @@ function buildAdventEmailHtml(forPreview = false) {
         ? `${Math.max(1, festiveMeta.mainTopPad - 1)}px 12px 11px 12px`
         : `${festiveMeta.mainTopPad}px 16px 15px 16px`)
     : (isCompactInbox ? '13px 12px 12px 12px' : '18px 16px 16px 16px');
-  const mainCellRadiusStyle = isFestive ? '' : ` border-radius: ${innerRadius}px ${innerRadius}px 0 0;`;
+  const hasBottomSection = Boolean(conditionsRowHtml || isSpotlight);
+  const mainCellRadiusStyle = isFestive
+    ? (hasBottomSection ? '' : ` border-radius: 0 0 ${innerRadius}px ${innerRadius}px;`)
+    : (hasBottomSection
+        ? ` border-radius: ${innerRadius}px ${innerRadius}px 0 0;`
+        : ` border-radius: ${innerRadius}px;`);
   const titleFontSize = isCompactInbox ? '17.5px' : '22px';
   const titleLineHeight = isCompactInbox ? '1.2' : '1.25';
   const titleTrack = isCompactInbox ? '0.2px' : '0.3px';
@@ -3276,7 +3284,7 @@ function rebuildAdventGifsAndRender() {
     };
 
     if (stateAdvent.subtype === 'spotlight') {
-      const auraBytes = generatePerimeterShimmerGif(140, 140, 11, 11, colors, anim);
+      const auraBytes = generatePerimeterShimmerGif(140, 140, 24, 24, colors, anim);
       const divBytes = generateAdventDivider480x2Gif(colors, anim);
       stateAdvent.assets.dayAura = createManagedGifAsset(
         auraBytes,
@@ -3328,7 +3336,7 @@ function rebuildAdventGifsAndRender() {
       stateAdvent.assets.cardBorder = null;
       stateAdvent.assets.sparkle = null;
     } else {
-      const borderBytes = generatePerimeterShimmerGif(200, 200, 6, 8, colors, anim);
+      const borderBytes = generatePerimeterShimmerGif(200, 200, 14, 16, colors, anim);
       const spkBytes = generateAdventSparkle48Gif(colors, anim);
       stateAdvent.assets.cardBorder = createManagedGifAsset(
         borderBytes,
@@ -3346,6 +3354,7 @@ function rebuildAdventGifsAndRender() {
       stateAdvent.assets.divider = null;
       stateAdvent.assets.festiveGarland = null;
       stateAdvent.assets.festiveIcon = null;
+      stateAdvent.assets.festiveBg = null;
     }
 
     updateAdventUiViews(true);
@@ -3571,7 +3580,8 @@ function updateAdventUiViews(rebuildAssetCards = false) {
 
   const durLabel = document.getElementById('advDurationLabel');
   if (durLabel) {
-    durLabel.textContent = getSpeedProfile(stateAdvent.speedKey).fullCycleSec;
+    const prof = getSpeedProfile(stateAdvent.speedKey);
+    durLabel.textContent = stateAdvent.subtype === 'spotlight' ? prof.subCycleSec : prof.fullCycleSec;
   }
 
   const tokens = computeAdventColorTokens();
