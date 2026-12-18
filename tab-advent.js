@@ -1919,7 +1919,7 @@ function generateAdventFestiveIcon36Gif(colors, anim) {
    2. ДАТЫ ЛЕНТЫ КАЛЕНДАРЯ (-2..-1..0..+1..+2 ИЛИ -1..0..+1)
    ========================================================================= */
 
-function buildAdventDaysList() {
+function buildAdventDaysList(isCompactInbox = false) {
   const safeIso = sanitizeIsoDate(stateAdvent.currentDateIso, '2026-12-11');
   const [year, month, day] = safeIso.split('-').map(Number);
   const baseUtcMs = Date.UTC(year, month - 1, day);
@@ -1944,7 +1944,9 @@ function buildAdventDaysList() {
   const rawTodayLabel = stateAdvent.todayLabel.trim() || defaultTodayWord;
   const safeTodayText = escapeHtmlText(rawTodayLabel);
   const todayBadgeHtml = isFestive
-    ? `${festiveMark}&nbsp;${safeTodayText}&nbsp;${festiveMark}`
+    ? (isCompactInbox && rawTodayLabel.length > 6
+        ? `${festiveMark}&nbsp;${safeTodayText}`
+        : `${festiveMark}&nbsp;${safeTodayText}&nbsp;${festiveMark}`)
     : safeTodayText;
 
   return offsets.map(offset => {
@@ -2364,8 +2366,8 @@ function buildDateSnowCapHtml(variant = 'today', topRadiusPx = 10) {
   return `                  <div style="width: 100%; height: 7px; font-size: 0; line-height: 0; background-image: ${sideSnowLayers}; border-radius: ${topRadiusPx}px ${topRadiusPx}px 0 0;">&nbsp;</div>`;
 }
 
-function buildTimelineStripHtml(forPreview, paletteTokens, lockSurface, hasNativeDark) {
-  const days = buildAdventDaysList();
+function buildTimelineStripHtml(forPreview, paletteTokens, lockSurface, hasNativeDark, isCompactInbox = false) {
+  const days = buildAdventDaysList(isCompactInbox);
   const is3Days = stateAdvent.daysWindow === 3;
   const sideWidthPct = is3Days ? 31 : 18;
   const todayWidthPct = is3Days ? 38 : 28;
@@ -2395,27 +2397,54 @@ function buildTimelineStripHtml(forPreview, paletteTokens, lockSurface, hasNativ
   const mutedClsAttr = hasNativeDark ? ' class="gh-adv-muted"' : '';
   const titleClsAttr = hasNativeDark ? ' class="gh-adv-title"' : '';
 
+  const sideOuterPad = isCompactInbox ? '0 2px' : '0 3px';
+  const todayOuterPad = isCompactInbox ? '0 2px' : '0 4px';
+  const sideBoxPad = isCompactInbox ? '5px 1px' : '7px 2px';
+  const sideSnowPad = isCompactInbox ? '1px 1px 5px 1px' : '1px 2px 7px 2px';
+  const sideSubSize = isCompactInbox ? '8px' : '9px';
+  const sideSubTrack = isCompactInbox ? '0.2px' : '0.5px';
+  const sideSubTop = isCompactInbox ? '1px' : '2px';
+  const checkSize = isCompactInbox ? '9px' : '10px';
+  const badgeMb = isCompactInbox ? '2px' : '3px';
+  const futureLabelSize = isCompactInbox ? '7.5px' : '8.5px';
+  const futureLabelTrack = isCompactInbox ? '0.2px' : '0.6px';
+  const todayLabelSize = isCompactInbox ? '8px' : '9px';
+  const todayLabelTrack = isCompactInbox ? '0.3px' : (isFestive ? '0.8px' : '1px');
+  const todaySubSize = isCompactInbox ? '8.5px' : '10px';
+  const todaySubTrack = isCompactInbox ? '0.4px' : '0.8px';
+  const todaySpotlightPad = isCompactInbox ? '6px 3px' : '9px 4px';
+  const todaySnowPad = isCompactInbox ? '2px 3px 7px 3px' : '3px 4px 10px 4px';
+  const todayStdPad = isCompactInbox ? '7px 3px' : '10px 4px';
+  const nowrapCss = isCompactInbox ? ' white-space: nowrap;' : '';
+
   const cellsHtml = days.map(item => {
+    const sideNumSize = item.subText
+      ? (isCompactInbox ? '13px' : '15px')
+      : (isCompactInbox ? '11.5px' : '13px');
+    const todayNumSize = item.subText
+      ? (isCompactInbox ? '17px' : '21px')
+      : (isCompactInbox ? '14.5px' : '17px');
+
     const subLinePast = item.subText
-      ? `\n                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.15; color: ${paletteTokens.pastSubHex}; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px;">${item.subText}</div>`
+      ? `\n                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${sideSubSize}; line-height: 1.15; color: ${paletteTokens.pastSubHex}; font-weight: 700; text-transform: uppercase; letter-spacing: ${sideSubTrack}; margin-top: ${sideSubTop};${nowrapCss}">${item.subText}</div>`
       : '';
     const subLineToday = item.subText
-      ? `\n                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1.15; color: ${paletteTokens.textAccentHex}; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; margin-top: 2px;">${item.subText}</div>`
+      ? `\n                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${todaySubSize}; line-height: 1.15; color: ${paletteTokens.textAccentHex}; font-weight: 700; text-transform: uppercase; letter-spacing: ${todaySubTrack}; margin-top: ${sideSubTop};${nowrapCss}">${item.subText}</div>`
       : '';
     const subLineFuture = item.subText
-      ? `\n                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.15; color: ${paletteTokens.futureSubHex}; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px;">${item.subText}</div>`
+      ? `\n                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${sideSubSize}; line-height: 1.15; color: ${paletteTokens.futureSubHex}; font-weight: 600; text-transform: uppercase; letter-spacing: ${sideSubTrack}; margin-top: ${sideSubTop};${nowrapCss}">${item.subText}</div>`
       : '';
 
     if (item.statusKind === 'past') {
       if (hasDateSnow) {
-        return `          <td width="${sideWidthPct}%" valign="middle" style="width: ${sideWidthPct}%; padding: 0 3px; vertical-align: middle;">
+        return `          <td width="${sideWidthPct}%" valign="middle" style="width: ${sideWidthPct}%; padding: ${sideOuterPad}; vertical-align: middle;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate !important; border-spacing: 0;">
               <tr>
                 <td${pastClsAttr} align="center" bgcolor="${paletteTokens.pastBgHex}" style="padding: 0; ${pastBgCss} border: 1px solid ${pastBorderColor}; border-radius: 10px; overflow: hidden;">
 ${buildDateSnowCapHtml('past', 9)}
-                  <div style="padding: 1px 2px 7px 2px;">
-                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1; color: ${paletteTokens.pastCheckHex}; font-weight: 700; margin-bottom: 3px;">&#10003;</div>
-                    <div${mutedClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '15px' : '13px'}; line-height: 1.15; color: ${paletteTokens.pastNumHex}; font-weight: 700;">${item.mainText}</div>${subLinePast}
+                  <div style="padding: ${sideSnowPad};">
+                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${checkSize}; line-height: 1; color: ${paletteTokens.pastCheckHex}; font-weight: 700; margin-bottom: ${badgeMb};">&#10003;</div>
+                    <div${mutedClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: ${sideNumSize}; line-height: 1.15; color: ${paletteTokens.pastNumHex}; font-weight: 700;${nowrapCss}">${item.mainText}</div>${subLinePast}
                   </div>
                 </td>
               </tr>
@@ -2423,12 +2452,12 @@ ${buildDateSnowCapHtml('past', 9)}
           </td>`;
       }
 
-      return `          <td width="${sideWidthPct}%" valign="middle" style="width: ${sideWidthPct}%; padding: 0 3px; vertical-align: middle;">
+      return `          <td width="${sideWidthPct}%" valign="middle" style="width: ${sideWidthPct}%; padding: ${sideOuterPad}; vertical-align: middle;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate !important; border-spacing: 0;">
               <tr>
-                <td${pastClsAttr} align="center" bgcolor="${paletteTokens.pastBgHex}" style="padding: 7px 2px; ${pastBgCss} border: 1px solid ${pastBorderColor}; border-radius: 10px;">
-                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1; color: ${paletteTokens.pastCheckHex}; font-weight: 700; margin-bottom: 3px;">&#10003;</div>
-                  <div${mutedClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '15px' : '13px'}; line-height: 1.15; color: ${paletteTokens.pastNumHex}; font-weight: 700;">${item.mainText}</div>${subLinePast}
+                <td${pastClsAttr} align="center" bgcolor="${paletteTokens.pastBgHex}" style="padding: ${sideBoxPad}; ${pastBgCss} border: 1px solid ${pastBorderColor}; border-radius: 10px;">
+                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${checkSize}; line-height: 1; color: ${paletteTokens.pastCheckHex}; font-weight: 700; margin-bottom: ${badgeMb};">&#10003;</div>
+                  <div${mutedClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: ${sideNumSize}; line-height: 1.15; color: ${paletteTokens.pastNumHex}; font-weight: 700;${nowrapCss}">${item.mainText}</div>${subLinePast}
                 </td>
               </tr>
             </table>
@@ -2437,13 +2466,13 @@ ${buildDateSnowCapHtml('past', 9)}
 
     if (item.statusKind === 'today') {
       if (isSpotlight) {
-        return `          <td width="${todayWidthPct}%" valign="middle" style="width: ${todayWidthPct}%; padding: 0 4px; vertical-align: middle;">
+        return `          <td width="${todayWidthPct}%" valign="middle" style="width: ${todayWidthPct}%; padding: ${todayOuterPad}; vertical-align: middle;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate !important; border-spacing: 0;">
               <tr>
                 <td align="center" bgcolor="${paletteTokens.accentHex}" background="${dayAuraUrl}" style="padding: ${pad}px; border-radius: 12px; background-color: ${paletteTokens.accentHex}; background-image: url('${dayAuraUrl}'); background-size: 100% 100%; background-position: center; background-repeat: no-repeat; box-shadow: 0 0 18px ${paletteTokens.glowShadowStrong};">
-                  <div${todayClsAttr} style="${todayBgCss} border-radius: ${todayInnerRadius}px; padding: 9px 4px;">
-                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.1; color: ${paletteTokens.textAccentHex}; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 3px;">${item.todayBadgeText}</div>
-                    <div${titleClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '21px' : '17px'}; line-height: 1.1; color: ${paletteTokens.titleHex}; font-weight: 900;">${item.mainText}</div>${subLineToday}
+                  <div${todayClsAttr} style="${todayBgCss} border-radius: ${todayInnerRadius}px; padding: ${todaySpotlightPad};">
+                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${todayLabelSize}; line-height: 1.1; color: ${paletteTokens.textAccentHex}; font-weight: 800; text-transform: uppercase; letter-spacing: ${todayLabelTrack}; margin-bottom: ${badgeMb};${nowrapCss}">${item.todayBadgeText}</div>
+                    <div${titleClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: ${todayNumSize}; line-height: 1.1; color: ${paletteTokens.titleHex}; font-weight: 900;${nowrapCss}">${item.mainText}</div>${subLineToday}
                   </div>
                 </td>
               </tr>
@@ -2452,14 +2481,14 @@ ${buildDateSnowCapHtml('past', 9)}
       }
 
       if (isFestive && hasDateSnow) {
-        return `          <td width="${todayWidthPct}%" valign="middle" style="width: ${todayWidthPct}%; padding: 0 4px; vertical-align: middle;">
+        return `          <td width="${todayWidthPct}%" valign="middle" style="width: ${todayWidthPct}%; padding: ${todayOuterPad}; vertical-align: middle;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate !important; border-spacing: 0;">
               <tr>
                 <td${todayClsAttr} align="center" bgcolor="${paletteTokens.todayBgHex}" style="padding: 0; ${todayBgCss} border: 1.5px solid ${paletteTokens.accentHex}; border-radius: 12px; box-shadow: 0 0 16px ${paletteTokens.glowShadow}; overflow: hidden;">
 ${buildDateSnowCapHtml('today', 10)}
-                  <div style="padding: 3px 4px 10px 4px;">
-                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.1; color: ${paletteTokens.textAccentHex}; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 3px;">${item.todayBadgeText}</div>
-                    <div${titleClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '21px' : '17px'}; line-height: 1.1; color: ${paletteTokens.titleHex}; font-weight: 900;">${item.mainText}</div>${subLineToday}
+                  <div style="padding: ${todaySnowPad};">
+                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${todayLabelSize}; line-height: 1.1; color: ${paletteTokens.textAccentHex}; font-weight: 800; text-transform: uppercase; letter-spacing: ${todayLabelTrack}; margin-bottom: ${badgeMb};${nowrapCss}">${item.todayBadgeText}</div>
+                    <div${titleClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: ${todayNumSize}; line-height: 1.1; color: ${paletteTokens.titleHex}; font-weight: 900;${nowrapCss}">${item.mainText}</div>${subLineToday}
                   </div>
                 </td>
               </tr>
@@ -2467,12 +2496,12 @@ ${buildDateSnowCapHtml('today', 10)}
           </td>`;
       }
 
-      return `          <td width="${todayWidthPct}%" valign="middle" style="width: ${todayWidthPct}%; padding: 0 4px; vertical-align: middle;">
+      return `          <td width="${todayWidthPct}%" valign="middle" style="width: ${todayWidthPct}%; padding: ${todayOuterPad}; vertical-align: middle;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate !important; border-spacing: 0;">
               <tr>
-                <td${todayClsAttr} align="center" bgcolor="${paletteTokens.todayBgHex}" style="padding: 10px 4px; ${todayBgCss} border: ${isFestive ? '1.5px' : '2px'} solid ${paletteTokens.accentHex}; border-radius: 12px; box-shadow: 0 0 16px ${paletteTokens.glowShadow};">
-                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: 9px; line-height: 1.1; color: ${paletteTokens.textAccentHex}; font-weight: 800; text-transform: uppercase; letter-spacing: ${isFestive ? '0.8px' : '1px'}; margin-bottom: 3px;">${item.todayBadgeText}</div>
-                  <div${titleClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '21px' : '17px'}; line-height: 1.1; color: ${paletteTokens.titleHex}; font-weight: 900;">${item.mainText}</div>${subLineToday}
+                <td${todayClsAttr} align="center" bgcolor="${paletteTokens.todayBgHex}" style="padding: ${todayStdPad}; ${todayBgCss} border: ${isFestive ? '1.5px' : '2px'} solid ${paletteTokens.accentHex}; border-radius: 12px; box-shadow: 0 0 16px ${paletteTokens.glowShadow};">
+                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${todayLabelSize}; line-height: 1.1; color: ${paletteTokens.textAccentHex}; font-weight: 800; text-transform: uppercase; letter-spacing: ${todayLabelTrack}; margin-bottom: ${badgeMb};${nowrapCss}">${item.todayBadgeText}</div>
+                  <div${titleClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: ${todayNumSize}; line-height: 1.1; color: ${paletteTokens.titleHex}; font-weight: 900;${nowrapCss}">${item.mainText}</div>${subLineToday}
                 </td>
               </tr>
             </table>
@@ -2480,14 +2509,14 @@ ${buildDateSnowCapHtml('today', 10)}
     }
 
     if (hasDateSnow) {
-      return `          <td width="${sideWidthPct}%" valign="middle" style="width: ${sideWidthPct}%; padding: 0 3px; vertical-align: middle;">
+      return `          <td width="${sideWidthPct}%" valign="middle" style="width: ${sideWidthPct}%; padding: ${sideOuterPad}; vertical-align: middle;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate !important; border-spacing: 0;">
               <tr>
                 <td${futureClsAttr} align="center" bgcolor="${paletteTokens.futureBgHex}" style="padding: 0; ${futureBgCss} border: 1px dashed ${futureBorderColor}; border-radius: 10px; overflow: hidden;">
 ${buildDateSnowCapHtml('future', 9)}
-                  <div style="padding: 1px 2px 7px 2px;">
-                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: 8.5px; line-height: 1.15; color: ${futureBadgeColor}; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 3px;">${item.futureBadgeHtml}</div>
-                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '15px' : '13px'}; line-height: 1.15; color: ${paletteTokens.futureNumHex}; font-weight: 600;">${item.mainText}</div>${subLineFuture}
+                  <div style="padding: ${sideSnowPad};">
+                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${futureLabelSize}; line-height: 1.15; color: ${futureBadgeColor}; font-weight: 700; text-transform: uppercase; letter-spacing: ${futureLabelTrack}; margin-bottom: ${badgeMb};${nowrapCss}">${item.futureBadgeHtml}</div>
+                    <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${sideNumSize}; line-height: 1.15; color: ${paletteTokens.futureNumHex}; font-weight: 600;${nowrapCss}">${item.mainText}</div>${subLineFuture}
                   </div>
                 </td>
               </tr>
@@ -2495,12 +2524,12 @@ ${buildDateSnowCapHtml('future', 9)}
           </td>`;
     }
 
-    return `          <td width="${sideWidthPct}%" valign="middle" style="width: ${sideWidthPct}%; padding: 0 3px; vertical-align: middle;">
+    return `          <td width="${sideWidthPct}%" valign="middle" style="width: ${sideWidthPct}%; padding: ${sideOuterPad}; vertical-align: middle;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate !important; border-spacing: 0;">
               <tr>
-                <td${futureClsAttr} align="center" bgcolor="${paletteTokens.futureBgHex}" style="padding: 7px 2px; ${futureBgCss} border: 1px dashed ${futureBorderColor}; border-radius: 10px;">
-                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: 8.5px; line-height: 1.15; color: ${futureBadgeColor}; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 3px;">${item.futureBadgeHtml}</div>
-                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${item.subText ? '15px' : '13px'}; line-height: 1.15; color: ${paletteTokens.futureNumHex}; font-weight: 600;">${item.mainText}</div>${subLineFuture}
+                <td${futureClsAttr} align="center" bgcolor="${paletteTokens.futureBgHex}" style="padding: ${sideBoxPad}; ${futureBgCss} border: 1px dashed ${futureBorderColor}; border-radius: 10px;">
+                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${futureLabelSize}; line-height: 1.15; color: ${futureBadgeColor}; font-weight: 700; text-transform: uppercase; letter-spacing: ${futureLabelTrack}; margin-bottom: ${badgeMb};${nowrapCss}">${item.futureBadgeHtml}</div>
+                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${sideNumSize}; line-height: 1.15; color: ${paletteTokens.futureNumHex}; font-weight: 600;${nowrapCss}">${item.mainText}</div>${subLineFuture}
                 </td>
               </tr>
             </table>
@@ -2514,7 +2543,7 @@ ${cellsHtml}
       </table>`;
 }
 
-function buildOfferConditionsHtml(paletteTokens, bottomRadiusPx, lockSurface, hasNativeDark) {
+function buildOfferConditionsHtml(paletteTokens, bottomRadiusPx, lockSurface, hasNativeDark, isCompactInbox = false) {
   const rawTerms = [
     { label: stateAdvent.term1Label.trim(), value: stateAdvent.term1Value.trim() },
     { label: stateAdvent.term2Label.trim(), value: stateAdvent.term2Value.trim() },
@@ -2528,6 +2557,11 @@ function buildOfferConditionsHtml(paletteTokens, bottomRadiusPx, lockSurface, ha
   }
 
   const mutedClsAttr = hasNativeDark ? ' class="gh-adv-muted"' : '';
+  const termCellPad = isCompactInbox ? '8px 4px' : '12px 6px';
+  const termLabelSize = isCompactInbox ? '9px' : '10px';
+  const termLabelTrack = isCompactInbox ? '0.3px' : '0.6px';
+  const termLabelMb = isCompactInbox ? '2px' : '4px';
+  const termValSize = isCompactInbox ? '13px' : '15px';
 
   let gridHtml = '';
   if (rawTerms.length > 0) {
@@ -2538,9 +2572,9 @@ function buildOfferConditionsHtml(paletteTokens, bottomRadiusPx, lockSurface, ha
       const bdrCls = (hasNativeDark && hasRightBdr) ? ' class="gh-adv-bdr"' : '';
       const safeLbl = escapeHtmlText(t.label || 'Term');
       const safeVal = escapeHtmlText(t.value);
-      return `                <td${bdrCls} align="center" width="${colPct}%" style="width: ${colPct}%; padding: 12px 6px;${borderRight}">
-                  <div${mutedClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1.2; color: ${paletteTokens.mutedHex}; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px;">${safeLbl}</div>
-                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: 15px; line-height: 1.2; color: ${paletteTokens.highlightHex}; font-weight: 800;">${safeVal}</div>
+      return `                <td${bdrCls} align="center" width="${colPct}%" style="width: ${colPct}%; padding: ${termCellPad};${borderRight}">
+                  <div${mutedClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: ${termLabelSize}; line-height: 1.2; color: ${paletteTokens.mutedHex}; text-transform: uppercase; letter-spacing: ${termLabelTrack}; margin-bottom: ${termLabelMb};">${safeLbl}</div>
+                  <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${termValSize}; line-height: 1.2; color: ${paletteTokens.highlightHex}; font-weight: 800;">${safeVal}</div>
                 </td>`;
     }).join('\n');
 
@@ -2555,8 +2589,11 @@ ${cols}
   const noteClsAttr = hasNativeDark
     ? (rawTerms.length > 0 ? ' class="gh-adv-muted gh-adv-bdr"' : ' class="gh-adv-muted"')
     : '';
+  const notePad = isCompactInbox ? '7px 12px 9px 12px' : '9px 16px 12px 16px';
+  const noteFontSize = isCompactInbox ? '10.5px' : '11.5px';
+  const noteLineHeight = isCompactInbox ? '1.35' : '1.45';
   const noteRowHtml = safeNote
-    ? `            <div${noteClsAttr} style="padding: 9px 16px 12px 16px;${noteTopBorder} font-family:'Roboto',Arial,sans-serif; font-size: 11.5px; line-height: 1.45; color: ${paletteTokens.mutedHex}; text-align: center;">
+    ? `            <div${noteClsAttr} style="padding: ${notePad};${noteTopBorder} font-family:'Roboto',Arial,sans-serif; font-size: ${noteFontSize}; line-height: ${noteLineHeight}; color: ${paletteTokens.mutedHex}; text-align: center;">
               ${safeNote}
             </div>`
     : '';
@@ -2576,7 +2613,8 @@ function buildAdventEmailHtml(forPreview = false) {
   const usePreviewDark = forPreview && stateAdvent.previewTheme === 'dark';
   const paletteTokens = usePreviewDark ? tokens.previewDark : tokens.base;
   const lockSurface = forPreview ? false : tokens.lockSurface;
-  const isInboxExport = !forPreview && stateAdvent.channelMode === 'inbox';
+  const isCompactInbox = stateAdvent.channelMode === 'inbox';
+  const isInboxExport = !forPreview && isCompactInbox;
   const hasNativeDark = !forPreview && !isInboxExport && Boolean(tokens.nativeDark);
 
   const {
@@ -2617,7 +2655,7 @@ function buildAdventEmailHtml(forPreview = false) {
   const festiveMeta = isFestive ? getFestiveGarlandMeta(stateAdvent.festiveDecor) : null;
   const festiveMark = stateAdvent.festiveSnow === 'on' ? '&#10053;' : '&#10022;';
 
-  const timelineHtml = buildTimelineStripHtml(forPreview, paletteTokens, lockSurface, hasNativeDark);
+  const timelineHtml = buildTimelineStripHtml(forPreview, paletteTokens, lockSurface, hasNativeDark, isCompactInbox);
 
   const safeBadge = escapeHtmlText(stateAdvent.offerBadge.trim());
   const safeTitle = escapeHtmlText(stateAdvent.offerTitle.trim() || 'DAILY MYSTERY GIFT');
@@ -2633,70 +2671,92 @@ function buildAdventEmailHtml(forPreview = false) {
       ? (stateAdvent.assets.festiveIcon ? stateAdvent.assets.festiveIcon.dataUrl : '')
       : (stateAdvent.cdnUrls.festiveIcon.trim() || 'URL_GIF_ADVENT_FESTIVE_ICON_36x36');
     const festiveIconAlt = getFestiveIconAlt(stateAdvent.festiveIcon);
+    const fIconPx = isCompactInbox ? 15 : 18;
+    const fBadgeMb = isCompactInbox ? '6px' : '8px';
+    const fIconPad = isCompactInbox ? '3px 5px 3px 8px' : '4px 6px 4px 10px';
+    const fTextPad = isCompactInbox ? '3px 10px 3px 0' : '4px 12px 4px 0';
+    const fTextSize = isCompactInbox ? '9.5px' : '10.5px';
+    const fTextTrack = isCompactInbox ? '1px' : '1.5px';
 
     if (safeBadge) {
-      badgeBlockHtml = `              <table${fBadgeClsAttr} role="presentation" cellpadding="0" cellspacing="0" border="0" bgcolor="${paletteTokens.festiveBadgeBg}" style="margin: 0 auto 8px auto; border-collapse: separate !important; border-spacing: 0; ${fBadgeBgCss} border: 1px solid ${paletteTokens.festiveBadgeBorder}; border-radius: 999px;">
+      badgeBlockHtml = `              <table${fBadgeClsAttr} role="presentation" cellpadding="0" cellspacing="0" border="0" bgcolor="${paletteTokens.festiveBadgeBg}" style="margin: 0 auto ${fBadgeMb} auto; border-collapse: separate !important; border-spacing: 0; ${fBadgeBgCss} border: 1px solid ${paletteTokens.festiveBadgeBorder}; border-radius: 999px;">
                 <tr>
-                  <td valign="middle" style="padding: 4px 6px 4px 10px; font-size: 0; line-height: 0;">
-                    <img src="${festiveIconUrl}" width="18" height="18" alt="${festiveIconAlt}" style="display: block; width: 18px; min-width: 18px; max-width: 18px; height: 18px; border: 0;" />
+                  <td valign="middle" style="padding: ${fIconPad}; font-size: 0; line-height: 0;">
+                    <img src="${festiveIconUrl}" width="${fIconPx}" height="${fIconPx}" alt="${festiveIconAlt}" style="display: block; width: ${fIconPx}px; min-width: ${fIconPx}px; max-width: ${fIconPx}px; height: ${fIconPx}px; border: 0;" />
                   </td>
-                  <td valign="middle" style="padding: 4px 12px 4px 0; font-family:'Roboto',Arial,sans-serif; font-size: 10.5px; line-height: 1.2; color: ${highlightHex}; font-weight: 800; text-transform: uppercase; letter-spacing: 1.5px;">
+                  <td valign="middle" style="padding: ${fTextPad}; font-family:'Roboto',Arial,sans-serif; font-size: ${fTextSize}; line-height: 1.2; color: ${highlightHex}; font-weight: 800; text-transform: uppercase; letter-spacing: ${fTextTrack};">
                     ${safeBadge}
                   </td>
                 </tr>
               </table>\n`;
     } else {
-      badgeBlockHtml = `              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto 6px auto; border-collapse: separate !important; border-spacing: 0;">
+      badgeBlockHtml = `              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto ${isCompactInbox ? '4px' : '6px'} auto; border-collapse: separate !important; border-spacing: 0;">
                 <tr>
                   <td align="center" valign="middle" style="font-size: 0; line-height: 0;">
-                    <img src="${festiveIconUrl}" width="18" height="18" alt="${festiveIconAlt}" style="display: block; width: 18px; min-width: 18px; max-width: 18px; height: 18px; border: 0;" />
+                    <img src="${festiveIconUrl}" width="${fIconPx}" height="${fIconPx}" alt="${festiveIconAlt}" style="display: block; width: ${fIconPx}px; min-width: ${fIconPx}px; max-width: ${fIconPx}px; height: ${fIconPx}px; border: 0;" />
                   </td>
                 </tr>
               </table>\n`;
     }
   } else if (safeBadge) {
+    const stdBadgeSize = isCompactInbox ? '9.5px' : '11px';
+    const stdBadgeTrack = isCompactInbox ? '1.1px' : '1.6px';
+    const stdBadgeMb = isCompactInbox ? '4px' : '6px';
+
     if (isShowcase) {
       const spkUrl = forPreview
         ? (stateAdvent.assets.sparkle ? stateAdvent.assets.sparkle.dataUrl : '')
         : (stateAdvent.cdnUrls.sparkle.trim() || 'URL_GIF_ADVENT_SPARKLE_36x36');
+      const spkPx = isCompactInbox ? 14 : 16;
 
-      badgeBlockHtml = `              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto 6px auto; border-collapse: separate !important; border-spacing: 0;">
+      badgeBlockHtml = `              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto ${stdBadgeMb} auto; border-collapse: separate !important; border-spacing: 0;">
                 <tr>
                   <td valign="middle" style="padding-right: 5px; font-size: 0; line-height: 0;">
-                    <img src="${spkUrl}" width="16" height="16" alt="✨" style="display: block; width: 16px; min-width: 16px; max-width: 16px; height: 16px; border: 0;" />
+                    <img src="${spkUrl}" width="${spkPx}" height="${spkPx}" alt="✨" style="display: block; width: ${spkPx}px; min-width: ${spkPx}px; max-width: ${spkPx}px; height: ${spkPx}px; border: 0;" />
                   </td>
-                  <td valign="middle" style="font-family:'Roboto',Arial,sans-serif; font-size: 11px; line-height: 1.2; color: ${highlightHex}; font-weight: 800; text-transform: uppercase; letter-spacing: 1.6px;">
+                  <td valign="middle" style="font-family:'Roboto',Arial,sans-serif; font-size: ${stdBadgeSize}; line-height: 1.2; color: ${highlightHex}; font-weight: 800; text-transform: uppercase; letter-spacing: ${stdBadgeTrack};">
                     ${safeBadge}
                   </td>
                 </tr>
               </table>\n`;
     } else {
-      badgeBlockHtml = `              <div style="font-family:'Roboto',Arial,sans-serif; font-size: 11px; line-height: 1.2; color: ${highlightHex}; font-weight: 800; text-transform: uppercase; letter-spacing: 1.6px; margin-bottom: 6px;">${safeBadge}</div>\n`;
+      badgeBlockHtml = `              <div style="font-family:'Roboto',Arial,sans-serif; font-size: ${stdBadgeSize}; line-height: 1.2; color: ${highlightHex}; font-weight: 800; text-transform: uppercase; letter-spacing: ${stdBadgeTrack}; margin-bottom: ${stdBadgeMb};">${safeBadge}</div>\n`;
     }
   }
 
+  const subFontSize = isCompactInbox ? '12px' : '13.5px';
+  const subLineHeight = isCompactInbox ? '1.38' : '1.45';
+  const subMarginTop = isCompactInbox ? '4px' : '6px';
   const subtitleBlockHtml = safeSubtitle
-    ? `\n              <div${copyClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: 13.5px; line-height: 1.45; color: ${subtitleHex}; margin-top: 6px;">${safeSubtitle}</div>`
+    ? `\n              <div${copyClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: ${subFontSize}; line-height: ${subLineHeight}; color: ${subtitleHex}; margin-top: ${subMarginTop};">${safeSubtitle}</div>`
     : '';
 
   const promoPrefixHtml = isFestive
     ? `<span style="color: ${paletteTokens.frostAccentHex}; margin-right: 4px;">${festiveMark}</span>`
     : '';
 
+  const pillMarginTop = isCompactInbox ? '9px' : '12px';
+  const pillLblPad = isCompactInbox ? '4px 6px 4px 10px' : '6px 8px 6px 14px';
+  const pillLblSize = isCompactInbox ? '9px' : '10px';
+  const pillLblTrack = isCompactInbox ? '0.6px' : '0.8px';
+  const pillCodePad = isCompactInbox ? '4px 11px 4px 0' : '6px 14px 6px 0';
+  const pillCodeSize = isCompactInbox ? '14px' : '17px';
+  const pillCodeTrack = isCompactInbox ? '1px' : '1.4px';
+
   const promoBlockHtml = safePromo
-    ? `\n              <table${pillClsAttr} role="presentation" cellpadding="0" cellspacing="0" border="0" bgcolor="${paletteTokens.promoPillBg}" style="margin: 12px auto 0 auto; border-collapse: separate !important; border-spacing: 0; ${pillBgCss} border: 1px dashed ${paletteTokens.promoPillBorder}; border-radius: 8px;">
+    ? `\n              <table${pillClsAttr} role="presentation" cellpadding="0" cellspacing="0" border="0" bgcolor="${paletteTokens.promoPillBg}" style="margin: ${pillMarginTop} auto 0 auto; border-collapse: separate !important; border-spacing: 0; ${pillBgCss} border: 1px dashed ${paletteTokens.promoPillBorder}; border-radius: 8px;">
                 <tr>
-                  <td${mutedClsAttr} valign="middle" style="padding: 6px 8px 6px 14px; font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1.1; color: ${mutedHex}; text-transform: uppercase; letter-spacing: 0.8px;">
+                  <td${mutedClsAttr} valign="middle" style="padding: ${pillLblPad}; font-family:'Roboto',Arial,sans-serif; font-size: ${pillLblSize}; line-height: 1.1; color: ${mutedHex}; text-transform: uppercase; letter-spacing: ${pillLblTrack};">
                     ${promoPrefixHtml}Code:
                   </td>
-                  <td valign="middle" style="padding: 6px 14px 6px 0; font-family:'Roboto',Arial,sans-serif; font-size: 17px; line-height: 1.1; color: ${highlightHex}; font-weight: 800; letter-spacing: 1.4px;">
+                  <td valign="middle" style="padding: ${pillCodePad}; font-family:'Roboto',Arial,sans-serif; font-size: ${pillCodeSize}; line-height: 1.1; color: ${highlightHex}; font-weight: 800; letter-spacing: ${pillCodeTrack};">
                     ${safePromo}
                   </td>
                 </tr>
               </table>`
     : '';
 
-  const conditionsRowHtml = buildOfferConditionsHtml(paletteTokens, innerRadius, lockSurface, hasNativeDark);
+  const conditionsRowHtml = buildOfferConditionsHtml(paletteTokens, innerRadius, lockSurface, hasNativeDark, isCompactInbox);
 
   let dividerBetweenOfferAndTerms = '';
   if (isSpotlight) {
@@ -2710,13 +2770,13 @@ function buildAdventEmailHtml(forPreview = false) {
           </tr>`;
   } else if (isFestive && conditionsRowHtml) {
     dividerBetweenOfferAndTerms = `          <tr>
-            <td align="center" style="padding: 0 18px 2px 18px;">
+            <td align="center" style="padding: 0 ${isCompactInbox ? '12px' : '18px'} 2px ${isCompactInbox ? '12px' : '18px'};">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate !important; border-spacing: 0;">
                 <tr>
                   <td width="46%" valign="middle" style="font-size: 0; line-height: 0;">
                     <div${fRuleClsAttr} style="height: 1px; ${fRuleBgCss} font-size: 0; line-height: 0;">&nbsp;</div>
                   </td>
-                  <td width="8%" align="center" valign="middle" style="padding: 0 6px; font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 1; color: ${paletteTokens.frostAccentHex};">
+                  <td width="8%" align="center" valign="middle" style="padding: 0 6px; font-family:'Roboto',Arial,sans-serif; font-size: ${isCompactInbox ? '9px' : '10px'}; line-height: 1; color: ${paletteTokens.frostAccentHex};">
                     ${festiveMark}
                   </td>
                   <td width="46%" valign="middle" style="font-size: 0; line-height: 0;">
@@ -2732,7 +2792,6 @@ function buildAdventEmailHtml(forPreview = false) {
           </tr>`;
   }
 
-  // Прозрачная праздничная шапка Retina 2x: лежит прямо на единой подложке карточки (инвертируется без шва)
   let festiveTopGarlandRowHtml = '';
   if (isFestive && festiveMeta) {
     const garlandCssH = festiveMeta.cssHeight;
@@ -2748,14 +2807,19 @@ function buildAdventEmailHtml(forPreview = false) {
   }
 
   const mainCellPad = (isFestive && festiveMeta)
-    ? `${festiveMeta.mainTopPad}px 16px 15px 16px`
-    : '18px 16px 16px 16px';
+    ? (isCompactInbox
+        ? `${Math.max(2, festiveMeta.mainTopPad - 2)}px 12px 11px 12px`
+        : `${festiveMeta.mainTopPad}px 16px 15px 16px`)
+    : (isCompactInbox ? '13px 12px 12px 12px' : '18px 16px 16px 16px');
   const mainCellRadiusStyle = isFestive ? '' : ` border-radius: ${innerRadius}px ${innerRadius}px 0 0;`;
+  const titleFontSize = isCompactInbox ? '17.5px' : '22px';
+  const titleLineHeight = isCompactInbox ? '1.2' : '1.25';
+  const titleTrack = isCompactInbox ? '0.2px' : '0.3px';
 
   const offerInnerTable = `        <table${surfClsAttr} role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${bgHex}" style="width: 100%; border-collapse: separate !important; border-spacing: 0; ${bgCss}">
 ${festiveTopGarlandRowHtml}          <tr>
             <td align="center" style="padding: ${mainCellPad};${mainCellRadiusStyle}">
-${badgeBlockHtml}              <div${titleClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: 22px; line-height: 1.25; color: ${titleHex}; font-weight: 900; letter-spacing: 0.3px;">${safeTitle}</div>${subtitleBlockHtml}${promoBlockHtml}
+${badgeBlockHtml}              <div${titleClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: ${titleFontSize}; line-height: ${titleLineHeight}; color: ${titleHex}; font-weight: 900; letter-spacing: ${titleTrack};">${safeTitle}</div>${subtitleBlockHtml}${promoBlockHtml}
             </td>
           </tr>
 ${dividerBetweenOfferAndTerms}${conditionsRowHtml ? '\n' + conditionsRowHtml : ''}
@@ -2781,9 +2845,10 @@ ${offerInnerTable}
     </td>`;
   }
 
+  const connBarH = isCompactInbox ? 6 : 10;
   const connectorRowHtml = isFestive
     ? `  <tr>
-    <td align="center" style="padding: 2px 0 3px 0; font-family:'Roboto',Arial,sans-serif; font-size: 10px; line-height: 12px; color: ${textAccentHex}; letter-spacing: 3px;">
+    <td align="center" style="padding: ${isCompactInbox ? '1px 0 2px 0' : '2px 0 3px 0'}; font-family:'Roboto',Arial,sans-serif; font-size: ${isCompactInbox ? '9px' : '10px'}; line-height: ${isCompactInbox ? '10px' : '12px'}; color: ${textAccentHex}; letter-spacing: 3px;">
       <span style="color: ${paletteTokens.frostAccentHex}; font-size: 8px;">&#8226;</span>${festiveMark}<span style="color: ${paletteTokens.frostAccentHex}; font-size: 8px;">&#8226;</span>
     </td>
   </tr>`
@@ -2791,7 +2856,7 @@ ${offerInnerTable}
     <td align="center" style="padding: 0; font-size: 0; line-height: 0;">
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto; border-collapse: separate !important; border-spacing: 0;">
         <tr>
-          <td width="2" height="10" bgcolor="${accentHex}" style="width: 2px; height: 10px; ${surfaceBgStyle(accentHex, lockSurface)} font-size: 0; line-height: 0;">&nbsp;</td>
+          <td width="2" height="${connBarH}" bgcolor="${accentHex}" style="width: 2px; height: ${connBarH}px; ${surfaceBgStyle(accentHex, lockSurface)} font-size: 0; line-height: 0;">&nbsp;</td>
         </tr>
       </table>
     </td>
@@ -3576,8 +3641,7 @@ function bindAdventEvents() {
     btn.addEventListener('click', () => {
       stateAdvent.channelMode = sanitizeEnum(btn.getAttribute('data-adv-channel'), VALID_CHANNELS, 'email');
       syncAdventControlsFromState();
-      updateAdventCodeOutput();
-      saveAdventState();
+      updateAdventUiViews(false);
     });
   });
 

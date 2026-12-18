@@ -33,6 +33,11 @@ export const SUBTYPE_TITLES = {
     spotlight: 'Сияние даты',
     showcase: 'Витрина оффера',
     festive: 'Festive'
+  },
+  ornament: {
+    snowfall: 'Снежная вуаль',
+    bokeh: 'Звёздное боке',
+    garland: 'Хвойный кант'
   }
 };
 
@@ -81,6 +86,12 @@ function createEmptyCdnSlot() {
       sparkle: '',
       festiveGarland: '',
       festiveIcon: ''
+    },
+    ornament: {
+      toy: '',
+      bgSnowfall: '',
+      bgBokeh: '',
+      bgGarland: ''
     }
   };
 }
@@ -788,6 +799,30 @@ export const ADVENT_PRESETS = buildModulePresets((key, t) => ({
   nativeDarkOverride: t.nativeDarkOverride ? { ...t.nativeDarkOverride } : null,
   darkTheme: { ...t.darkTheme },
   cdnUrls: PRESET_CDN_URLS[key].advent
+}));
+
+export const ORNAMENT_PRESETS = buildModulePresets((key, t) => ({
+  key,
+  name: t.name,
+  isSpecial: Boolean(t.isSpecial),
+  preserveSurface: Boolean(t.preserveSurface),
+  lockDarkSurface: Boolean(t.lockDarkSurface),
+  dotColor: t.dotColor,
+  accentColor: t.accentColor,
+  shimmerColor: t.shimmerColor,
+  borderDarkColor: t.borderDarkColor,
+  cardBgColor: t.cardBgColor,
+  titleColor: t.mainTextColor,
+  highlightColor: t.promoColor,
+  previewEmailBg: t.previewEmailBg,
+  subBgColor: t.subBgColor,
+  pillBgColor: t.pillBgColor,
+  dividerColor: t.dividerColor,
+  mutedTextColor: t.mutedTextColor,
+  subtitleColor: t.subtitleColor,
+  nativeDarkOverride: t.nativeDarkOverride ? { ...t.nativeDarkOverride } : null,
+  darkTheme: { ...t.darkTheme },
+  cdnUrls: PRESET_CDN_URLS[key].ornament
 }));
 
 /* =========================================================================

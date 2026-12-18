@@ -294,6 +294,43 @@
             </button>
           </div>
         </div>
+
+        <!-- Group 4: Holiday Ornament Offer -->
+        <div>
+          <div class="px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#555869]">
+            Ёлочный оффер
+          </div>
+          <div class="space-y-0.5">
+            <button type="button" data-nav-module="ornament" data-nav-sub="snowfall" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="2" x2="12" y2="6"></line>
+                <rect x="9.5" y="6" width="5" height="2.5" rx="1"></rect>
+                <circle cx="12" cy="15" r="6.5"></circle>
+              </svg>
+              <span>Снежная вуаль</span>
+            </button>
+
+            <button type="button" data-nav-module="ornament" data-nav-sub="bokeh" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"></path>
+                <circle cx="18.5" cy="17.5" r="2.2"></circle>
+                <circle cx="6" cy="18" r="1.5"></circle>
+              </svg>
+              <span>Звёздное боке</span>
+            </button>
+
+            <button type="button" data-nav-module="ornament" data-nav-sub="garland" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 6c3 3.5 6 3.5 9 0 3 3.5 6 3.5 9 0"></path>
+                <circle cx="7.5" cy="11" r="1.6"></circle>
+                <circle cx="16.5" cy="11" r="1.6"></circle>
+                <path d="M12 12v3"></path>
+                <circle cx="12" cy="18" r="3"></circle>
+              </svg>
+              <span>Хвойный кант</span>
+            </button>
+          </div>
+        </div>
       </nav>
     </div>
 
@@ -1169,6 +1206,316 @@
       </section>
     </main>
 
+    <!-- ===================== MODULE 4: HOLIDAY ORNAMENT OFFER ===================== -->
+    <main id="workspaceOrnament" class="hidden max-w-[920px] mx-auto px-4 sm:px-8 py-7 space-y-5">
+
+      <!-- Top Bar: Current Subtype Title + Brand Preset Dropdown -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-1 relative z-20">
+        <div>
+          <div class="text-[11px] font-medium text-[#6C7082]">Ёлочный оффер</div>
+          <h1 id="ornamentPageTitle" class="text-lg font-semibold text-white tracking-tight">Снежная вуаль</h1>
+        </div>
+
+        <div id="ornPresetMount"></div>
+      </div>
+
+      <!-- STEP 1: SETTINGS (UNIFIED STRUCTURED CARD) -->
+      <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] p-5 space-y-5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <h2 class="text-[13px] font-semibold text-white">Настройки</h2>
+            <span id="ornShapeBadge" class="mono text-[11px] px-2 py-0.5 rounded-md bg-[#161922] border border-[#232735] text-[#D4D7E3]">Шар</span>
+          </div>
+          <span id="ornDurationLabel" class="mono text-[11px] text-[#6C7082]">2.7с</span>
+        </div>
+
+        <!-- Row 1: 3D Ornament Shape, Layout Mode & Pendulum Sway -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+          <div class="sm:col-span-6">
+            <div class="flex items-center gap-1.5 mb-1.5">
+              <span class="text-xs text-[#9CA0B0]">Ёлочная игрушка (3D)</span>
+              <span class="tip" data-tip="Пять процедурных 3D-игрушек (152×168 → 76×84px Retina 2x) с физическим маятниковым качанием, живым скользящим бликом и мерцающими искрами.">?</span>
+            </div>
+            <div class="grid grid-cols-5 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-orn-shape="bauble" class="orn-shape-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Шар</button>
+              <button type="button" data-orn-shape="finial" class="orn-shape-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Капля</button>
+              <button type="button" data-orn-shape="star" class="orn-shape-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Звезда</button>
+              <button type="button" data-orn-shape="bell" class="orn-shape-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Колокол</button>
+              <button type="button" data-orn-shape="gift" class="orn-shape-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Подарок</button>
+            </div>
+          </div>
+
+          <div class="sm:col-span-3">
+            <div class="flex items-center gap-1.5 mb-1.5">
+              <span class="text-xs text-[#9CA0B0]">Вид блока</span>
+              <span class="tip" data-tip="«Открытый» — прозрачная компоновка с тонкими золотыми линиями прямо поверх фона письма/Inbox. «Карточка» — автономная скруглённая подложка проекта.">?</span>
+            </div>
+            <div class="grid grid-cols-2 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-orn-layout="open" class="orn-layout-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Открытый</button>
+              <button type="button" data-orn-layout="card" class="orn-layout-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Карточка</button>
+            </div>
+          </div>
+
+          <div class="sm:col-span-3">
+            <label class="block text-xs text-[#9CA0B0] mb-1.5">Амплитуда качания</label>
+            <div class="grid grid-cols-3 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-orn-sway="soft" class="orn-sway-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Мягко</button>
+              <button type="button" data-orn-sway="normal" class="orn-sway-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Стандарт</button>
+              <button type="button" data-orn-sway="lively" class="orn-sway-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Бодро</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 2: Offer Texts, Promo Pill & Optional Fast-Deposit Link -->
+        <div class="pt-4 border-t border-[#181A22] space-y-3.5">
+          <div class="text-xs text-[#9CA0B0]">Контент оффера и промокод</div>
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
+            <div class="sm:col-span-7">
+              <label for="ornLeadInput" class="block text-[11px] text-[#7D8194] mb-1">Вводная подводка сверху (опционально)</label>
+              <input type="text" id="ornLeadInput" value="How many spins will you get? Only your deposit knows!" maxlength="120" placeholder="Подводка перед оффером (пусто = скрыть)" class="w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+
+            <div class="sm:col-span-5">
+              <label for="ornValidInput" class="block text-[11px] text-[#7D8194] mb-1">Строка срока действия (над линией)</label>
+              <input type="text" id="ornValidInput" value="Offer valid: 13–14.12 (23:59 UTC)" maxlength="64" placeholder="Offer valid: 13–14.12 (23:59 UTC)" class="w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+
+            <div class="sm:col-span-4">
+              <label for="ornTitleInput" class="block text-[11px] text-[#7D8194] mb-1">Главный бонус</label>
+              <input type="text" id="ornTitleInput" value="Up to 600 FS" maxlength="48" placeholder="Up to 600 FS" class="w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white font-semibold focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+
+            <div class="sm:col-span-4">
+              <label for="ornClaimInput" class="block text-[11px] text-[#7D8194] mb-1">Преимущество (со звездой ★)</label>
+              <input type="text" id="ornClaimInput" value="Unlimited Claims" maxlength="40" placeholder="Unlimited Claims" class="w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white font-medium focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+
+            <div class="sm:col-span-4">
+              <label for="ornDepositInput" class="block text-[11px] text-[#7D8194] mb-1">Текст перед кодом</label>
+              <input type="text" id="ornDepositInput" value="Deposit 65 €/$ with code:" maxlength="48" placeholder="Deposit 65 €/$ with code:" class="w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+
+            <div class="sm:col-span-4">
+              <label for="ornPromoInput" class="block text-[11px] text-[#7D8194] mb-1">Промокод</label>
+              <input type="text" id="ornPromoInput" value="TREAT" maxlength="24" placeholder="TREAT" class="mono w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white font-medium tracking-wider focus:outline-none focus:border-[#3B82F6] uppercase" />
+            </div>
+
+            <div class="sm:col-span-8">
+              <div class="flex items-center gap-1.5 mb-1">
+                <label for="ornHrefInput" class="text-[11px] text-[#7D8194]">Ссылка на плашке кода (опционально)</label>
+                <span class="tip tip-right" data-tip="Для In-App/Inbox можно указать относительный диплинк вида /?fast-deposit=modal&bonus=TREAT, для Email — полную https:// ссылку. Если очистить поле, код выведется обычным бейджем без ссылки.">?</span>
+              </div>
+              <input type="text" id="ornHrefInput" value="/?fast-deposit=modal&bonus=TREAT" maxlength="240" placeholder="/?fast-deposit=modal&bonus=TREAT (пусто = без ссылки)" class="mono w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-[#D4D7E3] focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+
+            <div class="sm:col-span-12">
+              <label for="ornTermsInput" class="block text-[11px] text-[#7D8194] mb-1">Нижняя сноска условий (вейджер и слоты)</label>
+              <input type="text" id="ornTermsInput" value="Wagering requirement: 30x. Prize slots: Christmas Big Bass Bonanza, Big Bass Christmas Blast 1000 (Pragmatic Play)." maxlength="180" placeholder="Строка правил внизу блока (опционально)" class="w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-[#D4D7E3] focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 3: Background Effect Intensity, Animation Speed & Bottom Padding -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 pt-4 border-t border-[#181A22]">
+          <div class="sm:col-span-5">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <div class="flex items-center gap-1.5">
+                <label for="ornBgIntensityRange" class="text-[#9CA0B0]">Насыщенность фона</label>
+                <span class="tip" data-tip="Регулирует яркость и заметность снежинок, кругов боке или огоньков хвойного канта на втором плане витрины (100% — баланс).">?</span>
+              </div>
+              <span id="ornBgIntensityLabel" class="mono text-[11px] text-[#6C7082]">100%</span>
+            </div>
+            <div class="h-9 flex items-center">
+              <input type="range" id="ornBgIntensityRange" min="40" max="150" step="5" value="100" class="w-full cursor-pointer" />
+            </div>
+          </div>
+
+          <div class="sm:col-span-4">
+            <label class="block text-xs text-[#9CA0B0] mb-1.5">Скорость</label>
+            <div class="grid grid-cols-3 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-orn-speed="calm" class="orn-dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Спокойно</button>
+              <button type="button" data-orn-speed="mid" class="orn-dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Умеренно</button>
+              <button type="button" data-orn-speed="fast" class="orn-dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Динамично</button>
+            </div>
+          </div>
+
+          <div class="sm:col-span-3">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="text-[#9CA0B0]">Отступ снизу</span>
+              <div class="flex items-center gap-1">
+                <input type="number" id="ornBottomPadNum" min="0" max="48" value="16" class="mono w-11 py-0.5 text-[11px] text-center rounded bg-[#090A0D] border border-[#1F212B] text-white focus:outline-none focus:border-[#3B82F6]" />
+                <span class="text-[11px] text-[#6C7082] mono">px</span>
+              </div>
+            </div>
+            <div class="h-9 flex items-center">
+              <input type="range" id="ornBottomPadRange" min="0" max="48" step="2" value="16" class="w-full cursor-pointer" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 4: Unified Color Palette -->
+        <div class="pt-4 border-t border-[#181A22]">
+          <div class="text-xs text-[#9CA0B0] mb-3">Цвета</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="ornAccentHex" class="text-xs text-[#C4C7D4] truncate">Корпус игрушки</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="ornAccentPicker" value="#EF4444" class="w-5 h-5" />
+                <input type="text" id="ornAccentHex" value="#EF4444" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="ornShimmerHex" class="text-xs text-[#C4C7D4] truncate">Блик и сияние</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="ornShimmerPicker" value="#FFF4CC" class="w-5 h-5" />
+                <input type="text" id="ornShimmerHex" value="#FFF4CC" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="ornDarkHex" class="text-xs text-[#C4C7D4] truncate">Тень игрушки</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="ornDarkPicker" value="#7F1D1D" class="w-5 h-5" />
+                <input type="text" id="ornDarkHex" value="#7F1D1D" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <!-- Read-only Project Card Background -->
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#07080B] border border-[#171922]" title="Фон карточки задаётся пресетом проекта под родительское письмо">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <svg class="w-3 h-3 text-[#5E6275] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+                <label for="ornCardBgHex" class="text-xs text-[#7D8194] truncate">Фон карточки</label>
+                <span class="tip" data-tip="Используется в режиме «Карточка» и для расчёта сплошных HEX-оттенков линий и плашки кода под Dark Mode выбранного проекта.">?</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="ornCardBgPicker" value="#22242E" disabled class="w-5 h-5 opacity-80 pointer-events-none" />
+                <input type="text" id="ornCardBgHex" value="#22242E" maxlength="7" readonly tabindex="-1" class="mono w-[68px] text-xs bg-transparent text-[#8A8E9E] focus:outline-none uppercase text-right cursor-default select-all" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="ornTitleColorHex" class="text-xs text-[#C4C7D4] truncate">Заголовок оффера</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="ornTitleColorPicker" value="#FFFFFF" class="w-5 h-5" />
+                <input type="text" id="ornTitleColorHex" value="#FFFFFF" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="ornHighlightHex" class="text-xs text-[#C4C7D4] truncate">Золото / Код</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="ornHighlightPicker" value="#FFD166" class="w-5 h-5" />
+                <input type="text" id="ornHighlightHex" value="#FFD166" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 2: PREVIEW (STRICTLY BETWEEN SETTINGS AND GIF DOWNLOAD) -->
+      <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] overflow-hidden">
+        <div class="px-5 py-3 border-b border-[#1C1E26] flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <h2 class="text-[13px] font-semibold text-white">Превью</h2>
+            <span class="tip" data-tip="Оба прозрачных GIF (3D-игрушка и фоновая атмосфера) чисто ложатся на любой тёмный фон письма/уведомления и адаптируются при светлой инверсии Gmail Dark Mode.">?</span>
+            <div class="inline-grid grid-cols-2 p-0.5 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-orn-prevtheme="base" class="orn-prevtheme-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer">Обычная</button>
+              <button type="button" data-orn-prevtheme="dark" class="orn-prevtheme-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer">Dark</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1">
+            <button type="button" data-orn-testbg="#1A1A22" class="orn-testbg-btn px-2 py-1 rounded-md text-[11px] mono border transition cursor-pointer">#1A1A22</button>
+            <button type="button" data-orn-testbg="#1B1B33" class="orn-testbg-btn px-2 py-1 rounded-md text-[11px] mono border transition cursor-pointer">#1B1B33</button>
+            <button type="button" data-orn-testbg="#151522" class="orn-testbg-btn px-2 py-1 rounded-md text-[11px] mono border transition cursor-pointer">#151522</button>
+            <button type="button" data-orn-testbg="#111D18" class="orn-testbg-btn px-2 py-1 rounded-md text-[11px] mono border transition cursor-pointer">#111D18</button>
+            <input type="color" id="ornTestBgCustom" value="#1A1A22" title="Свой тестовый фон письма" class="w-5 h-5 ml-1" />
+          </div>
+        </div>
+
+        <div id="ornEmailOuterBg" class="email-preview-canvas p-5 sm:p-8 transition-colors duration-150" style="background-color: #1A1A22;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 520px; margin: 0 auto;">
+            <tr>
+              <td style="padding: 0 0 14px 0;">
+                <div class="relative rounded-xl overflow-hidden bg-[#161722] border border-white/5">
+                  <img src="https://userimg-assets.customeriomail.com/images/client-env-105062/1764759316723_n1bet-vip-christmas-banner-800x400-inapp_01KBHXMABNNW54NHWRREVSYFDY.jpg"
+                       class="fluid-preview-img"
+                       onerror="this.style.display='none'; document.getElementById('ornFallbackHero').style.display='flex';"
+                       width="520"
+                       alt="VIP Holiday Treat"
+                       style="display: block; width: 100%; max-width: 520px; height: auto; border-radius: 12px; border: 0;" />
+                  <div id="ornFallbackHero" style="display: none;" class="p-6 items-center justify-between">
+                    <div>
+                      <div class="text-xs font-bold tracking-widest text-[#FFD166] uppercase">VIP HOLIDAY OFFER</div>
+                      <div class="text-lg font-bold text-white mt-1">UNWRAP YOUR MYSTERY SPINS</div>
+                    </div>
+                    <div class="px-2.5 py-1 rounded bg-white/10 text-white font-semibold text-xs">VIP</div>
+                  </div>
+                </div>
+              </td>
+            </tr>
+
+            <tr>
+              <td id="ornPreviewSlot" align="left" style="padding: 0;"></td>
+            </tr>
+          </table>
+        </div>
+      </section>
+
+      <!-- STEP 3: GIF FILES & CDN URLS -->
+      <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] p-5 space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <h2 class="text-[13px] font-semibold text-white">GIF-файлы</h2>
+            <span class="tip" data-tip="Скачайте оба прозрачных GIF (игрушку и фоновую анимацию), загрузите их в библиотеку Customer.io и вставьте CDN-ссылки в поля ниже.">?</span>
+          </div>
+          <span id="ornAssetDesc" class="text-[11px] text-[#6C7082] mono"></span>
+        </div>
+
+        <div id="ornDownloadArea" class="space-y-2.5"></div>
+      </section>
+
+      <!-- STEP 4: HTML CODE -->
+      <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] p-5 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <h2 class="text-[13px] font-semibold text-white">HTML-код</h2>
+            <span class="tip" data-tip="Email — табличный HTML для шаблона письма («Без <tr><td>» внутрь ячейки или «С <tr><td>» отдельной строкой). Inbox — однострочный JSON-escaped HTML для вебхуков уведомлений Customer.io.">?</span>
+            <div class="inline-grid grid-cols-2 p-0.5 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-orn-channel="email" class="orn-channel-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer">Email</button>
+              <button type="button" data-orn-channel="inbox" class="orn-channel-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer">Inbox</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div id="ornWrapGroup" class="inline-grid grid-cols-2 p-0.5 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-orn-wrap="table" class="orn-wrap-btn px-3 py-1.5 rounded-[6px] text-xs font-medium transition cursor-pointer">
+                Без &lt;tr&gt;&lt;td&gt;
+              </button>
+              <button type="button" data-orn-wrap="trtd" class="orn-wrap-btn px-3 py-1.5 rounded-[6px] text-xs font-medium transition cursor-pointer">
+                С &lt;tr&gt;&lt;td&gt;
+              </button>
+            </div>
+
+            <span id="ornUrlWarning" class="hidden items-center gap-1.5 px-2.5 h-8 rounded-lg bg-[#F59E0B]/10 border border-[#F59E0B]/25 text-[#F59E0B] text-[11px] font-medium select-none">
+              <span>Не указан CDN URL</span>
+              <span class="tip tip-right" data-tip="В HTML-коде остались плейсхолдеры URL_GIF_... Загрузите оба GIF в Customer.io и вставьте ссылки выше (либо пропишите их в presets.js).">?</span>
+            </span>
+
+            <button type="button" id="ornCopyHtmlBtn" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 h-8 rounded-lg bg-[#F4F4F6] hover:bg-white text-[#09090B] font-semibold text-xs transition cursor-pointer">
+              <span id="ornCopyBtnText">Копировать код</span>
+            </button>
+          </div>
+        </div>
+
+        <pre class="mono text-[11.5px] leading-relaxed bg-[#08090C] border border-[#181A22] rounded-xl p-4 overflow-x-auto max-h-[380px] text-[#D4D7E3] select-all"><code id="ornHtmlCodeOutput"></code></pre>
+      </section>
+    </main>
+
   </div>
 
   <!-- =======================================================================
@@ -1180,11 +1527,13 @@
     import { borderTab } from './tab-border.js';
     import { progressTab } from './tab-progress.js';
     import { adventTab } from './tab-advent.js';
+    import { ornamentTab } from './tab-ornament.js';
 
     const TAB_MODULES = {
       [borderTab.id]: borderTab,
       [progressTab.id]: progressTab,
-      [adventTab.id]: adventTab
+      [adventTab.id]: adventTab,
+      [ornamentTab.id]: ornamentTab
     };
 
     const VALID_MODULE_IDS = Object.keys(TAB_MODULES);
