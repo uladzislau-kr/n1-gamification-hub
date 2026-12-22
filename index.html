@@ -995,19 +995,7 @@
             </div>
           </div>
 
-          <div class="sm:col-span-4">
-            <div class="flex items-center gap-1.5 mb-1.5">
-              <span class="text-xs text-[#9CA0B0]">Частицы на фоне</span>
-              <span class="tip" data-tip="Мягкие расфокусированные частицы второго плана (прозрачный Retina GIF): хаотичный зимний снег или парящее боке. Сохраняют оригинальный цвет даже при инверсии Dark Mode.">?</span>
-            </div>
-            <div class="grid grid-cols-3 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
-              <button type="button" data-adv-bg-fx="none" class="adv-festive-bgfx-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Нет</button>
-              <button type="button" data-adv-bg-fx="snow" class="adv-festive-bgfx-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Снег</button>
-              <button type="button" data-adv-bg-fx="bokeh" class="adv-festive-bgfx-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Боке</button>
-            </div>
-          </div>
-
-          <div id="advFestiveBrightnessWrap" class="sm:col-span-5">
+          <div id="advFestiveBrightnessWrap" class="sm:col-span-9">
             <div class="flex items-center justify-between text-xs mb-1.5">
               <div class="flex items-center gap-1.5">
                 <label for="advBrightnessRange" class="text-[#9CA0B0]">Яркость гирлянды</label>
@@ -1017,6 +1005,33 @@
             </div>
             <div class="h-9 flex items-center">
               <input type="range" id="advBrightnessRange" min="40" max="150" step="5" value="100" class="w-full cursor-pointer" />
+            </div>
+          </div>
+
+          <div class="sm:col-span-7">
+            <div class="flex items-center gap-1.5 mb-1.5">
+              <span class="text-xs text-[#9CA0B0]">Частицы на фоне карточки</span>
+              <span class="tip" data-tip="Независимая фоновая анимация (прозрачный тайловый GIF repeat) для любого из 4 festive-режимов: снег, оптическое боке, золотые искры или звёздная пыль.">?</span>
+            </div>
+            <div class="grid grid-cols-5 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-adv-bg-fx="none" class="adv-festive-bgfx-btn rounded-[6px] text-[11px] font-medium transition cursor-pointer">Нет</button>
+              <button type="button" data-adv-bg-fx="snow" class="adv-festive-bgfx-btn rounded-[6px] text-[11px] font-medium transition cursor-pointer">Снег</button>
+              <button type="button" data-adv-bg-fx="bokeh" class="adv-festive-bgfx-btn rounded-[6px] text-[11px] font-medium transition cursor-pointer">Боке</button>
+              <button type="button" data-adv-bg-fx="sparks" class="adv-festive-bgfx-btn rounded-[6px] text-[11px] font-medium transition cursor-pointer">Искры</button>
+              <button type="button" data-adv-bg-fx="stardust" class="adv-festive-bgfx-btn rounded-[6px] text-[11px] font-medium transition cursor-pointer">Пыль</button>
+            </div>
+          </div>
+
+          <div id="advFestiveBgIntensityWrap" class="sm:col-span-5">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <div class="flex items-center gap-1.5">
+                <label for="advBgIntensityRange" class="text-[#9CA0B0]">Интенсивность частиц</label>
+                <span class="tip" data-tip="Регулирует размер, яркость и заметность фоновых частиц на карточке оффера (40–150%).">?</span>
+              </div>
+              <span id="advBgIntensityLabel" class="mono text-[11px] text-[#6C7082]">100%</span>
+            </div>
+            <div class="h-9 flex items-center">
+              <input type="range" id="advBgIntensityRange" min="40" max="150" step="5" value="100" class="w-full cursor-pointer" />
             </div>
           </div>
         </div>
