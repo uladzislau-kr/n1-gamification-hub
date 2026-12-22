@@ -347,23 +347,6 @@
               </svg>
               <span>Золотое боке</span>
             </button>
-
-            <button type="button" data-nav-module="lootbox" data-nav-sub="embers" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
-              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3z"></path>
-                <path d="M5 19l.9 2.1L8 22l-2.1.9L5 25" transform="translate(0 -3)"></path>
-                <circle cx="19" cy="17" r="1.5"></circle>
-              </svg>
-              <span>Искры удачи</span>
-            </button>
-
-            <button type="button" data-nav-module="lootbox" data-nav-sub="prism" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
-              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="12 2 19 8.5 12 22 5 8.5 12 2"></polygon>
-                <line x1="5" y1="8.5" x2="19" y2="8.5"></line>
-              </svg>
-              <span>Лучи триумфа</span>
-            </button>
           </div>
         </div>
       </nav>
@@ -1596,20 +1579,20 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2.5">
             <h2 class="text-[13px] font-semibold text-white">Настройки</h2>
-            <span id="lbIconBadge" class="mono text-[11px] px-2 py-0.5 rounded-md bg-[#161922] border border-[#232735] text-[#D4D7E3]">Лутбокс</span>
+            <span id="lbIconBadge" class="mono text-[11px] px-2 py-0.5 rounded-md bg-[#161922] border border-[#232735] text-[#D4D7E3]">Подарок</span>
           </div>
-          <span id="lbDurationLabel" class="mono text-[11px] text-[#6C7082]">2.7с</span>
+          <span id="lbDurationLabel" class="mono text-[11px] text-[#6C7082]">4.8с · 20 FPS</span>
         </div>
 
-        <!-- Row 1: 3D GIF Icon, Layout Mode & Motion Amplitude -->
+        <!-- Row 1: 2.5D GIF Icon, Layout Mode & Gentle Float Amplitude -->
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
           <div class="sm:col-span-6">
             <div class="flex items-center gap-1.5 mb-1.5">
-              <span class="text-xs text-[#9CA0B0]">3D GIF-иконка</span>
-              <span class="tip" data-tip="Пять процедурных 3D-иконок (112×112 → 52×52px Retina 2x) в единой палитре проекта: лутбокс и сундук с вылетающими монетами/кристаллами, корона, бриллиант и каскад монет.">?</span>
+              <span class="text-xs text-[#9CA0B0]">GIF-иконка</span>
+              <span class="tip" data-tip="Пять иллюстративных 2.5D-иконок (112×112 → 56×56px Retina 2x, 20 FPS) с мягким дышащим свечением, частицами в стиле шкалы и деликатным парением без 3D-вращения.">?</span>
             </div>
             <div class="grid grid-cols-5 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
-              <button type="button" data-lb-icon="lootbox" class="lb-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Лутбокс</button>
+              <button type="button" data-lb-icon="lootbox" class="lb-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Подарок</button>
               <button type="button" data-lb-icon="chest" class="lb-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Сундук</button>
               <button type="button" data-lb-icon="crown" class="lb-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Корона</button>
               <button type="button" data-lb-icon="diamond" class="lb-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Кристалл</button>
@@ -1629,7 +1612,7 @@
           </div>
 
           <div class="sm:col-span-3">
-            <label class="block text-xs text-[#9CA0B0] mb-1.5">Амплитуда иконки</label>
+            <label class="block text-xs text-[#9CA0B0] mb-1.5">Парение иконки</label>
             <div class="grid grid-cols-3 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
               <button type="button" data-lb-motion="soft" class="lb-motion-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Мягко</button>
               <button type="button" data-lb-motion="normal" class="lb-motion-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Стандарт</button>
@@ -1682,19 +1665,20 @@
           </div>
         </div>
 
-        <!-- Row 3: Tier Scale Configuration (4–6 Steps, Focus Mode & Inline Editor) -->
+        <!-- Row 3: Tier Scale Configuration (3–6 Steps, Focus Mode & Inline Editor) -->
         <div class="pt-4 border-t border-[#181A22] space-y-3.5">
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
-            <div class="sm:col-span-4">
+            <div class="sm:col-span-5">
               <label class="block text-xs text-[#9CA0B0] mb-1.5">Ступеней в шкале</label>
-              <div class="grid grid-cols-3 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <div class="grid grid-cols-4 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+                <button type="button" data-lb-steps="3" class="lb-steps-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">3 шага</button>
                 <button type="button" data-lb-steps="4" class="lb-steps-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">4 шага</button>
                 <button type="button" data-lb-steps="5" class="lb-steps-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">5 шагов</button>
                 <button type="button" data-lb-steps="6" class="lb-steps-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">6 шагов</button>
               </div>
             </div>
 
-            <div class="sm:col-span-5">
+            <div class="sm:col-span-4">
               <div class="flex items-center gap-1.5 mb-1.5">
                 <span class="text-xs text-[#9CA0B0]">Акцент на шкале</span>
                 <span class="tip" data-tip="«Финал» — классический градиент к максимальному боксу (как в референсе). «Прогресс» — подсвечивает текущий целевой шаг и заполняет шкалу до него.">?</span>
@@ -1720,7 +1704,7 @@
             <div class="flex items-center justify-between text-xs mb-1.5">
               <div class="flex items-center gap-1.5">
                 <label for="lbBgIntensityRange" class="text-[#9CA0B0]">Насыщенность фона</label>
-                <span class="tip" data-tip="Регулирует яркость и заметность золотого боке, восходящих искр или сатиновых лучей внутри панели ступеней (100% — баланс).">?</span>
+                <span class="tip" data-tip="Регулирует яркость плавного градиента, золотого боке и микро-частиц внутри панели ступеней (100% — баланс).">?</span>
               </div>
               <span id="lbBgIntensityLabel" class="mono text-[11px] text-[#6C7082]">100%</span>
             </div>
@@ -1820,7 +1804,7 @@
         <div class="px-5 py-3 border-b border-[#1C1E26] flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2.5">
             <h2 class="text-[13px] font-semibold text-white">Превью</h2>
-            <span class="tip" data-tip="Оба прозрачных GIF (3D-иконка и фоновая анимация панели ступеней) чисто ложатся на тёмный фон письма/Inbox и корректно адаптируются при светлой инверсии Gmail Dark Mode.">?</span>
+            <span class="tip" data-tip="Оба GIF (2.5D-иконка со свечением и 20 FPS фон панели ступеней) чисто ложатся на тёмный фон письма/Inbox и корректно адаптируются при светлой инверсии Gmail Dark Mode.">?</span>
             <div class="inline-grid grid-cols-2 p-0.5 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
               <button type="button" data-lb-prevtheme="base" class="lb-prevtheme-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer">Обычная</button>
               <button type="button" data-lb-prevtheme="dark" class="lb-prevtheme-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer">Dark</button>
@@ -1870,7 +1854,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2">
             <h2 class="text-[13px] font-semibold text-white">GIF-файлы</h2>
-            <span class="tip" data-tip="Скачайте оба прозрачных GIF (3D-иконку и фоновую анимацию панели ступеней), загрузите их в Customer.io и вставьте CDN-ссылки в поля ниже.">?</span>
+            <span class="tip" data-tip="Скачайте оба GIF (2.5D-иконку со свечением и фон панели ступеней), загрузите их в Customer.io и вставьте CDN-ссылки в поля ниже.">?</span>
           </div>
           <span id="lbAssetDesc" class="text-[11px] text-[#6C7082] mono"></span>
         </div>

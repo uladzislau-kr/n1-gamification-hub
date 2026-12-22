@@ -40,9 +40,7 @@ export const SUBTYPE_TITLES = {
     garland: 'Хвойный кант'
   },
   lootbox: {
-    bokeh: 'Золотое боке',
-    embers: 'Искры удачи',
-    prism: 'Лучи триумфа'
+    bokeh: 'Золотое боке'
   }
 };
 
@@ -101,9 +99,7 @@ function createEmptyCdnSlot() {
     },
     lootbox: {
       icon: '',
-      bgBokeh: '',
-      bgEmbers: '',
-      bgPrism: ''
+      bgBokeh: ''
     }
   };
 }
