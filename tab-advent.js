@@ -15,12 +15,15 @@
  *                  двойная нить с огоньками и микро-боке 320×60 → 160×30px /
  *                  контрастные 3D-сугробы с гранёными сосульками и живым параллакс-снегопадом 320×64 → 160×32px /
  *                  сатиновый кант с золотыми подвесками 320×48 → 160×24px
- *                  + регулятор яркости/насыщенности 40–150% + 4 анимированные 3D-иконки 48×48 → 20×20px + снег на датах)
+ *                  + фоновые частицы второго плана «Снег» / «Боке» 264×110 no-repeat 20 FPS с сохранением оригинального
+ *                  цвета при светлой инверсии Gmail Dark Mode через hard-light композитинг
+ *                  + регуляторы яркости/интенсивности 40–150% + 4 анимированные 3D-иконки 48×48 → 20×20px + снег на датах)
  *
  * Dark Mode & Кросс-клиентская защита:
  *   - border-collapse: separate !important; на всех таблицах со скруглениями (защита от глобального CSS в Retrobet).
  *   - Умная поверхность по пресету: при lockDarkSurface = true (RollXO, Jet4bet) удерживает тёмный фон через
- *     linear-gradient(#hex, #hex); при lockDarkSurface = false (остальные 15 проектов) — сплошные проектные HEX.
+ *     linear-gradient(#hex, #hex) даже поверх фоновых GIF-частиц; при lockDarkSurface = false (остальные 15 проектов) —
+ *     сплошные проектные HEX и сохранение истинного цвета частиц при инверсии карточки.
  * Экспорт: adventTab (контракт вкладки для index.html)
  */
 
@@ -85,15 +88,22 @@ const VALID_CHANNELS = ['email', 'inbox'];
 const VALID_FESTIVE_DECORS = ['lights', 'bulbs', 'frost', 'cane'];
 const VALID_FESTIVE_ICONS = ['snowflake', 'gift', 'tree', 'bauble'];
 const VALID_FESTIVE_SNOW = ['on', 'minimal'];
-const VALID_FESTIVE_BG_FX = ['none', 'snow', 'bokeh', 'sparks', 'stardust'];
+const VALID_FESTIVE_BG_FX = ['none', 'snow', 'bokeh'];
 const VALID_PREVIEW_THEMES = ['base', 'dark'];
 const REMOVED_LEGACY_BG_HEXES = new Set(['#19162B', '#132226', '#1F1724']);
 
 const SPEED_PROFILES = {
-  calm: { frames: 54, fullCycleSec: '5.4с', subCycleSec: '2.7с', label: 'Спокойно' },
-  mid:  { frames: 40, fullCycleSec: '4.0с', subCycleSec: '2.0с', label: 'Умеренно' },
-  fast: { frames: 28, fullCycleSec: '2.8с', subCycleSec: '1.4с', label: 'Динамично' }
+  calm: { frames: 54, bgFrames: 96, fullCycleSec: '5.4с', subCycleSec: '2.7с', label: 'Спокойно' },
+  mid:  { frames: 40, bgFrames: 72, fullCycleSec: '4.0с', subCycleSec: '2.0с', label: 'Умеренно' },
+  fast: { frames: 28, bgFrames: 52, fullCycleSec: '2.8с', subCycleSec: '1.4с', label: 'Динамично' }
 };
+
+const FESTIVE_BG_DIM_LADDER = [
+  { w: 264, h: 110 },
+  { w: 240, h: 100 },
+  { w: 216, h: 90 },
+  { w: 192, h: 80 }
+];
 
 const MONTHS_EN = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const MONTHS_RU = ['ЯНВ', 'ФЕВ', 'МАР', 'АПР', 'МАЙ', 'ИЮН', 'ИЮЛ', 'АВГ', 'СЕН', 'ОКТ', 'НОЯ', 'ДЕК'];
@@ -161,41 +171,25 @@ function getFestiveGarlandMeta(decorMode) {
 function getFestiveBgMeta(fxMode) {
   if (fxMode === 'bokeh') {
     return {
-      width: 320,
-      height: 216,
-      dimsLabel: '320×216 → 160×108',
-      cssSize: '160px 108px',
-      filename: 'advent-festive-bg-bokeh-320x216.gif',
-      placeholder: 'URL_GIF_ADVENT_FESTIVE_BG_BOKEH_320X216'
-    };
-  }
-  if (fxMode === 'sparks') {
-    return {
-      width: 320,
-      height: 216,
-      dimsLabel: '320×216 → 160×108',
-      cssSize: '160px 108px',
-      filename: 'advent-festive-bg-sparks-320x216.gif',
-      placeholder: 'URL_GIF_ADVENT_FESTIVE_BG_SPARKS_320X216'
-    };
-  }
-  if (fxMode === 'stardust') {
-    return {
-      width: 320,
-      height: 216,
-      dimsLabel: '320×216 → 160×108',
-      cssSize: '160px 108px',
-      filename: 'advent-festive-bg-stardust-320x216.gif',
-      placeholder: 'URL_GIF_ADVENT_FESTIVE_BG_STARDUST_320X216'
+      width: 264,
+      height: 110,
+      dimsLabel: '264×110 (20 FPS UI)',
+      filename: 'advent-festive-bg-bokeh-264x110.gif',
+      placeholder: 'URL_GIF_ADVENT_FESTIVE_BG_BOKEH_264X110',
+      cssRepeat: 'no-repeat',
+      cssPos: 'center center',
+      cssSize: '100% 100%'
     };
   }
   return {
-    width: 320,
-    height: 216,
-    dimsLabel: '320×216 → 160×108',
-    cssSize: '160px 108px',
-    filename: 'advent-festive-bg-snow-320x216.gif',
-    placeholder: 'URL_GIF_ADVENT_FESTIVE_BG_SNOW_320X216'
+    width: 264,
+    height: 110,
+    dimsLabel: '264×110 (20 FPS UI)',
+    filename: 'advent-festive-bg-snow-264x110.gif',
+    placeholder: 'URL_GIF_ADVENT_FESTIVE_BG_SNOW_264X110',
+    cssRepeat: 'no-repeat',
+    cssPos: 'center center',
+    cssSize: '100% 100%'
   };
 }
 
@@ -723,7 +717,6 @@ function generatePerimeterShimmerGif(width, height, ringX, ringY, colors, anim) 
         angles[idx] = ang;
         diagProj[idx] = ((x + 0.5) / W) * 0.64 + ((y + 0.5) / H) * 0.36;
 
-        // Дополнительный ювелирный отблеск на 4 скруглённых углах карточки
         const cxDist = Math.abs(Math.abs(nx) - 0.44);
         const cyDist = Math.abs(Math.abs(ny) - 0.44);
         cornerBoost[idx] = Math.exp(-(cxDist * cxDist + cyDist * cyDist) / 0.012) * 0.16;
@@ -744,11 +737,10 @@ function generatePerimeterShimmerGif(width, height, ringX, ringY, colors, anim) 
       let intensity;
 
       if (anim.glowStyle === 'conic') {
-        // Периодическая асимметричная комета (период 0.5): плавный фронт + бесшовный хвост позади движения луча
-        const u = (angles[i] - phase * 0.5 + 2) % 0.5; // 0..0.5
+        const u = (angles[i] - phase * 0.5 + 2) % 0.5;
         const distHead = Math.min(u, 0.5 - u);
-        const behind = (0.5 - u) % 0.5; // расстояние позади головы луча по ходу вращения
-        const tailFade = Math.sin((u / 0.5) * Math.PI); // гарантирует 0 на стыке с соседним лучом
+        const behind = (0.5 - u) % 0.5;
+        const tailFade = Math.sin((u / 0.5) * Math.PI);
         const hotCore = Math.exp(-(distHead * distHead) / 0.0022) * 0.58;
         const plasmaTail = Math.exp(-(behind * behind) / 0.026) * tailFade * 0.46;
         const baseMetallic = 0.18 + 0.12 * Math.cos(u * Math.PI * 4);
@@ -776,8 +768,7 @@ function generatePerimeterShimmerGif(width, height, ringX, ringY, colors, anim) 
 }
 
 /**
- * Световой разделитель 480×2 с прозрачными краями (под любую инверсию Dark Mode),
- * дышащим ядром, разлетающимися кометными импульсами и алмазными микро-вспышками.
+ * Световой разделитель 480×2 с дышащим ядром и симметричными расходящимися волнами.
  */
 function generateAdventDivider480x2Gif(colors, anim) {
   const W = 480;
@@ -808,10 +799,9 @@ function generateAdventDivider480x2Gif(colors, anim) {
 
     for (let x = 0; x < W; x++) {
       const nx = x / (W - 1);
-      const distFromCenter = Math.abs(nx - 0.5); // 0 в центре -> 0.5 на краях
+      const distFromCenter = Math.abs(nx - 0.5);
       const envelope = Math.pow(Math.sin(nx * Math.PI), 0.75);
 
-      // Две плавные симметричные волны, расходящиеся от центра к левому и правому краю
       let waveSum = 0;
       for (let w = 0; w < 2; w++) {
         const wLife = (phase + w * 0.5) % 1;
@@ -864,7 +854,6 @@ function generateAdventSparkle48Gif(colors, anim) {
     const pTop = Math.pow(0.5 - 0.5 * Math.cos(theta - tau * 0.36), 1.6);
     const pLeft = Math.pow(0.5 - 0.5 * Math.cos(theta - tau * 0.70), 1.7);
 
-    // Мягкое полупрозрачное кольцо боке вокруг главной звезды (Bayer 4x4)
     const ringR = 11.5 * (0.78 + 0.22 * pMain);
     for (let y = 8; y < 44; y++) {
       for (let x = 2; x < 38; x++) {
@@ -890,7 +879,6 @@ function generateAdventSparkle48Gif(colors, anim) {
 
   return encoder.finish();
 }
-
 /**
  * Генератор прозрачной Retina 2x праздничной шапки Festive (`repeat-x`, `center top`, < 80 КБ):
  *   - 'lights' (320×64 → 160×32px): пушистый 3D еловый лапник + ярко мерцающие 4-цветные лампы с коронами и 8-лучевыми звёздами + пыльца
@@ -1079,7 +1067,6 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
       });
     }
   } else if (decorMode === 'frost') {
-    // 1. Высококонтрастные двухслойные 3D-сугробы и 12 крупных гранёных сосулек
     const frontMounds = [
       { x: 0,   amp: 5.8, sig: 520 },
       { x: 78,  amp: 4.8, sig: 440 },
@@ -1127,7 +1114,6 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
       { x: 292, len: 24.5, hw: 3.7 }
     ];
 
-    // Сначала рисуем гранёные 3D-сосульки под снежной кромкой
     for (let ic = 0; ic < icicleDefs.length; ic++) {
       const def = icicleDefs[ic];
       const rootY = backH[def.x] - 1.5;
@@ -1146,7 +1132,7 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
         for (let dx = -xSpan; dx <= xSpan; dx++) {
           if (Math.abs(dx) <= curHw) {
             const wx = (def.x + dx + W) % W;
-            const nx = dx / Math.max(0.45, curHw); // -1 (левая светлая грань) .. +1 (правая синяя грань)
+            const nx = dx / Math.max(0.45, curHw);
             let lum;
             if (nx < -0.18) {
               lum = 0.84 + (-nx - 0.18) * 0.18;
@@ -1161,7 +1147,6 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
       }
     }
 
-    // Поверх оснований сосулек укладываем объёмные двухслойные сугробы с чёткой синей кромкой
     for (let x = 0; x < W; x++) {
       const fh = frontH[x];
       const bh = backH[x];
@@ -1211,7 +1196,6 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
     }
   }
 
-  // Частицы второго плана для режимов
   const lightsDust = [
     { x: 40,  y: 44, r: 5.4, phase: 0.14, snow: false },
     { x: 102, y: 48, r: 4.4, phase: 0.52, snow: true },
@@ -1261,11 +1245,9 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
         const bulb = bulbs[b];
         const rawWave = 0.5 - 0.5 * Math.cos(theta - bulb.phaseShift * tau);
         const flicker = 0.88 + 0.12 * Math.sin(theta * 3 - bulb.phaseShift * tau * 2);
-        // Выразительная кривая вспышки: глубокая пауза -> яркая вспышка накаливания
         const flash = clamp01(Math.pow(rawWave, 2.05) * flicker * bFactor);
         const mapper = bulb.mapper;
 
-        // 1. Живой цветной рефлекс на хвое + оптическая полупрозрачная корона в воздухе (Bayer 4x4)
         if (flash > 0.08) {
           const curHaloR = bulb.haloR * (0.65 + 0.35 * flash) * (0.85 + 0.15 * bFactor);
           const hSpan = Math.ceil(curHaloR + 1);
@@ -1283,13 +1265,11 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
               const thr = (BAYER_4X4[((y & 3) << 2) | (wx & 3)] + 0.5) / 16;
 
               if (pineMask[idx]) {
-                // Цветной блик на соседних еловых иголках
                 const pineGlow = falloff * falloff * flash * 1.15;
                 if (pineGlow > thr * 0.85) {
                   pixels[idx] = mapper(clamp01(0.36 + pineLum[idx] * 0.35 + pineGlow * 0.48));
                 }
               } else if (pixels[idx] === 0) {
-                // Мягкий световой ореол вокруг колбы без тёмной грязи
                 const airAlpha = falloff * falloff * flash * 0.62;
                 if (airAlpha > thr) {
                   pixels[idx] = mapper(clamp01(0.54 + falloff * 0.42));
@@ -1299,7 +1279,6 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
           }
         }
 
-        // 2. Стеклянная колба: тёмное цветное стекло в паузе -> ослепительная нить накала на пике
         for (let dy = -6; dy <= 6; dy++) {
           const py = Math.round(bulb.cy) + dy;
           if (py < 0 || py >= H) continue;
@@ -1321,7 +1300,6 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
           }
         }
 
-        // 3. Длинная 8-лучевая ювелирная звезда на пике вспышки лампочки
         if (flash > 0.26) {
           const rayPower = clamp01((flash - 0.26) / 0.74);
           const curRayR = bulb.rayR * (0.52 + 0.48 * rayPower) * (0.85 + 0.15 * bFactor);
@@ -1329,7 +1307,6 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
         }
       }
 
-      // 4. Мерцающая золотая пыльца и снежинки под еловыми арками
       for (let d = 0; d < lightsDust.length; d++) {
         const dt = lightsDust[d];
         const wave = 0.5 - 0.5 * Math.cos(theta - dt.phase * tau);
@@ -1353,7 +1330,6 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
         }
       }
     } else if (decorMode === 'bulbs') {
-      // 1. Полупрозрачные круги микро-боке между нитями (Bayer 4x4)
       for (let k = 0; k < bulbsBokeh.length; k++) {
         const orb = bulbsBokeh[k];
         const env = 0.20 + 0.80 * Math.pow(0.5 - 0.5 * Math.cos(theta - orb.phase * tau), 1.3);
@@ -1381,14 +1357,12 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
         }
       }
 
-      // 2. Ярко перемигивающиеся огоньки на нити
       for (let b = 0; b < bulbs.length; b++) {
         const bulb = bulbs[b];
         const rawWave = 0.5 - 0.5 * Math.cos(theta - bulb.phaseShift * tau);
         const flash = clamp01(Math.pow(rawWave, 2.0) * bFactor);
         const mapper = bulb.mapper;
 
-        // Отсвет по проводу и оптическая корона вокруг огонька
         if (flash > 0.10) {
           const cRad = bulb.coronaR * (0.60 + 0.40 * flash) * (0.85 + 0.15 * bFactor);
           const span = Math.ceil(cRad + 1);
@@ -1417,7 +1391,6 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
           }
         }
 
-        // Стеклянная микро-капля
         for (let dy = -5; dy <= 5; dy++) {
           const py = Math.round(bulb.cy) + dy;
           if (py < 0 || py >= H) continue;
@@ -1445,13 +1418,12 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
         }
       }
     } else if (decorMode === 'frost') {
-      // 1. Живой параллакс-снегопад из-под сугробов (резные снежинки + пушистые хлопья, плавно тающие к низу шапки)
       const snowTop = 10.0;
       const snowSpan = H - 13.0;
 
       for (let i = 0; i < frostSnowfall.length; i++) {
         const p = frostSnowfall[i];
-        const fallT = (p.y0 + phase * p.speed) % 1; // 0 (у сугроба) .. 1 (внизу шапки)
+        const fallT = (p.y0 + phase * p.speed) % 1;
         const fadeOut = fallT > 0.72 ? (1 - (fallT - 0.72) / 0.28) : 1.0;
         const rScaled = p.r * fadeOut * (0.84 + 0.16 * bFactor);
         if (rScaled < 0.65) continue;
@@ -1487,14 +1459,12 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
         }
       }
 
-      // 2. Бегущие солнечные блики по граням сосулек и яркие 8-лучевые вспышки на их остриях
       for (let ic = 0; ic < icicles.length; ic++) {
         const item = icicles[ic];
         const wavePos = ((item.x / W) - phase + 1) % 1;
         const distWave = Math.min(wavePos, 1 - wavePos);
         const glint = clamp01(Math.exp(-(distWave * distWave) / 0.018) * bFactor);
 
-        // Скользящий по высоте сосульки внутренний кристальный блик
         const sweepY = item.rootY + ((phase + item.phase) % 1) * item.len;
         for (let dy = -3; dy <= 3; dy++) {
           const py = Math.round(sweepY) + dy;
@@ -1522,7 +1492,6 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
         }
       }
 
-      // 3. Мерцающие золотые и ледяные 8-лучевые звёзды среди падающего снега
       for (let s = 0; s < frostJewelStars.length; s++) {
         const st = frostJewelStars[s];
         const wave = 0.5 - 0.5 * Math.cos(theta - st.phase * tau);
@@ -1539,7 +1508,6 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
         }
       }
     } else {
-      // 'cane': двойной бегущий зеркальный блик по сатиновой ленте + вспыхивающие подвески-кристаллы
       for (let x = 0; x < W; x++) {
         const w1 = ((x / W) - phase + 1) % 1;
         const d1 = Math.min(w1, 1 - w1);
@@ -1570,7 +1538,6 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
         const wave = 0.5 - 0.5 * Math.cos(theta - (p * 0.25) * tau);
         const flash = clamp01(Math.pow(wave, 1.8) * bFactor);
 
-        // Ювелирная бусина подвески
         for (let dy = -3; dy <= 3; dy++) {
           for (let dx = -3; dx <= 3; dx++) {
             const r = Math.sqrt(dx * dx + dy * dy);
@@ -1602,11 +1569,8 @@ function generateAdventFestiveGarlandRetinaGif(colors, anim) {
 }
 
 /**
- * Генератор праздничной 3D-иконки 48×48 → 20×20px Retina 2x в стиле tab-ornament.js:
- *   - 'snowflake': плавно покачивающаяся (±12°) резная снежинка с ледяным переливом и орбитальными искрами
- *   - 'gift':      покачивающийся на колечке (±6°) 3D подарок с сатиновой лентой, бантом и бликом
- *   - 'tree':      трёхъярусная 3D ёлочка со снегом, каскадом 4-цветных огней и 8-лучевой звездой на макушке
- *   - 'bauble':    качающийся на нити (±6.5°) стеклянный 3D VIP-шар с золотым поясом и студийным бликом
+ * Генератор праздничной 3D-иконки 48×48 → 20×20px Retina 2x:
+ *   - 'snowflake', 'gift', 'tree', 'bauble'
  */
 function generateAdventFestiveIcon48Gif(colors, anim) {
   const W = 48;
@@ -1635,7 +1599,7 @@ function generateAdventFestiveIcon48Gif(colors, anim) {
     if (iconKind === 'snowflake') {
       const cx = 22.5;
       const cy = 25.0;
-      const rot = 0.21 * swingSin; // Плавный живой поворот кристалла ±12°
+      const rot = 0.21 * swingSin;
       const cosR = Math.cos(rot);
       const sinR = Math.sin(rot);
       const sheenPos = -22 + phase * 44;
@@ -1665,7 +1629,7 @@ function generateAdventFestiveIcon48Gif(colors, anim) {
     } else if (iconKind === 'gift') {
       const pivotX = 24.0;
       const pivotY = 3.0;
-      const ang = 0.105 * swingSin; // Маятниковое качание ±6°
+      const ang = 0.105 * swingSin;
       const cosA = Math.cos(ang);
       const sinA = Math.sin(ang);
       const sheenPos = -24 + phase * 48;
@@ -1766,7 +1730,6 @@ function generateAdventFestiveIcon48Gif(colors, anim) {
         }
       }
 
-      // Ярко перемигивающиеся ёлочные шарики-огоньки на ветвях
       for (let o = 0; o < ornaments.length; o++) {
         const orn = ornaments[o];
         const rawW = 0.5 - 0.5 * Math.cos(theta - orn.phase * tau);
@@ -1787,14 +1750,12 @@ function generateAdventFestiveIcon48Gif(colors, anim) {
         }
       }
 
-      // Сияющая 8-лучевая звезда на макушке ёлочки
       const starPulse = 0.35 + 0.65 * breath;
       splatAdventEightRayStar(pixels, W, H, cx, 7.2, 8.8 * (0.65 + 0.35 * breath), starPulse, advGoldIdx, false);
     } else {
-      // 'bauble': Качающийся на нити 3D стеклянный VIP-шар из tab-ornament.js
       const pivotX = 23.5;
       const pivotY = 1.5;
-      const ang = 0.115 * swingSin; // ±6.5°
+      const ang = 0.115 * swingSin;
       const cosA = Math.cos(ang);
       const sinA = Math.sin(ang);
       const lightTiltX = -0.38 - swingSin * 0.22;
@@ -1864,366 +1825,387 @@ function generateAdventFestiveIcon48Gif(colors, anim) {
 
   return encoder.finish();
 }
+
+/* =========================================================================
+   2B. ФОНОВЫЕ ЧАСТИЦЫ ВТОРОГО ПЛАНА (20 FPS UI, БЕЗ ТАЙЛОВЫХ РЯДОВ И БЕЗ ЧЕРНОТЫ ПРИ ИНВЕРСИИ)
+   ========================================================================= */
+
+const ADV_BG_HUE_LANES = 7;
+const ADV_BG_BRIGHT_STEPS = 36; // 7 × 36 = 252 ультраплавных гамма-шага без дизеринга и без резких белых вспышек
+const ADV_BG_GAMMA = 1.16;
+const ADV_BG_INV_GAMMA = 1 / ADV_BG_GAMMA;
+
 /**
- * Генератор бесшовного прозрачного тайла фоновых частиц для Festive-режимов (20 FPS, < 100 КБ):
- *   - 'snow'     (240×132): двуслойный параллакс-снегопад + морозные искры
- *   - 'bokeh'    (240×168): полупрозрачное оптическое боке (4x4 Bayer) + 8-лучевые звёзды
- *   - 'sparks'   (240×132): восходящие золотые/брендовые искры и конфетти с мерцанием
- *   - 'stardust' (240×132): деликатная диагональная звёздная пыль и алмазные вспышки
+ * Строит 256-цветную палитру от нейтрального якоря #808080 для CSS `background-blend-mode: hard-light`:
+ *   - В `hard-light` нейтральный серый [128, 128, 128] оставляет ЛЮБОЙ фон карточки (как тёмный #1A1A2E,
+ *     так и светлый инвертированный #E3E3EE в Gmail Dark Mode) неизменным, а смещение к цвету частицы
+ *     рендерит её истинный оригинальный оттенок (тёплое золото/акцент или морозно-голубой снег) без единого
+ *     чёрного или грязно-серого пикселя на любой интенсивности (40–150%).
  */
-/**
- * Мягкая 256-цветная ambient-палитра специально для ФОНОВЫХ частиц:
- * Смешивает оттенки снега, золота и бренда с фоном карточки (cardBgRgb) на 5..42% непрозрачности,
- * благодаря чему частицы выглядят полупрозрачным вторым планом без резкого контраста и без сетки Bayer-точек.
- *   - 0: прозрачный фон
- *   - 1..85   (85 сл.): мягкий морозный снег (cardBg -> приглушённый голубовато-белый)
- *   - 86..170 (85 сл.): мягкое тёплое золото / шампань (cardBg -> приглушённый highlight)
- *   - 171..255 (85 сл.): мягкий брендовый тон (cardBg -> приглушённый accent)
- */
-function buildAdventAmbientBgPalette(colors, maxAlphaScale = 1.0) {
+function buildAdventHardLightBgPalette(colors, fxMode, intensityScale = 1.0) {
   const palette = new Array(256);
+  const neutral = [128, 128, 128];
   palette[0] = [0, 0, 0];
+  for (let i = 1; i < 256; i++) palette[i] = [128, 128, 128];
 
-  const bg = colors.cardBgRgb || [26, 26, 46];
-  const frostTint = lerpColor([195, 220, 250], [255, 255, 255], 0.55);
-  const goldTint = lerpColor(colors.highlightRgb, [255, 244, 206], 0.45);
-  const brandTint = lerpColor(colors.accentRgb, colors.shimmerRgb, 0.38);
+  let lane0Rgb;
+  let laneMidRgb;
+  let lane1Rgb;
+  let maxCap0;
+  let maxCap1;
 
-  // Максимальная видимость на пике ядра частицы строго ограничена (~34% при 100% слайдера, до ~48% при 150%)
-  const frostCap = clamp(0.32 * maxAlphaScale, 0.12, 0.48);
-  const goldCap = clamp(0.34 * maxAlphaScale, 0.13, 0.50);
-  const brandCap = clamp(0.30 * maxAlphaScale, 0.11, 0.45);
+  if (fxMode === 'bokeh') {
+    lane0Rgb = lerpColor(colors.highlightRgb, [255, 232, 174], 0.28);
+    lane1Rgb = lerpColor(colors.accentRgb, colors.highlightRgb, 0.16);
+    laneMidRgb = lerpColor(lane0Rgb, lane1Rgb, 0.48);
+    maxCap0 = clamp(0.46 * intensityScale, 0.17, 0.64);
+    maxCap1 = clamp(0.42 * intensityScale, 0.15, 0.58);
+  } else {
+    // 'snow': морозный небесно-голубой + мягкая снежная дымка (видны и на тёмном, и на светлом инвертированном фоне)
+    lane0Rgb = [106, 186, 255];
+    lane1Rgb = [232, 245, 255];
+    laneMidRgb = [174, 218, 255];
+    maxCap0 = clamp(0.44 * intensityScale, 0.16, 0.60);
+    maxCap1 = clamp(0.42 * intensityScale, 0.15, 0.58);
+  }
 
-  for (let i = 0; i < 85; i++) {
-    const t = (i + 1) / 85;
-    palette[1 + i] = lerpColor(bg, frostTint, t * frostCap);
-    palette[86 + i] = lerpColor(bg, goldTint, t * goldCap);
-    palette[171 + i] = lerpColor(bg, brandTint, t * brandCap);
+  for (let m = 0; m < ADV_BG_HUE_LANES; m++) {
+    const mix = m / (ADV_BG_HUE_LANES - 1);
+    const tint = mix <= 0.5
+      ? lerpColor(lane0Rgb, laneMidRgb, mix / 0.5)
+      : lerpColor(laneMidRgb, lane1Rgb, (mix - 0.5) / 0.5);
+    const maxCap = maxCap0 * (1 - mix) + maxCap1 * mix;
+
+    for (let e = 0; e < ADV_BG_BRIGHT_STEPS; e++) {
+      const level = Math.pow((e + 1) / ADV_BG_BRIGHT_STEPS, ADV_BG_GAMMA);
+      palette[1 + m * ADV_BG_BRIGHT_STEPS + e] = lerpColor(neutral, tint, level * maxCap);
+    }
   }
 
   return palette;
 }
 
-function splatSoftAmbientGlow(alphaBuf, kindBuf, W, H, cx, cy, radius, strength, kindCode) {
-  if (strength <= 0.02 || radius <= 0.4) return;
-  const span = Math.ceil(radius + 1);
+/**
+ * Деликатная дышащая фоновая вуаль второго плана (по референсу tab-lootbox.js).
+ */
+function fillAdventAmbientVeil(bufA, bufB, W, H, theta, isBokeh) {
+  const a1x = W * (0.20 + 0.07 * Math.sin(theta));
+  const a1y = H * (0.34 + 0.15 * Math.cos(theta));
+  const a2x = W * (0.56 - 0.06 * Math.cos(theta));
+  const a2y = H * (0.74 - 0.14 * Math.sin(theta));
+
+  const b1x = W * (0.83 + 0.06 * Math.cos(theta));
+  const b1y = H * (0.56 + 0.15 * Math.sin(theta));
+  const b2x = W * (0.38 - 0.05 * Math.sin(theta));
+  const b2y = H * (0.24 + 0.13 * Math.cos(theta));
+
+  const ampScale = isBokeh ? 1.0 : 0.72;
+  const aAmp1 = (0.18 + 0.04 * Math.sin(theta + 0.5)) * ampScale;
+  const aAmp2 = (0.13 + 0.03 * Math.cos(theta - 0.7)) * ampScale;
+  const bAmp1 = (0.20 + 0.04 * Math.cos(theta)) * ampScale;
+  const bAmp2 = (0.12 + 0.03 * Math.sin(theta + 1.1)) * ampScale;
+
+  const invSigX1 = 1 / (W * 0.28);
+  const invSigY1 = 1 / (H * 0.68);
+  const invSigX2 = 1 / (W * 0.24);
+  const invSigY2 = 1 / (H * 0.62);
+
+  for (let y = 0; y < H; y++) {
+    const row = y * W;
+    const ay1 = (y - a1y) * invSigY1;
+    const ay2 = (y - a2y) * invSigY2;
+    const by1 = (y - b1y) * invSigY1;
+    const by2 = (y - b2y) * invSigY2;
+
+    const ay1Sq = ay1 * ay1;
+    const ay2Sq = ay2 * ay2;
+    const by1Sq = by1 * by1;
+    const by2Sq = by2 * by2;
+
+    for (let x = 0; x < W; x++) {
+      const ax1 = (x - a1x) * invSigX1;
+      const ax2 = (x - a2x) * invSigX2;
+      const bx1 = (x - b1x) * invSigX1;
+      const bx2 = (x - b2x) * invSigX2;
+
+      const dA1 = ax1 * ax1 + ay1Sq;
+      const dA2 = ax2 * ax2 + ay2Sq;
+      const dB1 = bx1 * bx1 + by1Sq;
+      const dB2 = bx2 * bx2 + by2Sq;
+
+      bufA[row + x] = (dA1 < 4.5 ? Math.exp(-dA1) * aAmp1 : 0) + (dA2 < 4.5 ? Math.exp(-dA2) * aAmp2 : 0);
+      bufB[row + x] = (dB1 < 4.5 ? Math.exp(-dB1) * bAmp1 : 0) + (dB2 < 4.5 ? Math.exp(-dB2) * bAmp2 : 0);
+    }
+  }
+}
+
+/**
+ * Мягкое расфокусированное пятно боке без контурного кольца и без резкой границы.
+ */
+function splatAdventSoftOrb(bufA, bufB, W, H, cx, cy, radius, strength, laneMix) {
+  if (strength <= 0.004 || radius <= 0.8) return;
+  const x0 = Math.max(0, Math.floor(cx - radius - 1));
+  const x1 = Math.min(W - 1, Math.ceil(cx + radius + 1));
+  const y0 = Math.max(0, Math.floor(cy - radius - 1));
+  const y1 = Math.min(H - 1, Math.ceil(cy + radius + 1));
+  if (x0 > x1 || y0 > y1) return;
+
   const invR = 1 / radius;
+  const mulA = strength * (1 - laneMix);
+  const mulB = strength * laneMix;
 
-  for (let dy = -span; dy <= span; dy++) {
-    const rawY = Math.round(cy) + dy;
-    const py = ((rawY % H) + H) % H;
-    const ddy = rawY - cy;
+  for (let py = y0; py <= y1; py++) {
+    const ny = (py - cy) * invR;
+    const nySq = ny * ny;
+    const row = py * W;
 
-    for (let dx = -span; dx <= span; dx++) {
-      const rawX = Math.round(cx) + dx;
-      const px = ((rawX % W) + W) % W;
-      const ddx = rawX - cx;
+    for (let px = x0; px <= x1; px++) {
+      const nx = (px - cx) * invR;
+      const rSq = nx * nx + nySq;
+      if (rSq >= 1.0) continue;
 
-      const rNorm = Math.sqrt(ddx * ddx + ddy * ddy) * invR;
-      if (rNorm >= 1.0) continue;
-
-      // Гладкий колоколообразный профиль (smoothstep^2) — мягкие края без резкой границы
-      const u = 1 - rNorm;
-      const val = u * u * (3 - 2 * u) * strength;
-      const idx = py * W + px;
-      if (val > alphaBuf[idx]) {
-        alphaBuf[idx] = val;
-        kindBuf[idx] = kindCode;
-      }
+      const u = 1 - Math.sqrt(rSq);
+      const bell = u * u * (3 - 2 * u) * (0.54 + 0.46 * u);
+      bufA[row + px] += bell * mulA;
+      bufB[row + px] += bell * mulB;
     }
   }
 }
 
-function splatSoftAmbientStar(alphaBuf, kindBuf, W, H, cx, cy, radius, strength, kindCode) {
-  if (strength <= 0.03 || radius <= 0.8) return;
-  const span = Math.ceil(radius + 1);
+/**
+ * Мягкая расфокусированная частица второго плана (ореол + сглаженное гауссовское ядро без резкого пика).
+ */
+function splatAdventSoftMote(bufA, bufB, W, H, cx, cy, radius, strength, laneMix) {
+  if (strength <= 0.006 || radius <= 0.5) return;
+  const haloR = radius * 2.35;
+  const x0 = Math.max(0, Math.floor(cx - haloR - 1));
+  const x1 = Math.min(W - 1, Math.ceil(cx + haloR + 1));
+  const y0 = Math.max(0, Math.floor(cy - haloR - 1));
+  const y1 = Math.min(H - 1, Math.ceil(cy + haloR + 1));
+  if (x0 > x1 || y0 > y1) return;
 
-  for (let dy = -span; dy <= span; dy++) {
-    const rawY = Math.round(cy) + dy;
-    const py = ((rawY % H) + H) % H;
-    const fdy = rawY - cy;
+  const invHaloR = 1 / haloR;
+  const invCoreSq = 1 / (radius * radius * 0.72);
+  const mulA = strength * (1 - laneMix);
+  const mulB = strength * laneMix;
 
-    for (let dx = -span; dx <= span; dx++) {
-      const rawX = Math.round(cx) + dx;
-      const px = ((rawX % W) + W) % W;
-      const fdx = rawX - cx;
+  for (let py = y0; py <= y1; py++) {
+    const dy = py - cy;
+    const dySq = dy * dy;
+    const row = py * W;
 
-      const st = fourPointStarField(fdx, fdy, radius, radius);
-      const halo = Math.max(0, 1 - Math.sqrt(fdx * fdx + fdy * fdy) / (radius * 0.62)) * 0.48;
-      const raw = Math.max(st > 0 ? clamp01(st / 0.54) : 0, halo);
-      if (raw <= 0.03) continue;
+    for (let px = x0; px <= x1; px++) {
+      const dx = px - cx;
+      const distSq = dx * dx + dySq;
+      const dist = Math.sqrt(distSq);
+      if (dist >= haloR) continue;
 
-      const val = raw * strength;
-      const idx = py * W + px;
-      if (val > alphaBuf[idx]) {
-        alphaBuf[idx] = val;
-        kindBuf[idx] = kindCode;
-      }
+      const hU = 1 - dist * invHaloR;
+      const softHalo = hU * hU * (3 - 2 * hU) * 0.36;
+      const softCore = distSq * invCoreSq < 4.5 ? Math.exp(-distSq * invCoreSq) * 0.64 : 0;
+      const val = softHalo + softCore;
+
+      bufA[row + px] += val * mulA;
+      bufB[row + px] += val * mulB;
     }
   }
 }
 
-function generateAdventFestiveBgGif(colors, anim) {
-  const fxMode = anim.festiveBgFx || 'snow';
+function flushAdventBgToPixels(bufA, bufB, W, H, pixels) {
+  const total = W * H;
+  for (let i = 0; i < total; i++) {
+    const a = bufA[i];
+    const b = bufB[i];
+    const sum = a + b;
+
+    if (sum <= 0.008) {
+      pixels[i] = 0;
+      continue;
+    }
+
+    const energy = clamp01(1 - Math.exp(-1.18 * sum));
+    const eLinear = Math.pow(energy, ADV_BG_INV_GAMMA) * ADV_BG_BRIGHT_STEPS;
+    if (eLinear < 0.48) {
+      pixels[i] = 0;
+      continue;
+    }
+
+    const mix = clamp01(b / sum);
+    const eIdx = clamp(Math.round(eLinear) - 1, 0, ADV_BG_BRIGHT_STEPS - 1);
+    const mIdx = clamp(Math.round(mix * (ADV_BG_HUE_LANES - 1)), 0, ADV_BG_HUE_LANES - 1);
+    pixels[i] = 1 + mIdx * ADV_BG_BRIGHT_STEPS + eIdx;
+  }
+}
+
+// 11 расфокусированных пятен боке разного диаметра (5.2 .. 17.6px) с хаотичными 2-гармоническими траекториями Лиссажу
+const ADVENT_BOKEH_ORBS = [
+  { x: 0.09, y: 0.68, r: 14.5, ox1:  5.5, oy1: -4.2, ox2: -2.4, oy2:  1.8, px: 0.04, py: 0.21, mix: 0.06, str: 0.30 },
+  { x: 0.19, y: 0.28, r:  7.4, ox1: -4.8, oy1:  3.6, ox2:  2.2, oy2: -2.0, px: 0.38, py: 0.64, mix: 0.12, str: 0.34 },
+  { x: 0.31, y: 0.56, r: 17.6, ox1:  6.2, oy1:  4.4, ox2: -2.8, oy2: -1.9, px: 0.71, py: 0.12, mix: 0.18, str: 0.26 },
+  { x: 0.43, y: 0.22, r:  5.6, ox1: -5.2, oy1: -3.5, ox2:  2.0, oy2:  2.4, px: 0.17, py: 0.83, mix: 0.25, str: 0.35 },
+  { x: 0.52, y: 0.76, r: 12.8, ox1:  5.0, oy1: -4.6, ox2:  2.6, oy2:  1.7, px: 0.53, py: 0.37, mix: 0.36, str: 0.29 },
+  { x: 0.63, y: 0.36, r:  9.2, ox1: -5.8, oy1:  4.0, ox2: -2.1, oy2: -2.2, px: 0.86, py: 0.51, mix: 0.52, str: 0.32 },
+  { x: 0.73, y: 0.78, r:  6.4, ox1:  4.6, oy1: -3.8, ox2: -2.3, oy2:  2.1, px: 0.29, py: 0.92, mix: 0.68, str: 0.34 },
+  { x: 0.84, y: 0.31, r: 15.8, ox1: -6.0, oy1:  4.2, ox2:  2.5, oy2: -1.8, px: 0.64, py: 0.19, mix: 0.82, str: 0.28 },
+  { x: 0.92, y: 0.66, r:  8.2, ox1: -4.4, oy1: -3.9, ox2:  1.9, oy2:  2.3, px: 0.91, py: 0.74, mix: 0.88, str: 0.32 },
+  { x: 0.25, y: 0.82, r:  5.2, ox1:  4.2, oy1: -3.2, ox2: -1.8, oy2: -1.6, px: 0.46, py: 0.08, mix: 0.14, str: 0.33 },
+  { x: 0.68, y: 0.18, r: 11.0, ox1:  4.8, oy1:  3.8, ox2: -2.2, oy2:  1.9, px: 0.11, py: 0.59, mix: 0.44, str: 0.29 }
+];
+
+// 18 мягких микро-частиц боке разных размеров (1.35 .. 3.35px) со свободным 360° хаотичным дрейфом (без вертикальных рядов)
+const ADVENT_BOKEH_MOTES = [
+  { x0: 0.07, y0: 0.46, vx:  15, vy: -12, r: 1.55, sway: 3.4, freq: 1.6, seed: 0.03, p2: 0.4, mix: 0.08, str: 0.52 },
+  { x0: 0.14, y0: 0.24, vx: -11, vy:  14, r: 2.35, sway: 4.0, freq: 1.3, seed: 0.58, p2: 1.7, mix: 0.14, str: 0.46 },
+  { x0: 0.22, y0: 0.72, vx:  18, vy: -16, r: 1.40, sway: 3.0, freq: 1.9, seed: 0.24, p2: 2.6, mix: 0.10, str: 0.54 },
+  { x0: 0.29, y0: 0.36, vx: -16, vy:  -9, r: 3.15, sway: 4.6, freq: 1.2, seed: 0.81, p2: 0.9, mix: 0.22, str: 0.40 },
+  { x0: 0.35, y0: 0.18, vx:  13, vy:  15, r: 1.75, sway: 3.6, freq: 1.7, seed: 0.41, p2: 3.8, mix: 0.16, str: 0.50 },
+  { x0: 0.39, y0: 0.82, vx: -14, vy: -17, r: 2.05, sway: 3.8, freq: 1.5, seed: 0.92, p2: 2.1, mix: 0.28, str: 0.48 },
+  { x0: 0.46, y0: 0.52, vx:  19, vy:   8, r: 1.35, sway: 2.8, freq: 2.1, seed: 0.14, p2: 4.5, mix: 0.12, str: 0.54 },
+  { x0: 0.51, y0: 0.28, vx: -17, vy:  13, r: 2.75, sway: 4.2, freq: 1.4, seed: 0.69, p2: 1.2, mix: 0.38, str: 0.44 },
+  { x0: 0.57, y0: 0.68, vx:  12, vy: -19, r: 1.65, sway: 3.5, freq: 1.8, seed: 0.33, p2: 5.1, mix: 0.30, str: 0.50 },
+  { x0: 0.62, y0: 0.16, vx:  16, vy:  12, r: 2.20, sway: 3.9, freq: 1.5, seed: 0.86, p2: 0.6, mix: 0.48, str: 0.46 },
+  { x0: 0.67, y0: 0.58, vx: -19, vy: -11, r: 3.35, sway: 4.8, freq: 1.1, seed: 0.49, p2: 2.9, mix: 0.62, str: 0.39 },
+  { x0: 0.72, y0: 0.34, vx:  14, vy: -14, r: 1.45, sway: 3.1, freq: 2.0, seed: 0.08, p2: 3.4, mix: 0.56, str: 0.53 },
+  { x0: 0.77, y0: 0.84, vx: -13, vy: -18, r: 1.95, sway: 3.7, freq: 1.6, seed: 0.63, p2: 4.9, mix: 0.74, str: 0.48 },
+  { x0: 0.82, y0: 0.22, vx: -18, vy:  15, r: 2.50, sway: 4.1, freq: 1.3, seed: 0.27, p2: 1.5, mix: 0.80, str: 0.45 },
+  { x0: 0.87, y0: 0.54, vx:  11, vy:  14, r: 1.50, sway: 3.2, freq: 1.9, seed: 0.76, p2: 5.6, mix: 0.86, str: 0.52 },
+  { x0: 0.93, y0: 0.38, vx: -15, vy: -13, r: 2.15, sway: 3.6, freq: 1.5, seed: 0.19, p2: 2.3, mix: 0.90, str: 0.47 },
+  { x0: 0.17, y0: 0.58, vx:  16, vy:  11, r: 2.85, sway: 4.4, freq: 1.2, seed: 0.73, p2: 4.1, mix: 0.18, str: 0.42 },
+  { x0: 0.44, y0: 0.78, vx:  -9, vy: -16, r: 1.60, sway: 3.3, freq: 1.8, seed: 0.54, p2: 0.8, mix: 0.34, str: 0.50 }
+];
+
+// 8 дальних сильно размытых снежных облачков боке (7.2 .. 15.6px)
+const ADVENT_SNOW_ORBS = [
+  { x: 0.12, y: 0.30, r: 13.5, ox1:  6.0, oy1:  3.8, ox2: -2.4, oy2:  1.8, px: 0.08, py: 0.31, mix: 0.25, str: 0.26 },
+  { x: 0.28, y: 0.72, r:  9.4, ox1: -5.4, oy1:  4.2, ox2:  2.2, oy2: -1.9, px: 0.44, py: 0.72, mix: 0.65, str: 0.28 },
+  { x: 0.44, y: 0.26, r: 15.6, ox1:  5.8, oy1: -3.6, ox2: -2.6, oy2:  2.1, px: 0.79, py: 0.16, mix: 0.40, str: 0.24 },
+  { x: 0.58, y: 0.66, r:  7.2, ox1: -4.8, oy1:  4.0, ox2:  2.0, oy2:  1.7, px: 0.21, py: 0.88, mix: 0.75, str: 0.30 },
+  { x: 0.72, y: 0.34, r: 12.2, ox1:  5.6, oy1:  4.4, ox2: -2.3, oy2: -2.0, px: 0.61, py: 0.47, mix: 0.30, str: 0.27 },
+  { x: 0.87, y: 0.68, r: 14.2, ox1: -6.2, oy1: -3.8, ox2:  2.5, oy2:  1.8, px: 0.93, py: 0.24, mix: 0.55, str: 0.25 },
+  { x: 0.19, y: 0.54, r:  8.0, ox1:  4.6, oy1: -3.4, ox2: -1.9, oy2:  2.2, px: 0.35, py: 0.63, mix: 0.80, str: 0.29 },
+  { x: 0.81, y: 0.22, r:  8.8, ox1: -5.0, oy1:  3.6, ox2:  2.1, oy2: -1.7, px: 0.68, py: 0.09, mix: 0.20, str: 0.28 }
+];
+
+// 20 разноразмерных мягких снежинок-пушинок (1.40 .. 4.75px) с хаотичной воздушной турбулентностью и разными углами сноса
+const ADVENT_SNOW_FLAKES = [
+  { x0: 0.06, y0: 0.18, vx:  26, vy:  24, r: 3.85, tx: 5.2, ty: 3.0, freq: 1.4, seed: 0.02, p2: 0.5, mix: 0.62, str: 0.44 },
+  { x0: 0.16, y0: 0.12, vx: -18, vy:  28, r: 1.95, tx: 4.0, ty: 2.4, freq: 1.9, seed: 0.54, p2: 2.1, mix: 0.32, str: 0.50 },
+  { x0: 0.24, y0: 0.44, vx:  31, vy:  12, r: 1.50, tx: 3.6, ty: 3.8, freq: 2.1, seed: 0.27, p2: 3.7, mix: 0.78, str: 0.52 },
+  { x0: 0.31, y0: 0.14, vx: -24, vy:  25, r: 4.65, tx: 5.8, ty: 3.2, freq: 1.2, seed: 0.79, p2: 1.1, mix: 0.44, str: 0.39 },
+  { x0: 0.37, y0: 0.56, vx:  19, vy:  22, r: 2.55, tx: 4.5, ty: 2.8, freq: 1.6, seed: 0.13, p2: 4.4, mix: 0.24, str: 0.47 },
+  { x0: 0.43, y0: 0.26, vx: -29, vy:  15, r: 1.70, tx: 3.8, ty: 3.5, freq: 2.0, seed: 0.66, p2: 0.8, mix: 0.70, str: 0.51 },
+  { x0: 0.49, y0: 0.10, vx:  15, vy:  30, r: 3.30, tx: 5.0, ty: 2.6, freq: 1.5, seed: 0.39, p2: 5.2, mix: 0.52, str: 0.45 },
+  { x0: 0.55, y0: 0.62, vx: -16, vy:  19, r: 1.40, tx: 3.4, ty: 3.2, freq: 2.2, seed: 0.91, p2: 2.8, mix: 0.36, str: 0.53 },
+  { x0: 0.61, y0: 0.20, vx:  28, vy:  21, r: 4.75, tx: 6.0, ty: 3.4, freq: 1.1, seed: 0.47, p2: 1.6, mix: 0.58, str: 0.38 },
+  { x0: 0.67, y0: 0.42, vx: -22, vy:  26, r: 2.20, tx: 4.2, ty: 2.7, freq: 1.8, seed: 0.18, p2: 3.9, mix: 0.82, str: 0.49 },
+  { x0: 0.73, y0: 0.15, vx:  21, vy:  29, r: 2.95, tx: 4.8, ty: 2.9, freq: 1.5, seed: 0.72, p2: 0.3, mix: 0.28, str: 0.46 },
+  { x0: 0.79, y0: 0.52, vx:  24, vy:  -7, r: 1.65, tx: 3.9, ty: 4.1, freq: 1.9, seed: 0.33, p2: 4.8, mix: 0.66, str: 0.48 },
+  { x0: 0.85, y0: 0.16, vx: -27, vy:  23, r: 3.60, tx: 5.4, ty: 3.1, freq: 1.3, seed: 0.84, p2: 2.4, mix: 0.46, str: 0.43 },
+  { x0: 0.92, y0: 0.34, vx: -20, vy:  27, r: 1.85, tx: 4.1, ty: 2.6, freq: 1.8, seed: 0.08, p2: 5.7, mix: 0.74, str: 0.50 },
+  { x0: 0.12, y0: 0.60, vx:  23, vy:  18, r: 2.70, tx: 4.6, ty: 3.0, freq: 1.6, seed: 0.61, p2: 1.4, mix: 0.40, str: 0.46 },
+  { x0: 0.27, y0: 0.28, vx: -14, vy:  -9, r: 1.55, tx: 3.7, ty: 3.9, freq: 2.0, seed: 0.95, p2: 3.2, mix: 0.86, str: 0.47 },
+  { x0: 0.52, y0: 0.38, vx:  25, vy:  20, r: 2.10, tx: 4.3, ty: 2.8, freq: 1.7, seed: 0.23, p2: 4.1, mix: 0.30, str: 0.49 },
+  { x0: 0.69, y0: 0.64, vx: -25, vy:  17, r: 3.15, tx: 4.9, ty: 3.1, freq: 1.4, seed: 0.57, p2: 0.9, mix: 0.54, str: 0.44 },
+  { x0: 0.88, y0: 0.56, vx: -17, vy:  21, r: 2.40, tx: 4.4, ty: 2.9, freq: 1.6, seed: 0.42, p2: 2.7, mix: 0.68, str: 0.47 },
+  { x0: 0.34, y0: 0.72, vx:  18, vy:  14, r: 1.75, tx: 3.8, ty: 2.7, freq: 1.9, seed: 0.76, p2: 5.0, mix: 0.38, str: 0.50 }
+];
+
+function generateAdventFestiveBgGif(colors, anim, customDims = null) {
+  const fxMode = anim.festiveBgFx === 'bokeh' ? 'bokeh' : 'snow';
   const meta = getFestiveBgMeta(fxMode);
-  const W = meta.width;   // 320 (Retina 2x -> 160px)
-  const H = meta.height;  // 216 (Retina 2x -> 108px)
+  const W = customDims ? customDims.w : meta.width;
+  const H = customDims ? customDims.h : meta.height;
+  const sizeScale = W / meta.width;
+  const total = W * H;
   const tau = Math.PI * 2;
 
-  // Замедленный бархатный тайминг для фона: delayCs = 9 (90 мс/кадр) и удлинённый цикл (~6.5с на calm)
-  const bgDelayCs = 9;
-  const baseFrames = anim.frameCount || 54;
-  const frameCount = baseFrames >= 50 ? 72 : (baseFrames >= 38 ? 56 : 42);
-
+  const frameCount = anim.bgFrames || 96;
+  const delayCs = anim.bgDelayCs || ADVENT_FRAME_DELAY_CS;
   const rawInt = typeof anim.festiveBgIntensity === 'number' ? anim.festiveBgIntensity : 100;
   const bFactor = clamp(rawInt / 100, 0.4, 1.5);
 
-  const ambientPalette = buildAdventAmbientBgPalette(colors, bFactor);
-  const encoder = new PureGifEncoder(W, H, ambientPalette, {
-    delayCs: bgDelayCs,
+  const isBokeh = fxMode === 'bokeh';
+  const palette = buildAdventHardLightBgPalette(colors, fxMode, bFactor);
+  const encoder = new PureGifEncoder(W, H, palette, {
+    delayCs,
     transparent: true,
     transparentIndex: 0
   });
 
-  const alphaBuf = new Float32Array(W * H);
-  const kindBuf = new Uint8Array(W * H); // 0 = frost, 1 = gold, 2 = brand
-  const pixels = new Uint8Array(W * H);
+  const bufA = new Float32Array(total);
+  const bufB = new Float32Array(total);
+  const pixels = new Uint8Array(total);
 
-  const flushBuffersToPixels = () => {
-    for (let i = 0; i < W * H; i++) {
-      const a = alphaBuf[i];
-      if (a <= 0.035) {
-        pixels[i] = 0;
-      } else {
-        const slot = Math.min(84, Math.max(0, Math.round(clamp01(a) * 84)));
-        const k = kindBuf[i];
-        pixels[i] = (k === 1 ? 86 : (k === 2 ? 171 : 1)) + slot;
-      }
+  const orbsList = isBokeh ? ADVENT_BOKEH_ORBS : ADVENT_SNOW_ORBS;
+
+  for (let f = 0; f < frameCount; f++) {
+    const phase = f / frameCount;
+    const theta = phase * tau;
+
+    // 1. Плавная дышащая вуаль второго плана на честных 20 FPS
+    fillAdventAmbientVeil(bufA, bufB, W, H, theta, isBokeh);
+
+    // 2. Разноразмерные сильно расфокусированные диски боке на кривых Лиссажу
+    for (let i = 0; i < orbsList.length; i++) {
+      const orb = orbsList[i];
+      const breath = 0.5 - 0.5 * Math.cos(theta - orb.px * tau);
+      const env = 0.28 + 0.72 * breath;
+      const dx = orb.ox1 * Math.sin(theta + orb.px * tau) + orb.ox2 * Math.cos(theta * 2 + orb.py * tau);
+      const dy = orb.oy1 * Math.cos(theta + orb.py * tau) + orb.oy2 * Math.sin(theta * 2 + orb.px * tau);
+      const cx = orb.x * W + dx * sizeScale;
+      const cy = orb.y * H + dy * sizeScale;
+      const rad = orb.r * sizeScale * (0.90 + 0.10 * breath);
+      splatAdventSoftOrb(bufA, bufB, W, H, cx, cy, rad, orb.str * env, orb.mix);
     }
-  };
 
-  if (fxMode === 'snow') {
-    // Эстафетные колонны по 3 снежинки (STEPS = 3): за 6.5с каждая проходит лишь 1/3 высоты (H/3 = 72px -> 36 CSS px, ~5.5 px/с!)
-    const STEPS = 3;
-    const snowColumns = [
-      { x0: 0.10, yOff: 0.04, r: 4.8, sway: 4.5, phase: 0.05, crystal: true,  strength: 0.86 },
-      { x0: 0.56, yOff: 0.19, r: 4.4, sway: 4.0, phase: 0.52, crystal: true,  strength: 0.82 },
-      { x0: 0.28, yOff: 0.11, r: 3.4, sway: 3.5, phase: 0.28, crystal: false, strength: 0.72 },
-      { x0: 0.77, yOff: 0.26, r: 3.6, sway: 3.8, phase: 0.74, crystal: false, strength: 0.74 },
-      { x0: 0.42, yOff: 0.02, r: 2.4, sway: 2.6, phase: 0.41, crystal: false, strength: 0.54 },
-      { x0: 0.90, yOff: 0.16, r: 2.5, sway: 2.8, phase: 0.88, crystal: false, strength: 0.56 }
-    ];
+    // 3. Хаотичные разнонаправленные частицы второго плана без рядов и без склеек
+    if (isBokeh) {
+      for (let i = 0; i < ADVENT_BOKEH_MOTES.length; i++) {
+        const mt = ADVENT_BOKEH_MOTES[i];
+        const u = (phase + mt.seed) % 1;
+        const env = Math.pow(Math.sin(u * Math.PI), 1.5);
+        if (env <= 0.02) continue;
 
-    for (let f = 0; f < frameCount; f++) {
-      const phase = f / frameCount;
-      const theta = phase * tau;
-      alphaBuf.fill(0);
+        const drift = u - 0.5;
+        const curlAngle = u * tau * mt.freq + mt.p2;
+        const perpWave = Math.sin(curlAngle) * mt.sway;
+        const longWave = Math.cos(curlAngle * 0.7) * (mt.sway * 0.55);
 
-      for (let c = 0; c < snowColumns.length; c++) {
-        const col = snowColumns[c];
-        for (let k = 0; k < STEPS; k++) {
-          // Бесшовная передача позиции k -> (k + 1) % STEPS
-          const u = (col.yOff + (k + phase) / STEPS) % 1;
-          const cy = u * H;
-          const swayAngle = u * tau * STEPS + col.phase * tau;
-          const cx = (col.x0 * W + Math.sin(swayAngle) * col.sway + W) % W;
-          const breath = 0.78 + 0.22 * Math.sin(theta + (col.phase + k / STEPS) * tau);
+        const cx = mt.x0 * W + (mt.vx * drift + perpWave) * sizeScale;
+        const cy = mt.y0 * H + (mt.vy * drift + longWave) * sizeScale;
+        const rad = mt.r * sizeScale * (0.86 + 0.14 * env);
+        splatAdventSoftMote(bufA, bufB, W, H, cx, cy, rad, mt.str * env, mt.mix);
+      }
+    } else {
+      for (let i = 0; i < ADVENT_SNOW_FLAKES.length; i++) {
+        const fl = ADVENT_SNOW_FLAKES[i];
+        const u = (phase + fl.seed) % 1;
+        const env = Math.pow(Math.sin(u * Math.PI), 1.45);
+        if (env <= 0.02) continue;
 
-          if (col.crystal) {
-            const span = Math.ceil(col.r + 1.5);
-            for (let dy = -span; dy <= span; dy++) {
-              const rawY = Math.round(cy) + dy;
-              const py = ((rawY % H) + H) % H;
-              for (let dx = -span; dx <= span; dx++) {
-                const rawX = Math.round(cx) + dx;
-                const px = ((rawX % W) + W) % W;
-                const cr = sixRaySnowflakeField(rawX - cx, rawY - cy, col.r);
-                if (cr > 0.14) {
-                  const val = cr * col.strength * breath;
-                  const idx = py * W + px;
-                  if (val > alphaBuf[idx]) {
-                    alphaBuf[idx] = val;
-                    kindBuf[idx] = 0;
-                  }
-                }
-              }
-            }
-          } else {
-            splatSoftAmbientGlow(alphaBuf, kindBuf, W, H, cx, cy, col.r, col.strength * breath, 0);
-          }
+        const drift = u - 0.35;
+        const turbAngle = u * tau * fl.freq + fl.p2;
+        const wx = Math.sin(turbAngle) * fl.tx;
+        const wy = Math.cos(turbAngle * 0.85) * fl.ty;
+
+        const cx = fl.x0 * W + (fl.vx * drift + wx) * sizeScale;
+        const cy = fl.y0 * H + (fl.vy * drift + wy) * sizeScale;
+        const rad = fl.r * sizeScale * (0.88 + 0.12 * env);
+
+        if (fl.r >= 3.2) {
+          splatAdventSoftOrb(bufA, bufB, W, H, cx, cy, rad * 1.35, fl.str * env, fl.mix);
+        } else {
+          splatAdventSoftMote(bufA, bufB, W, H, cx, cy, rad, fl.str * env, fl.mix);
         }
       }
-
-      flushBuffersToPixels();
-      encoder.addFrame(pixels);
     }
-  } else if (fxMode === 'bokeh') {
-    // Плавные гладкие круги оптического боке БЕЗ дизеринга точками + редкие мягкие блики
-    const orbs = [
-      { x0: 0.13, y0: 0.24, r: 19.0, ox: 3.5, oy: 2.5, phase: 0.00, kind: 1, strength: 0.78 },
-      { x0: 0.44, y0: 0.72, r: 22.0, ox: -3.0, oy: 3.0, phase: 0.35, kind: 2, strength: 0.72 },
-      { x0: 0.74, y0: 0.28, r: 17.5, ox: 3.0, oy: -2.5, phase: 0.68, kind: 0, strength: 0.74 },
-      { x0: 0.89, y0: 0.74, r: 20.0, ox: -3.5, oy: -2.5, phase: 0.18, kind: 1, strength: 0.76 },
-      { x0: 0.26, y0: 0.82, r: 15.0, ox: 2.5, oy: -2.5, phase: 0.54, kind: 0, strength: 0.66 },
-      { x0: 0.58, y0: 0.42, r: 16.5, ox: -2.5, oy: 2.5, phase: 0.83, kind: 1, strength: 0.68 }
-    ];
-    const softGlints = [
-      { x: 0.24, y: 0.46, r: 6.8, phase: 0.15, kind: 1 },
-      { x: 0.66, y: 0.18, r: 6.2, phase: 0.62, kind: 0 },
-      { x: 0.82, y: 0.48, r: 6.6, phase: 0.88, kind: 1 }
-    ];
 
-    for (let f = 0; f < frameCount; f++) {
-      const phase = f / frameCount;
-      const theta = phase * tau;
-      alphaBuf.fill(0);
-
-      for (let i = 0; i < orbs.length; i++) {
-        const orb = orbs[i];
-        const wave = 0.5 - 0.5 * Math.cos(theta - orb.phase * tau);
-        const env = 0.32 + 0.68 * wave;
-        const rNow = orb.r * (0.92 + 0.08 * wave);
-        const cx = orb.x0 * W + Math.sin(theta + orb.phase * tau) * orb.ox;
-        const cy = orb.y0 * H + Math.cos(theta + orb.phase * tau) * orb.oy;
-        const span = Math.ceil(rNow + 1);
-
-        for (let dy = -span; dy <= span; dy++) {
-          const rawY = Math.round(cy) + dy;
-          const py = ((rawY % H) + H) % H;
-          const ddy = rawY - cy;
-
-          for (let dx = -span; dx <= span; dx++) {
-            const rawX = Math.round(cx) + dx;
-            const px = ((rawX % W) + W) % W;
-            const ddx = rawX - cx;
-
-            const rNorm = Math.sqrt(ddx * ddx + ddy * ddy) / rNow;
-            if (rNorm >= 1.0) continue;
-
-            // Мягкий оптический диск боке: нежная середина + плавный ободок с серповидным скосом
-            const crescent = 0.78 + 0.22 * ((-ddx / rNow) * 0.6 + (-ddy / rNow) * 0.7);
-            let profile;
-            if (rNorm < 0.68) {
-              const t = rNorm / 0.68;
-              profile = 0.30 + 0.22 * t * t;
-            } else {
-              const u = (rNorm - 0.68) / 0.32;
-              profile = 0.52 * (1 - u) + 0.85 * Math.sin(u * Math.PI) * (1 - 0.25 * u);
-            }
-
-            const val = clamp01(profile * crescent * orb.strength * env);
-            const idx = py * W + px;
-            if (val > alphaBuf[idx]) {
-              alphaBuf[idx] = val;
-              kindBuf[idx] = orb.kind;
-            }
-          }
-        }
-      }
-
-      for (let s = 0; s < softGlints.length; s++) {
-        const gl = softGlints[s];
-        const wave = 0.5 - 0.5 * Math.cos(theta - gl.phase * tau);
-        const pulse = Math.pow(wave, 1.8) * 0.85;
-        if (pulse > 0.08) {
-          splatSoftAmbientStar(alphaBuf, kindBuf, W, H, gl.x * W, gl.y * H, gl.r * (0.65 + 0.35 * wave), pulse, gl.kind);
-        }
-      }
-
-      flushBuffersToPixels();
-      encoder.addFrame(pixels);
-    }
-  } else if (fxMode === 'sparks') {
-    // Медленно всплывающие тёплые искры: эстафета STEPS = 3 (вверх на 1/3 высоты за ~6.5с)
-    const STEPS = 3;
-    const emberCols = [
-      { x0: 0.11, yOff: 0.06, r: 3.4, sway: 4.2, phase: 0.08, kind: 1, star: true,  strength: 0.88 },
-      { x0: 0.32, yOff: 0.21, r: 2.8, sway: 3.4, phase: 0.42, kind: 2, star: false, strength: 0.76 },
-      { x0: 0.51, yOff: 0.13, r: 3.2, sway: 3.8, phase: 0.71, kind: 1, star: false, strength: 0.82 },
-      { x0: 0.71, yOff: 0.28, r: 3.5, sway: 4.0, phase: 0.24, kind: 1, star: true,  strength: 0.86 },
-      { x0: 0.88, yOff: 0.17, r: 2.7, sway: 3.2, phase: 0.59, kind: 0, star: false, strength: 0.72 },
-      { x0: 0.21, yOff: 0.02, r: 2.1, sway: 2.5, phase: 0.86, kind: 1, star: false, strength: 0.58 },
-      { x0: 0.62, yOff: 0.09, r: 2.2, sway: 2.6, phase: 0.33, kind: 2, star: false, strength: 0.58 }
-    ];
-
-    for (let f = 0; f < frameCount; f++) {
-      const phase = f / frameCount;
-      const theta = phase * tau;
-      alphaBuf.fill(0);
-
-      for (let c = 0; c < emberCols.length; c++) {
-        const col = emberCols[c];
-        for (let k = 0; k < STEPS; k++) {
-          const uDown = (col.yOff + (k + phase) / STEPS) % 1;
-          const uUp = 1 - uDown; // движение снизу вверх
-          const cy = (uUp * H + H) % H;
-          const swayAngle = uDown * tau * STEPS + col.phase * tau;
-          const cx = (col.x0 * W + Math.sin(swayAngle) * col.sway + W) % W;
-
-          const wave = 0.5 - 0.5 * Math.cos(theta + (col.phase + k / STEPS) * tau);
-          const glow = col.strength * (0.42 + 0.58 * wave);
-
-          if (col.star && wave > 0.45) {
-            splatSoftAmbientStar(alphaBuf, kindBuf, W, H, cx, cy, col.r * 1.85, glow, col.kind);
-          } else {
-            splatSoftAmbientGlow(alphaBuf, kindBuf, W, H, cx, cy, col.r, glow, col.kind);
-          }
-        }
-      }
-
-      flushBuffersToPixels();
-      encoder.addFrame(pixels);
-    }
-  } else {
-    // 'stardust': статично-парящая деликатная звёздная пыль с плавным неспешным дыханием (1 цикл за 6.5с)
-    const stars = [
-      { x: 0.10, y: 0.20, r: 6.4, phase: 0.04, kind: 1, strength: 0.88 },
-      { x: 0.27, y: 0.70, r: 5.2, phase: 0.38, kind: 0, strength: 0.78 },
-      { x: 0.45, y: 0.18, r: 6.8, phase: 0.72, kind: 1, strength: 0.90 },
-      { x: 0.62, y: 0.60, r: 5.4, phase: 0.18, kind: 0, strength: 0.80 },
-      { x: 0.79, y: 0.26, r: 6.4, phase: 0.54, kind: 1, strength: 0.86 },
-      { x: 0.91, y: 0.78, r: 5.0, phase: 0.86, kind: 2, strength: 0.76 },
-      { x: 0.18, y: 0.86, r: 4.4, phase: 0.63, kind: 1, strength: 0.70 },
-      { x: 0.54, y: 0.88, r: 4.2, phase: 0.29, kind: 0, strength: 0.68 }
-    ];
-    const motes = [
-      { x: 0.16, y: 0.44, r: 2.3, phase: 0.15, kind: 1 },
-      { x: 0.34, y: 0.38, r: 2.1, phase: 0.51, kind: 0 },
-      { x: 0.50, y: 0.52, r: 2.4, phase: 0.84, kind: 1 },
-      { x: 0.69, y: 0.16, r: 2.1, phase: 0.26, kind: 0 },
-      { x: 0.74, y: 0.80, r: 2.3, phase: 0.69, kind: 1 },
-      { x: 0.87, y: 0.48, r: 2.1, phase: 0.94, kind: 2 }
-    ];
-
-    for (let f = 0; f < frameCount; f++) {
-      const phase = f / frameCount;
-      const theta = phase * tau;
-      alphaBuf.fill(0);
-
-      for (let i = 0; i < stars.length; i++) {
-        const st = stars[i];
-        const wave = 0.5 - 0.5 * Math.cos(theta - st.phase * tau);
-        const pulse = (0.15 + 0.85 * Math.pow(wave, 1.6)) * st.strength;
-        const rNow = st.r * (0.68 + 0.32 * wave);
-        splatSoftAmbientStar(alphaBuf, kindBuf, W, H, st.x * W, st.y * H, rNow, pulse, st.kind);
-      }
-
-      for (let m = 0; m < motes.length; m++) {
-        const mt = motes[m];
-        const wave = 0.5 - 0.5 * Math.cos(theta - mt.phase * tau);
-        const cx = mt.x * W + Math.sin(theta + mt.phase * tau) * 1.8;
-        const cy = mt.y * H + Math.cos(theta + mt.phase * tau) * 1.8;
-        splatSoftAmbientGlow(alphaBuf, kindBuf, W, H, cx, cy, mt.r, 0.25 + 0.55 * wave, mt.kind);
-      }
-
-      flushBuffersToPixels();
-      encoder.addFrame(pixels);
-    }
+    flushAdventBgToPixels(bufA, bufB, W, H, pixels);
+    encoder.addFrame(pixels, delayCs);
   }
 
   return encoder.finish();
 }
-
 /* =========================================================================
    3. ДАТЫ ЛЕНТЫ КАЛЕНДАРЯ (-2..-1..0..+1..+2 ИЛИ -1..0..+1)
    ========================================================================= */
@@ -2376,7 +2358,12 @@ function loadAdventState() {
     stateAdvent.festiveIcon = sanitizeEnum(saved.festiveIcon, VALID_FESTIVE_ICONS, 'snowflake');
     stateAdvent.festiveSnow = sanitizeEnum(saved.festiveSnow, VALID_FESTIVE_SNOW, 'on');
     stateAdvent.festiveBrightness = sanitizeInt(saved.festiveBrightness, 40, 150, 100);
-    stateAdvent.festiveBgFx = sanitizeEnum(saved.festiveBgFx, VALID_FESTIVE_BG_FX, 'snow');
+
+    // Бесшовная миграция удалённых режимов 'sparks' и 'stardust' в 'bokeh'
+    const migratedBgFx = (saved.festiveBgFx === 'sparks' || saved.festiveBgFx === 'stardust')
+      ? 'bokeh'
+      : saved.festiveBgFx;
+    stateAdvent.festiveBgFx = sanitizeEnum(migratedBgFx, VALID_FESTIVE_BG_FX, 'snow');
     stateAdvent.festiveBgIntensity = sanitizeInt(saved.festiveBgIntensity, 40, 150, 100);
 
     const rawCardBg = sanitizeHex(saved.cardBgColor, '#1A1A2E');
@@ -2561,7 +2548,6 @@ function computeAdventColorTokens() {
     isLightSurface: false
   });
 
-  // Нативный @media override для Apple Mail — только там, где он задан в самом шаблоне письма (SlotLounge)
   let nativeDark = null;
   if (resolved.nativeDarkOverride) {
     const nd = resolved.nativeDarkOverride;
@@ -2583,7 +2569,6 @@ function computeAdventColorTokens() {
     nativeDark.cardClass = nd.cardClass ? String(nd.cardClass).trim() : '';
   }
 
-  // Палитра для кнопки «Dark» в превью: симуляция реального поведения в мобильном Gmail
   const dt = resolved.darkTheme || {};
   const isLightInv = Boolean(dt.isLightInverted) && !lockSurface;
   const pvBgHex = (dt.cardBgColor || baseBgHex).toUpperCase();
@@ -2645,10 +2630,6 @@ function buildAdventNativeDarkStyle(nativeDark) {
 </style>`;
 }
 
-/**
- * Плавные двухслойные снежные сугробы сверху карточек дат — синхронизированы по контрастной 3D-светотени
- * с обновлённым режимом «Снег и иней» (#FFFFFF -> #E6F2FE -> #B8D6F4 -> #6B9ED4).
- */
 function buildDateSnowCapHtml(variant = 'today', topRadiusPx = 10) {
   if (variant === 'today') {
     const todaySnowLayers = [
@@ -3143,12 +3124,15 @@ function buildAdventEmailHtml(forPreview = false) {
         ? (stateAdvent.assets.festiveBg ? stateAdvent.assets.festiveBg.dataUrl : '')
         : (stateAdvent.cdnUrls.festiveBg.trim() || festiveBgMeta.placeholder))
     : '';
-  const offerBgAttr = hasFestiveBgFx ? ` background="${festiveBgUrl}"` : '';
-  const offerBgStyle = hasFestiveBgFx
-    ? ` background-image: url('${festiveBgUrl}'); background-repeat: repeat; background-position: center top; background-size: ${festiveBgMeta.cssSize};`
-    : '';
 
-  const offerInnerTable = `        <table${surfClsAttr} role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${bgHex}"${offerBgAttr} style="width: 100%; border-collapse: separate !important; border-spacing: 0; ${bgCss}${offerBgStyle}">
+  // hard-light сохраняет оригинальный цвет частиц на светлом инвертированном фоне (Gmail Dark Mode) и не перезаписывает градиентный лок RollXO/Jet4bet
+  const offerTableSurfaceCss = hasFestiveBgFx
+    ? (lockSurface
+        ? `background-color: ${bgHex}; background-image: url('${festiveBgUrl}'), linear-gradient(${bgHex}, ${bgHex}); background-repeat: ${festiveBgMeta.cssRepeat}, repeat; background-position: ${festiveBgMeta.cssPos}, center; background-size: ${festiveBgMeta.cssSize}, auto; background-blend-mode: hard-light, normal;`
+        : `${bgCss} background-image: url('${festiveBgUrl}'); background-repeat: ${festiveBgMeta.cssRepeat}; background-position: ${festiveBgMeta.cssPos}; background-size: ${festiveBgMeta.cssSize}; background-blend-mode: hard-light;`)
+    : bgCss;
+
+  const offerInnerTable = `        <table${surfClsAttr} role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${bgHex}" style="width: 100%; border-collapse: separate !important; border-spacing: 0; ${offerTableSurfaceCss}">
 ${festiveTopGarlandRowHtml}          <tr>
             <td align="center" style="padding: ${mainCellPad};${mainCellRadiusStyle}">
 ${badgeBlockHtml}              <div${titleClsAttr} style="font-family:'Roboto',Arial,sans-serif; font-size: ${titleFontSize}; line-height: ${titleLineHeight}; color: ${titleHex}; font-weight: 900; letter-spacing: ${titleTrack};">${safeTitle}</div>${subtitleBlockHtml}${promoBlockHtml}
@@ -3262,6 +3246,8 @@ function rebuildAdventGifsAndRender() {
     const profile = getSpeedProfile(stateAdvent.speedKey);
     const anim = {
       frameCount: profile.frames,
+      bgFrames: profile.bgFrames,
+      bgDelayCs: ADVENT_FRAME_DELAY_CS,
       glowStyle: stateAdvent.glowStyle,
       festiveDecor: stateAdvent.festiveDecor,
       festiveIcon: stateAdvent.festiveIcon,
@@ -3308,11 +3294,27 @@ function rebuildAdventGifsAndRender() {
       );
       if (stateAdvent.festiveBgFx !== 'none') {
         const bgMeta = getFestiveBgMeta(stateAdvent.festiveBgFx);
-        const bgBytes = generateAdventFestiveBgGif(colors, anim);
+        let chosenBgDims = FESTIVE_BG_DIM_LADDER[0];
+        let bgBytes = generateAdventFestiveBgGif(colors, anim, chosenBgDims);
+
+        for (let dIdx = 1; dIdx < FESTIVE_BG_DIM_LADDER.length && bgBytes.byteLength > 96 * 1024; dIdx++) {
+          chosenBgDims = FESTIVE_BG_DIM_LADDER[dIdx];
+          bgBytes = generateAdventFestiveBgGif(colors, anim, chosenBgDims);
+        }
+
+        while (bgBytes.byteLength > 96 * 1024 && anim.bgFrames > 36) {
+          const ratio = Math.min(0.85, (90 * 1024) / bgBytes.byteLength);
+          anim.bgFrames = Math.max(36, Math.floor(anim.bgFrames * ratio));
+          anim.bgDelayCs = 6;
+          bgBytes = generateAdventFestiveBgGif(colors, anim, chosenBgDims);
+        }
+
+        const actualBgFps = Math.round(100 / anim.bgDelayCs);
+        const bgDimsLabel = `${chosenBgDims.w}×${chosenBgDims.h} (${actualBgFps} FPS UI)`;
         stateAdvent.assets.festiveBg = createManagedGifAsset(
           bgBytes,
           bgMeta.filename,
-          bgMeta.dimsLabel,
+          bgDimsLabel,
           'advent'
         );
       } else {
@@ -3463,7 +3465,7 @@ function renderAdventAssetCards() {
         </div>
 ${bgAsset ? `        <div class="bg-[#090A0D] border ${bgAsset.isOverLimit ? 'border-[#F59E0B]/40' : 'border-[#1B1D26]'} rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
           <div class="flex items-center gap-3 sm:w-64 shrink-0">
-            <div class="w-11 h-11 rounded-lg checkerboard border border-[#242735] shrink-0 overflow-hidden" style="background-image: url('${bgAsset.dataUrl}'); background-size: 64px 44px; background-repeat: repeat; background-position: center top;"></div>
+            <div class="w-11 h-11 rounded-lg border border-[#242735] shrink-0 overflow-hidden" style="background-color: ${escapeHtmlText(stateAdvent.cardBgColor)}; background-image: url('${bgAsset.dataUrl}'); background-size: 100% 100%; background-repeat: no-repeat; background-position: center center; background-blend-mode: hard-light;"></div>
             <div class="min-w-0">
               <div class="text-xs font-medium text-white mono truncate">${escapeHtmlText(bgAsset.filename)}</div>
               <div class="text-[11px] text-[#6C7082] mono mt-0.5">${escapeHtmlText(bgAsset.dims)} • ${formatAssetSizeHtml(bgAsset)}</div>
@@ -3607,7 +3609,7 @@ function updateAdventUiViews(rebuildAssetCards = false) {
   const slot = document.getElementById('advPreviewSlot');
   const hasAssets = (stateAdvent.subtype === 'spotlight' && stateAdvent.assets.dayAura && stateAdvent.assets.divider)
     || (stateAdvent.subtype === 'showcase' && stateAdvent.assets.cardBorder && stateAdvent.assets.sparkle)
-    || (stateAdvent.subtype === 'festive' && stateAdvent.assets.festiveGarland && stateAdvent.assets.festiveIcon);
+    || (stateAdvent.subtype === 'festive' && stateAdvent.assets.festiveGarland && stateAdvent.assets.festiveIcon && (stateAdvent.festiveBgFx === 'none' || stateAdvent.assets.festiveBg));
 
   if (slot && hasAssets) {
     slot.innerHTML = buildAdventEmailHtml(true);
@@ -3892,7 +3894,7 @@ function bindAdventEvents() {
   bindTextField('advTerm3Val', 'term3Value', 24, false);
   bindTextField('advTermsNoteInput', 'termsNote', 140, false);
 
-  // Festive: верхний декор, яркость/насыщенность всех 4 режимов, 3D-иконка и снег дат
+  // Festive: верхний декор, яркость/насыщенность всех 4 режимов, 3D-иконка, фоновые частицы и снег дат
   document.querySelectorAll('.adv-festive-decor-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       debouncedRebuildAdventGifs.cancel();
@@ -4086,7 +4088,7 @@ export const adventTab = {
     const nextSub = sanitizeEnum(sub, VALID_SUBTYPES, 'spotlight');
     const missingAssets = (nextSub === 'spotlight' && (!stateAdvent.assets.dayAura || !stateAdvent.assets.divider))
       || (nextSub === 'showcase' && (!stateAdvent.assets.cardBorder || !stateAdvent.assets.sparkle))
-      || (nextSub === 'festive' && (!stateAdvent.assets.festiveGarland || !stateAdvent.assets.festiveIcon));
+      || (nextSub === 'festive' && (!stateAdvent.assets.festiveGarland || !stateAdvent.assets.festiveIcon || (stateAdvent.festiveBgFx !== 'none' && !stateAdvent.assets.festiveBg)));
     const changed = stateAdvent.subtype !== nextSub || missingAssets;
 
     stateAdvent.subtype = nextSub;
