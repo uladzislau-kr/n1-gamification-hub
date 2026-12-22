@@ -1,11 +1,10 @@
 /**
  * tab-lootbox.js — Модуль «Шкала наград» (Gamification Hub — Email & Inbox)
  * Анимированный VIP-блок ступенчатых наград / лутбоксов за депозиты или миссии:
- *   - Шапка с крупной пропорциональной 3D GIF-иконкой слева (Retina 2x 136×136 → 68×68px в Email / 58×58px в Inbox,
- *     7-бит студийная палитра + 2×2 SSAA, строгий вес < 95 КБ)
- *   - Стеклянная панель ступеней (4, 5 или 6 шагов: числа → непрерывная капсульная шкала со светящимися узлами → боксы)
- *     с полноширинным подстеклянным GIF-холстом 320×80 (background-size: 100% 100%), медленными плавающими
- *     жёлто-золотыми и красно-акцентными отливами (цикл 8.2с / 6.1с / 4.2с) и заблюренными частицами внутри стекла
+ *   - Шапка с иллюстративной 2.5D GIF-иконкой слева (Retina 2x 112×112 → 56×56px в Email / 48×48px в Inbox,
+ *     20 FPS, 4×4 SSAA, мягкое дышащее свечение, частицы в стиле шкалы и минимальное парение без 3D-вращения)
+ *   - Стеклянная панель ступеней (3, 4, 5 или 6 шагов: числа → непрерывная капсульная шкала со светящимися узлами → боксы)
+ *     с чистым 20 FPS UI-градиентом 288×72 без дизеринга/шума/«шашечек», мягким боке и микро-искрами по референсу
  *   - Нижняя строка правил / сроков акции
  *
  * Экспорт: lootboxTab (контракт вкладки для index.html)
@@ -59,36 +58,50 @@ import {
   mountPresetDropdown
 } from './presets.js';
 
-const VALID_SUBTYPES = ['bokeh', 'embers', 'prism'];
+const LOOTBOX_FRAME_DELAY_CS = 5; // Честные 20 FPS (50 мс/кадр) без рывков и слайд-шоу
+const VALID_SUBTYPES = ['bokeh'];
 const VALID_ICONS = ['lootbox', 'chest', 'crown', 'diamond', 'coins'];
 const VALID_LAYOUTS = ['open', 'card'];
 const VALID_MOTIONS = ['soft', 'normal', 'lively'];
-const VALID_STEP_COUNTS = [4, 5, 6];
+const VALID_STEP_COUNTS = [3, 4, 5, 6];
 const VALID_FOCUS_MODES = ['final', 'progress'];
 const VALID_SPEED_KEYS = ['calm', 'mid', 'fast'];
 const VALID_WRAPS = ['table', 'trtd'];
 const VALID_CHANNELS = ['email', 'inbox'];
 const VALID_PREVIEW_THEMES = ['base', 'dark'];
 
-// Иконка: плавный цикл 2.3с / 1.8с / 1.3с; Фон под стеклом: медленный цикл 8.2с / 6.1с / 4.2с (в ~3 раза медленнее)
+// Честные 20 FPS (delayCs = 5) на всех режимах скорости: плавное перетекание цветов и мягкое парение иконки
 const SPEED_PROFILES = {
-  calm: { iconFrames: 38, iconDelayCs: 6, bgFrames: 48, bgDelayCs: 17, cycleSec: '2.3с · фон 8.2с', label: 'Спокойно' },
-  mid:  { iconFrames: 30, iconDelayCs: 6, bgFrames: 38, bgDelayCs: 16, cycleSec: '1.8с · фон 6.1с', label: 'Умеренно' },
-  fast: { iconFrames: 22, iconDelayCs: 6, bgFrames: 28, bgDelayCs: 15, cycleSec: '1.3с · фон 4.2с', label: 'Динамично' }
+  calm: { iconFrames: 72, bgFrames: 96, cycleSec: '4.8с · 20 FPS', label: 'Спокойно' },
+  mid:  { iconFrames: 56, bgFrames: 72, cycleSec: '3.6с · 20 FPS', label: 'Умеренно' },
+  fast: { iconFrames: 40, bgFrames: 52, cycleSec: '2.6с · 20 FPS', label: 'Динамично' }
 };
 
+// Деликатная амплитуда вертикального парения иконки (в Retina-пикселях: ±1.2 / ±2.0 / ±3.0 -> ±0.6 / ±1.0 / ±1.5 CSS px)
 const MOTION_PROFILES = {
-  soft:   { scale: 0.62, label: 'Мягко' },
-  normal: { scale: 1.00, label: 'Стандарт' },
-  lively: { scale: 1.34, label: 'Бодро' }
+  soft:   { floatPx: 1.2, glowSwing: 0.16, label: 'Мягко' },
+  normal: { floatPx: 2.0, glowSwing: 0.24, label: 'Стандарт' },
+  lively: { floatPx: 3.0, glowSwing: 0.34, label: 'Бодро' }
 };
 
 const ICON_META = {
-  lootbox: { title: 'Лутбокс',  filename: 'lootbox-icon-box-136x136.gif',     alt: '🎁' },
-  chest:   { title: 'Сундук',   filename: 'lootbox-icon-chest-136x136.gif',   alt: '🧰' },
-  crown:   { title: 'Корона',   filename: 'lootbox-icon-crown-136x136.gif',   alt: '👑' },
-  diamond: { title: 'Кристалл', filename: 'lootbox-icon-diamond-136x136.gif', alt: '💎' },
-  coins:   { title: 'Монеты',   filename: 'lootbox-icon-coins-136x136.gif',   alt: '🪙' }
+  lootbox: { title: 'Подарок',  filename: 'lootbox-icon-gift-112x112.gif',    alt: '🎁' },
+  chest:   { title: 'Сундук',   filename: 'lootbox-icon-chest-112x112.gif',   alt: '🧰' },
+  crown:   { title: 'Корона',   filename: 'lootbox-icon-crown-112x112.gif',   alt: '👑' },
+  diamond: { title: 'Кристалл', filename: 'lootbox-icon-diamond-112x112.gif', alt: '💎' },
+  coins:   { title: 'Монеты',   filename: 'lootbox-icon-coins-112x112.gif',   alt: '🪙' }
+};
+
+const BG_META = {
+  width: 288,
+  height: 72,
+  dimsLabel: '288×72 (20 FPS UI)',
+  filename: 'lootbox-bg-bokeh-288x72.gif',
+  placeholder: 'URL_GIF_LOOTBOX_BG_BOKEH_288X72',
+  cdnKey: 'bgBokeh',
+  cssRepeat: 'no-repeat',
+  cssPos: 'center center',
+  cssSize: '100% 100%'
 };
 
 const DEFAULT_STEPS = [
@@ -102,46 +115,6 @@ const DEFAULT_STEPS = [
 
 function cloneDefaultSteps() {
   return DEFAULT_STEPS.map(s => ({ ...s }));
-}
-
-function getLootboxBgMeta(subtype) {
-  if (subtype === 'embers') {
-    return {
-      width: 320,
-      height: 80,
-      dimsLabel: '320×80 (стекло)',
-      filename: 'lootbox-bg-embers-320x80.gif',
-      placeholder: 'URL_GIF_LOOTBOX_BG_EMBERS_320X80',
-      cdnKey: 'bgEmbers',
-      cssRepeat: 'no-repeat',
-      cssPos: 'center center',
-      cssSize: '100% 100%'
-    };
-  }
-  if (subtype === 'prism') {
-    return {
-      width: 320,
-      height: 80,
-      dimsLabel: '320×80 (стекло)',
-      filename: 'lootbox-bg-prism-320x80.gif',
-      placeholder: 'URL_GIF_LOOTBOX_BG_PRISM_320X80',
-      cdnKey: 'bgPrism',
-      cssRepeat: 'no-repeat',
-      cssPos: 'center center',
-      cssSize: '100% 100%'
-    };
-  }
-  return {
-    width: 320,
-    height: 80,
-    dimsLabel: '320×80 (стекло)',
-    filename: 'lootbox-bg-bokeh-320x80.gif',
-    placeholder: 'URL_GIF_LOOTBOX_BG_BOKEH_320X80',
-    cdnKey: 'bgBokeh',
-    cssRepeat: 'no-repeat',
-    cssPos: 'center center',
-    cssSize: '100% 100%'
-  };
 }
 
 const stateLootbox = {
@@ -177,9 +150,7 @@ const stateLootbox = {
   speedKey: 'calm',
   cdnUrls: {
     icon: '',
-    bgBokeh: '',
-    bgEmbers: '',
-    bgPrism: ''
+    bgBokeh: ''
   },
   assets: {
     icon: null,
@@ -194,8 +165,8 @@ function getSpeedProfile(speedKey) {
   return SPEED_PROFILES[speedKey] || SPEED_PROFILES.calm;
 }
 
-function getMotionScale(motionMode) {
-  return (MOTION_PROFILES[motionMode] || MOTION_PROFILES.normal).scale;
+function getMotionProfile(motionMode) {
+  return MOTION_PROFILES[motionMode] || MOTION_PROFILES.normal;
 }
 
 function getResolvedLootboxTheme() {
@@ -218,179 +189,117 @@ function isLootboxPaletteCustom(resolved = getResolvedLootboxTheme()) {
 }
 
 /* =========================================================================
-   1A. ДВУМЕРНАЯ ПАЛИТРА «ВНУТРИ СТЕКЛА» (19×13) + МЕДЛЕННЫЕ ПЛАВАЮЩИЕ ОТЛИВЫ
+   1A. ЧИСТЫЙ 20 FPS UI-ГРАДИЕНТ ПАНЕЛИ + МЯГКОЕ БОКЕ + МИКРО-ИСКРЫ (БЕЗ ШУМА)
    ========================================================================= */
 
-const BG_BRIGHT_STEPS = 19;
-const BG_HUE_STEPS = 13;
+const BG_HUE_LANES = 7;
+const BG_BRIGHT_STEPS = 32; // 7 × 32 = 224 ультраплавных шага (~1 RGB ед.) + 31 слот для ярких микро-искр
+const BG_GAMMA = 1.16;
+const BG_INV_GAMMA = 1 / BG_GAMMA;
 
-function buildUnderGlass2DPalette(panelBgRgb, colors, intensityScale = 1.0) {
+/**
+ * Строит 256-цветную 8-битную UI-палитру без дизеринга:
+ *   - 0:        прозрачный (чистый базовый тон карточки без свечения)
+ *   - 1..224:   7 цветовых дорожек (золото -> янтарь -> акцент) × 32 гамма-шага (переход ~1–1.5 RGB без полос и шума)
+ *   - 225..240: высококонтрастные золотисто-кремовые микро-искры переднего плана (как на референсе)
+ *   - 241..255: высококонтрастные тёпло-акцентные микро-искры правой зоны шкалы
+ */
+function buildCleanGlassBgPalette(panelBgRgb, colors, intensityScale = 1.0) {
   const palette = new Array(256);
   for (let i = 0; i < 256; i++) palette[i] = [0, 0, 0];
 
   const bg = panelBgRgb || [34, 36, 46];
-  const goldCore = lerpColor(colors.highlightRgb, [255, 226, 156], 0.34);
+  const goldCore = lerpColor(colors.highlightRgb, [255, 232, 174], 0.30);
   const amberMid = lerpColor(goldCore, colors.accentRgb, 0.46);
   const accentWarm = lerpColor(colors.accentRgb, colors.highlightRgb, 0.14);
 
-  const maxGoldAlpha = clamp(0.25 * intensityScale, 0.09, 0.38);
-  const maxAccentAlpha = clamp(0.22 * intensityScale, 0.08, 0.34);
+  const maxGoldAlpha = clamp(0.25 * intensityScale, 0.10, 0.38);
+  const maxAccentAlpha = clamp(0.22 * intensityScale, 0.09, 0.34);
 
-  for (let m = 0; m < BG_HUE_STEPS; m++) {
-    const mix = m / (BG_HUE_STEPS - 1);
+  for (let m = 0; m < BG_HUE_LANES; m++) {
+    const mix = m / (BG_HUE_LANES - 1);
     const tint = mix <= 0.5
       ? lerpColor(goldCore, amberMid, mix / 0.5)
       : lerpColor(amberMid, accentWarm, (mix - 0.5) / 0.5);
     const maxCap = maxGoldAlpha * (1 - mix) + maxAccentAlpha * mix;
 
     for (let e = 0; e < BG_BRIGHT_STEPS; e++) {
-      const level = (e + 1) / BG_BRIGHT_STEPS;
+      const level = Math.pow((e + 1) / BG_BRIGHT_STEPS, BG_GAMMA);
       palette[1 + m * BG_BRIGHT_STEPS + e] = lerpColor(bg, tint, level * maxCap);
     }
+  }
+
+  const goldBaseEnd = lerpColor(bg, goldCore, maxGoldAlpha);
+  const goldSparkPeak = lerpColor(bg, [255, 244, 198], clamp(0.78 * intensityScale, 0.40, 0.93));
+  for (let i = 0; i < 16; i++) {
+    palette[225 + i] = lerpColor(goldBaseEnd, goldSparkPeak, (i + 1) / 16);
+  }
+
+  const accBaseEnd = lerpColor(bg, accentWarm, maxAccentAlpha);
+  const accSparkTint = lerpColor(colors.shimmerRgb, [255, 232, 198], 0.46);
+  const accSparkPeak = lerpColor(bg, accSparkTint, clamp(0.72 * intensityScale, 0.36, 0.88));
+  for (let i = 0; i < 15; i++) {
+    palette[241 + i] = lerpColor(accBaseEnd, accSparkPeak, (i + 1) / 15);
   }
 
   return palette;
 }
 
-function flushDualLightToPixels(goldBuf, accentBuf, W, H, pixels) {
-  for (let y = 0; y < H; y++) {
-    const row = y * W;
-    // Мягкий 4px-блочный микро-сдвиг (не дробит горизонтальные LZW-серии и сглаживает переходы)
-    const yBit = (y >> 1) & 1;
-    for (let x = 0; x < W; x++) {
-      const i = row + x;
-      const g = goldBuf[i];
-      const a = accentBuf[i];
-      const sum = g + a;
-      if (sum <= 0.014) {
-        pixels[i] = 0;
-        continue;
-      }
-
-      const energy = 1 - Math.exp(-1.20 * sum);
-      const blockDither = (((x >> 2) + yBit) & 1) ? 0.14 : -0.14;
-      const eScaled = energy * BG_BRIGHT_STEPS + blockDither;
-      if (eScaled < 0.55) {
-        pixels[i] = 0;
-        continue;
-      }
-
-      const mix = a / sum;
-      const eIdx = clamp(Math.round(eScaled) - 1, 0, BG_BRIGHT_STEPS - 1);
-      const mIdx = clamp(Math.round(mix * (BG_HUE_STEPS - 1)), 0, BG_HUE_STEPS - 1);
-      pixels[i] = 1 + mIdx * BG_BRIGHT_STEPS + eIdx;
-    }
-  }
-}
-
 /**
- * Неспешно плавающие жёлто-золотые и красно-акцентные градиенты-отливы в фоне стекла панели
- * (снижена амплитуда смещения + удлинён цикл до 8.2с для спокойного «живого стекла»).
+ * Плавное аналитическое перетекание фоновых цветовых вуалей (непрерывные гауссианы без изломов и рывков).
  */
-function addFloatingUnderGlassWashes(goldBuf, accentBuf, W, H, theta) {
-  const g1x = W * (0.22 + 0.055 * Math.sin(theta));
-  const g1y = H * (0.28 + 0.12 * Math.cos(theta));
-  const g2x = W * (0.53 - 0.05 * Math.cos(theta));
-  const g2y = H * (0.80 - 0.10 * Math.sin(theta));
+function fillSmoothAmbientGlassFlow(goldBuf, accentBuf, W, H, theta) {
+  const g1x = W * (0.21 + 0.065 * Math.sin(theta));
+  const g1y = H * (0.34 + 0.16 * Math.cos(theta));
+  const g2x = W * (0.52 - 0.060 * Math.cos(theta));
+  const g2y = H * (0.74 - 0.14 * Math.sin(theta));
 
-  const a1x = W * (0.84 + 0.048 * Math.cos(theta));
-  const a1y = H * (0.64 + 0.12 * Math.sin(theta));
-  const a2x = W * (0.69 - 0.045 * Math.sin(theta));
-  const a2y = H * (0.24 + 0.10 * Math.cos(theta));
+  const a1x = W * (0.85 + 0.055 * Math.cos(theta));
+  const a1y = H * (0.58 + 0.16 * Math.sin(theta));
+  const a2x = W * (0.68 - 0.050 * Math.sin(theta));
+  const a2y = H * (0.26 + 0.13 * Math.cos(theta));
 
-  const gPulse1 = 0.24 + 0.055 * Math.sin(theta + 0.4);
-  const gPulse2 = 0.14 + 0.04 * Math.cos(theta - 0.8);
-  const aPulse1 = 0.30 + 0.065 * Math.cos(theta);
-  const aPulse2 = 0.13 + 0.04 * Math.sin(theta + 1.2);
+  const gAmp1 = 0.24 + 0.05 * Math.sin(theta + 0.5);
+  const gAmp2 = 0.16 + 0.04 * Math.cos(theta - 0.7);
+  const aAmp1 = 0.29 + 0.06 * Math.cos(theta);
+  const aAmp2 = 0.14 + 0.04 * Math.sin(theta + 1.1);
 
-  const invRx1 = 1 / (W * 0.34);
-  const invRy1 = 1 / (H * 0.94);
-  const invRx2 = 1 / (W * 0.28);
-  const invRy2 = 1 / (H * 0.86);
+  const invSigX1 = 1 / (W * 0.27);
+  const invSigY1 = 1 / (H * 0.78);
+  const invSigX2 = 1 / (W * 0.23);
+  const invSigY2 = 1 / (H * 0.70);
 
   for (let y = 0; y < H; y++) {
     const row = y * W;
-    const dg1y = (y - g1y) * invRy1;
-    const dg2y = (y - g2y) * invRy2;
-    const da1y = (y - a1y) * invRy1;
-    const da2y = (y - a2y) * invRy2;
+    const gy1 = (y - g1y) * invSigY1;
+    const gy2 = (y - g2y) * invSigY2;
+    const ay1 = (y - a1y) * invSigY1;
+    const ay2 = (y - a2y) * invSigY2;
+
+    const gy1Sq = gy1 * gy1;
+    const gy2Sq = gy2 * gy2;
+    const ay1Sq = ay1 * ay1;
+    const ay2Sq = ay2 * ay2;
 
     for (let x = 0; x < W; x++) {
-      const dg1x = (x - g1x) * invRx1;
-      const rG1 = dg1x * dg1x + dg1y * dg1y;
-      let wG = 0;
-      if (rG1 < 1.0) {
-        const t = 1 - rG1;
-        wG += t * t * gPulse1;
-      }
+      const gx1 = (x - g1x) * invSigX1;
+      const gx2 = (x - g2x) * invSigX2;
+      const ax1 = (x - a1x) * invSigX1;
+      const ax2 = (x - a2x) * invSigX2;
 
-      const dg2x = (x - g2x) * invRx2;
-      const rG2 = dg2x * dg2x + dg2y * dg2y;
-      if (rG2 < 1.0) {
-        const t = 1 - rG2;
-        wG += t * t * gPulse2;
-      }
+      const dG1 = gx1 * gx1 + gy1Sq;
+      const dG2 = gx2 * gx2 + gy2Sq;
+      const dA1 = ax1 * ax1 + ay1Sq;
+      const dA2 = ax2 * ax2 + ay2Sq;
 
-      const da1x = (x - a1x) * invRx1;
-      const rA1 = da1x * da1x + da1y * da1y;
-      let wA = 0;
-      if (rA1 < 1.0) {
-        const t = 1 - rA1;
-        wA += t * t * aPulse1;
-      }
-
-      const da2x = (x - a2x) * invRx2;
-      const rA2 = da2x * da2x + da2y * da2y;
-      if (rA2 < 1.0) {
-        const t = 1 - rA2;
-        wA += t * t * aPulse2;
-      }
-
-      goldBuf[row + x] = wG;
-      accentBuf[row + x] = wA;
+      goldBuf[row + x] = (dG1 < 4.5 ? Math.exp(-dG1) * gAmp1 : 0) + (dG2 < 4.5 ? Math.exp(-dG2) * gAmp2 : 0);
+      accentBuf[row + x] = (dA1 < 4.5 ? Math.exp(-dA1) * aAmp1 : 0) + (dA2 < 4.5 ? Math.exp(-dA2) * aAmp2 : 0);
     }
   }
 }
 
-function splatUnderGlassParticle(goldBuf, accentBuf, W, H, cx, cy, rx, ry, strength, accentMix, isSoftBokehDisc = false) {
-  if (strength <= 0.005 || rx <= 0.6 || ry <= 0.6) return;
-  const x0 = Math.max(0, Math.floor(cx - rx - 1));
-  const x1 = Math.min(W - 1, Math.ceil(cx + rx + 1));
-  const y0 = Math.max(0, Math.floor(cy - ry - 1));
-  const y1 = Math.min(H - 1, Math.ceil(cy + ry + 1));
-  const invRx = 1 / rx;
-  const invRy = 1 / ry;
-  const gMul = strength * (1 - accentMix);
-  const aMul = strength * accentMix;
-
-  for (let py = y0; py <= y1; py++) {
-    const ny = (py - cy) * invRy;
-    const nySq = ny * ny;
-    const row = py * W;
-
-    for (let px = x0; px <= x1; px++) {
-      const nx = (px - cx) * invRx;
-      const rSq = nx * nx + nySq;
-      if (rSq >= 1.0) continue;
-
-      let falloff;
-      if (isSoftBokehDisc) {
-        const r = Math.sqrt(rSq);
-        const u = clamp01((1 - r) / 0.66);
-        falloff = u * u * (3 - 2 * u) * (1 - 0.22 * rSq);
-      } else {
-        const t = 1 - rSq;
-        falloff = t * t * t;
-      }
-
-      goldBuf[row + px] += falloff * gMul;
-      accentBuf[row + px] += falloff * aMul;
-    }
-  }
-}
-
-function splatUnderGlassStarGlint(goldBuf, accentBuf, W, H, cx, cy, radius, strength, accentMix) {
-  if (strength <= 0.006 || radius <= 1.0) return;
+function splatGlassBokehOrb(goldBuf, accentBuf, W, H, cx, cy, radius, strength, accentMix) {
+  if (strength <= 0.005 || radius <= 0.8) return;
   const x0 = Math.max(0, Math.floor(cx - radius - 1));
   const x1 = Math.min(W - 1, Math.ceil(cx + radius + 1));
   const y0 = Math.max(0, Math.floor(cy - radius - 1));
@@ -400,107 +309,147 @@ function splatUnderGlassStarGlint(goldBuf, accentBuf, W, H, cx, cy, radius, stre
   const aMul = strength * accentMix;
 
   for (let py = y0; py <= y1; py++) {
-    const ady = Math.abs(py - cy) * invR;
+    const ny = (py - cy) * invR;
+    const nySq = ny * ny;
     const row = py * W;
 
     for (let px = x0; px <= x1; px++) {
-      const adx = Math.abs(px - cx) * invR;
-      const rSq = adx * adx + ady * ady;
+      const nx = (px - cx) * invR;
+      const rSq = nx * nx + nySq;
       if (rSq >= 1.0) continue;
 
-      const t = 1 - rSq;
-      const t2 = t * t;
-      const softHalo = t2 * t * 0.68;
-      const blurredRays = (Math.exp(-(adx * 6.4 + ady * 2.1)) + Math.exp(-(ady * 6.4 + adx * 2.1))) * t2 * 0.42;
-      const w = Math.min(1.0, softHalo + blurredRays);
-
-      goldBuf[row + px] += w * gMul;
-      accentBuf[row + px] += w * aMul;
+      const r = Math.sqrt(rSq);
+      const edgeU = clamp01((1 - r) / 0.42);
+      const smoothDisc = edgeU * edgeU * (3 - 2 * edgeU) * (0.76 + 0.24 * r);
+      goldBuf[row + px] += smoothDisc * gMul;
+      accentBuf[row + px] += smoothDisc * aMul;
     }
   }
 }
 
-const BOKEH_FULL_PARTICLES = [
-  { x: 0.09, y: 0.34, r: 10.5, ox:  3.6, oy:  2.4, phase: 0.05, mix: 0.08, str: 0.36, disc: true },
-  { x: 0.27, y: 0.72, r: 12.2, ox: -3.2, oy: -2.2, phase: 0.41, mix: 0.12, str: 0.32, disc: true },
-  { x: 0.46, y: 0.26, r:  9.8, ox:  3.0, oy:  2.2, phase: 0.74, mix: 0.18, str: 0.34, disc: true },
-  { x: 0.64, y: 0.74, r: 11.4, ox: -3.4, oy: -2.0, phase: 0.22, mix: 0.38, str: 0.32, disc: true },
-  { x: 0.86, y: 0.32, r: 11.8, ox:  3.0, oy:  2.4, phase: 0.59, mix: 0.72, str: 0.34, disc: true },
-  { x: 0.05, y: 0.76, r:  5.4, ox:  2.4, oy: -2.0, phase: 0.31, mix: 0.05, str: 0.46, disc: true },
-  { x: 0.18, y: 0.52, r:  4.8, ox: -2.2, oy:  2.0, phase: 0.82, mix: 0.10, str: 0.50, disc: true },
-  { x: 0.36, y: 0.42, r:  6.0, ox:  2.6, oy: -1.8, phase: 0.14, mix: 0.15, str: 0.45, disc: true },
-  { x: 0.54, y: 0.62, r:  5.3, ox: -2.4, oy:  2.2, phase: 0.51, mix: 0.28, str: 0.48, disc: true },
-  { x: 0.74, y: 0.44, r:  5.6, ox:  2.4, oy: -2.0, phase: 0.88, mix: 0.54, str: 0.46, disc: true },
-  { x: 0.93, y: 0.74, r:  6.1, ox: -2.6, oy: -1.8, phase: 0.37, mix: 0.82, str: 0.45, disc: true },
-  { x: 0.13, y: 0.20, r:  2.6, ox:  1.6, oy:  1.5, phase: 0.18, mix: 0.00, str: 0.62, disc: false },
-  { x: 0.23, y: 0.30, r:  2.3, ox: -1.5, oy:  1.5, phase: 0.63, mix: 0.05, str: 0.58, disc: false },
-  { x: 0.32, y: 0.82, r:  2.5, ox:  1.5, oy: -1.4, phase: 0.92, mix: 0.10, str: 0.60, disc: false },
-  { x: 0.42, y: 0.66, r:  2.2, ox: -1.6, oy:  1.3, phase: 0.27, mix: 0.16, str: 0.56, disc: false },
-  { x: 0.50, y: 0.18, r:  2.7, ox:  1.5, oy:  1.5, phase: 0.69, mix: 0.22, str: 0.62, disc: false },
-  { x: 0.60, y: 0.36, r:  2.4, ox: -1.5, oy: -1.5, phase: 0.09, mix: 0.35, str: 0.58, disc: false },
-  { x: 0.70, y: 0.22, r:  2.5, ox:  1.6, oy:  1.4, phase: 0.46, mix: 0.48, str: 0.60, disc: false },
-  { x: 0.79, y: 0.78, r:  2.6, ox: -1.4, oy: -1.5, phase: 0.77, mix: 0.65, str: 0.60, disc: false },
-  { x: 0.89, y: 0.54, r:  2.3, ox:  1.5, oy:  1.4, phase: 0.12, mix: 0.78, str: 0.58, disc: false },
-  { x: 0.96, y: 0.24, r:  2.4, ox: -1.5, oy:  1.5, phase: 0.54, mix: 0.85, str: 0.56, disc: false }
+function splatGlassCrispMote(pinBuf, pinKindBuf, goldBuf, accentBuf, W, H, cx, cy, radius, strength, isWarmAccent, isStar) {
+  if (strength <= 0.01 || radius <= 0.4) return;
+  const haloR = radius * 2.1;
+  const x0 = Math.max(0, Math.floor(cx - haloR - 1));
+  const x1 = Math.min(W - 1, Math.ceil(cx + haloR + 1));
+  const y0 = Math.max(0, Math.floor(cy - haloR - 1));
+  const y1 = Math.min(H - 1, Math.ceil(cy + haloR + 1));
+  const mix = isWarmAccent ? 0.76 : 0.06;
+
+  for (let py = y0; py <= y1; py++) {
+    const dy = py - cy;
+    const row = py * W;
+
+    for (let px = x0; px <= x1; px++) {
+      const dx = px - cx;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist >= haloR) continue;
+
+      // Мягкий подсвечивающий ореол вокруг микро-частицы
+      const hU = 1 - dist / haloR;
+      const haloVal = hU * hU * strength * 0.26;
+      goldBuf[row + px] += haloVal * (1 - mix);
+      accentBuf[row + px] += haloVal * mix;
+
+      // Чёткое ювелирное ядро точки или микро-звёздочки (как в референсе DEPOSITS)
+      let core = 0;
+      if (isStar) {
+        const ax = Math.abs(dx) / (radius * 1.35);
+        const ay = Math.abs(dy) / (radius * 1.35);
+        const st = 1 - (Math.pow(ax, 0.58) + Math.pow(ay, 0.58));
+        if (st > 0) core = clamp01(st / 0.52) * strength;
+      } else if (dist < radius) {
+        const cU = 1 - dist / radius;
+        core = cU * (1.25 - 0.25 * cU) * strength;
+      }
+
+      if (core > pinBuf[row + px]) {
+        pinBuf[row + px] = core;
+        pinKindBuf[row + px] = isWarmAccent ? 1 : 0;
+      }
+    }
+  }
+}
+
+function flushSmoothGlassToPixels(goldBuf, accentBuf, pinBuf, pinKindBuf, W, H, pixels) {
+  const total = W * H;
+  for (let i = 0; i < total; i++) {
+    const g = goldBuf[i];
+    const a = accentBuf[i];
+    const p = pinBuf[i];
+    const sum = g + a;
+
+    if (sum <= 0.007 && p <= 0.02) {
+      pixels[i] = 0;
+      continue;
+    }
+
+    if (p > 0.16) {
+      const sparkT = clamp01((p - 0.16) / 0.84);
+      if (pinKindBuf[i] === 1) {
+        pixels[i] = 241 + Math.min(14, Math.round(sparkT * 14));
+      } else {
+        pixels[i] = 225 + Math.min(15, Math.round(sparkT * 15));
+      }
+      continue;
+    }
+
+    const energy = clamp01((1 - Math.exp(-1.28 * sum)) + p * 0.55);
+    const eLinear = Math.pow(energy, BG_INV_GAMMA) * BG_BRIGHT_STEPS;
+    if (eLinear < 0.45) {
+      pixels[i] = 0;
+      continue;
+    }
+
+    const mix = sum > 0.0001 ? clamp01(a / sum) : 0;
+    const eIdx = clamp(Math.round(eLinear) - 1, 0, BG_BRIGHT_STEPS - 1);
+    const mIdx = clamp(Math.round(mix * (BG_HUE_LANES - 1)), 0, BG_HUE_LANES - 1);
+    pixels[i] = 1 + mIdx * BG_BRIGHT_STEPS + eIdx;
+  }
+}
+
+// Мягкие расфокусированные диски боке второго плана (по композиции референса)
+const PANEL_BOKEH_ORBS = [
+  { x: 0.10, y: 0.72, r: 8.4, ox:  2.6, oy: -1.8, phase: 0.04, mix: 0.06, str: 0.34 },
+  { x: 0.21, y: 0.34, r: 6.2, ox: -2.2, oy:  1.6, phase: 0.38, mix: 0.08, str: 0.38 },
+  { x: 0.33, y: 0.58, r: 9.2, ox:  2.4, oy:  1.8, phase: 0.71, mix: 0.12, str: 0.30 },
+  { x: 0.46, y: 0.26, r: 5.8, ox: -2.0, oy: -1.6, phase: 0.17, mix: 0.18, str: 0.36 },
+  { x: 0.57, y: 0.74, r: 8.6, ox:  2.5, oy: -1.8, phase: 0.53, mix: 0.30, str: 0.32 },
+  { x: 0.67, y: 0.34, r: 6.6, ox: -2.2, oy:  1.8, phase: 0.86, mix: 0.48, str: 0.35 },
+  { x: 0.77, y: 0.76, r: 7.4, ox:  2.2, oy: -1.6, phase: 0.29, mix: 0.66, str: 0.34 },
+  { x: 0.88, y: 0.30, r: 8.8, ox: -2.4, oy:  1.8, phase: 0.64, mix: 0.82, str: 0.33 },
+  { x: 0.95, y: 0.68, r: 5.6, ox: -1.8, oy: -1.5, phase: 0.92, mix: 0.88, str: 0.36 }
 ];
 
-const ORGANIC_EMBERS = [
-  { x0: 0.08, y0: 0.78, dx:  28, dy: -24, r:  8.8, wx:  6, wy: 3.5, phase: 0.04, mix: 0.10, str: 0.34 },
-  { x0: 0.34, y0: 0.84, dx: -22, dy: -26, r:  9.6, wx: -7, wy: 4.0, phase: 0.52, mix: 0.22, str: 0.32 },
-  { x0: 0.62, y0: 0.80, dx:  26, dy: -25, r:  9.0, wx:  5, wy: 3.5, phase: 0.27, mix: 0.55, str: 0.33 },
-  { x0: 0.86, y0: 0.82, dx: -24, dy: -28, r:  9.4, wx: -6, wy: 4.0, phase: 0.76, mix: 0.82, str: 0.34 },
-  { x0: 0.05, y0: 0.68, dx:  22, dy: -30, r:  4.8, wx:  7, wy: 3.2, phase: 0.19, mix: 0.06, str: 0.50 },
-  { x0: 0.16, y0: 0.86, dx: -15, dy: -36, r:  3.9, wx: -6, wy: 2.6, phase: 0.63, mix: 0.12, str: 0.54 },
-  { x0: 0.25, y0: 0.62, dx:  25, dy: -28, r:  5.4, wx:  7, wy: 4.0, phase: 0.88, mix: 0.16, str: 0.46 },
-  { x0: 0.39, y0: 0.74, dx:  18, dy: -35, r:  4.1, wx: -7, wy: 3.2, phase: 0.35, mix: 0.25, str: 0.52 },
-  { x0: 0.48, y0: 0.88, dx: -20, dy: -38, r:  4.6, wx:  6, wy: 2.6, phase: 0.71, mix: 0.34, str: 0.48 },
-  { x0: 0.57, y0: 0.66, dx:  22, dy: -32, r:  3.8, wx: -5, wy: 3.2, phase: 0.11, mix: 0.46, str: 0.54 },
-  { x0: 0.69, y0: 0.86, dx: -17, dy: -37, r:  5.0, wx:  7, wy: 3.2, phase: 0.46, mix: 0.62, str: 0.48 },
-  { x0: 0.78, y0: 0.70, dx:  20, dy: -34, r:  4.0, wx: -7, wy: 2.6, phase: 0.83, mix: 0.74, str: 0.52 },
-  { x0: 0.91, y0: 0.84, dx: -22, dy: -35, r:  4.5, wx:  6, wy: 3.2, phase: 0.29, mix: 0.88, str: 0.50 },
-  { x0: 0.11, y0: 0.58, dx:  16, dy: -28, r:  2.3, wx:  5, wy: 2.4, phase: 0.42, mix: 0.00, str: 0.68 },
-  { x0: 0.21, y0: 0.72, dx: -14, dy: -32, r:  2.0, wx: -4, wy: 2.0, phase: 0.08, mix: 0.08, str: 0.64 },
-  { x0: 0.30, y0: 0.80, dx:  20, dy: -34, r:  2.5, wx:  6, wy: 2.4, phase: 0.56, mix: 0.14, str: 0.66 },
-  { x0: 0.44, y0: 0.60, dx: -15, dy: -27, r:  2.1, wx: -5, wy: 2.4, phase: 0.94, mix: 0.24, str: 0.64 },
-  { x0: 0.53, y0: 0.74, dx:  18, dy: -32, r:  2.4, wx:  4, wy: 2.0, phase: 0.23, mix: 0.38, str: 0.68 },
-  { x0: 0.64, y0: 0.64, dx: -16, dy: -30, r:  2.0, wx: -5, wy: 2.4, phase: 0.67, mix: 0.52, str: 0.64 },
-  { x0: 0.74, y0: 0.82, dx:  15, dy: -35, r:  2.4, wx:  5, wy: 2.4, phase: 0.15, mix: 0.68, str: 0.66 },
-  { x0: 0.84, y0: 0.62, dx: -14, dy: -28, r:  2.2, wx: -4, wy: 2.0, phase: 0.59, mix: 0.80, str: 0.66 },
-  { x0: 0.95, y0: 0.72, dx: -18, dy: -30, r:  2.3, wx:  4, wy: 2.4, phase: 0.91, mix: 0.90, str: 0.64 }
+// Чёткие мелкие золотистые пылинки и микро-искорки переднего плана (как на референсе)
+const PANEL_CRISP_MOTES = [
+  { x: 0.05, y: 0.52, r: 1.4, ox:  1.1, oy: -0.9, phase: 0.12, warm: false, star: false, str: 0.68 },
+  { x: 0.15, y: 0.22, r: 1.5, ox: -1.0, oy:  1.0, phase: 0.49, warm: false, star: false, str: 0.72 },
+  { x: 0.26, y: 0.16, r: 1.4, ox:  1.0, oy:  0.9, phase: 0.81, warm: false, star: false, str: 0.66 },
+  { x: 0.35, y: 0.28, r: 2.1, ox: -1.1, oy: -0.9, phase: 0.24, warm: false, star: true,  str: 0.82 },
+  { x: 0.38, y: 0.80, r: 1.5, ox:  1.0, oy: -1.0, phase: 0.61, warm: false, star: false, str: 0.70 },
+  { x: 0.44, y: 0.14, r: 1.3, ox: -0.9, oy:  0.9, phase: 0.93, warm: false, star: false, str: 0.64 },
+  { x: 0.51, y: 0.44, r: 1.5, ox:  1.1, oy:  1.0, phase: 0.35, warm: false, star: false, str: 0.72 },
+  { x: 0.61, y: 0.18, r: 1.6, ox: -1.0, oy: -0.9, phase: 0.72, warm: false, star: false, str: 0.74 },
+  { x: 0.65, y: 0.64, r: 1.4, ox:  0.9, oy:  1.0, phase: 0.08, warm: true,  star: false, str: 0.68 },
+  { x: 0.73, y: 0.52, r: 2.3, ox: -1.1, oy:  0.9, phase: 0.44, warm: false, star: true,  str: 0.86 },
+  { x: 0.79, y: 0.22, r: 1.5, ox:  1.0, oy: -0.9, phase: 0.78, warm: true,  star: false, str: 0.72 },
+  { x: 0.84, y: 0.78, r: 1.5, ox: -1.0, oy: -1.0, phase: 0.19, warm: true,  star: false, str: 0.70 },
+  { x: 0.92, y: 0.18, r: 1.4, ox:  0.9, oy:  0.9, phase: 0.57, warm: true,  star: false, str: 0.68 },
+  { x: 0.97, y: 0.44, r: 1.9, ox: -0.9, oy:  1.0, phase: 0.87, warm: true,  star: true,  str: 0.78 }
 ];
 
-const UNDERGLASS_SHIMMER_NODES = [
-  { x: 0.08, y: 0.32, r:  7.2, phase: 0.06, mix: 0.04, str: 0.62, star: true  },
-  { x: 0.19, y: 0.72, r:  5.8, phase: 0.44, mix: 0.08, str: 0.54, star: true  },
-  { x: 0.31, y: 0.24, r:  7.8, phase: 0.78, mix: 0.12, str: 0.64, star: true  },
-  { x: 0.45, y: 0.68, r:  6.4, phase: 0.21, mix: 0.22, str: 0.56, star: true  },
-  { x: 0.58, y: 0.30, r:  7.4, phase: 0.57, mix: 0.34, str: 0.62, star: true  },
-  { x: 0.73, y: 0.74, r:  8.0, phase: 0.89, mix: 0.58, str: 0.64, star: true  },
-  { x: 0.87, y: 0.34, r:  8.4, phase: 0.33, mix: 0.78, str: 0.66, star: true  },
-  { x: 0.94, y: 0.68, r:  6.0, phase: 0.68, mix: 0.88, str: 0.56, star: true  },
-  { x: 0.04, y: 0.64, r:  2.9, phase: 0.28, mix: 0.05, str: 0.52, star: false },
-  { x: 0.14, y: 0.48, r:  2.3, phase: 0.71, mix: 0.06, str: 0.56, star: false },
-  { x: 0.25, y: 0.42, r:  3.5, phase: 0.14, mix: 0.10, str: 0.48, star: false },
-  { x: 0.38, y: 0.50, r:  2.4, phase: 0.52, mix: 0.18, str: 0.56, star: false },
-  { x: 0.51, y: 0.20, r:  3.0, phase: 0.86, mix: 0.26, str: 0.50, star: false },
-  { x: 0.53, y: 0.82, r:  2.2, phase: 0.39, mix: 0.30, str: 0.54, star: false },
-  { x: 0.66, y: 0.52, r:  3.7, phase: 0.11, mix: 0.46, str: 0.48, star: false },
-  { x: 0.79, y: 0.22, r:  2.6, phase: 0.62, mix: 0.64, str: 0.56, star: false },
-  { x: 0.82, y: 0.54, r:  3.2, phase: 0.95, mix: 0.72, str: 0.50, star: false },
-  { x: 0.91, y: 0.18, r:  2.3, phase: 0.47, mix: 0.84, str: 0.54, star: false }
-];
-
-function generateLootboxBgGif(subtype, panelBgRgb, colors, anim) {
-  const meta = getLootboxBgMeta(subtype);
-  const W = meta.width;   // 320
-  const H = meta.height;  // 80
+function generateLootboxBgGif(panelBgRgb, colors, anim, customDims = null) {
+  const W = customDims ? customDims.w : BG_META.width;
+  const H = customDims ? customDims.h : BG_META.height;
+  const sizeScale = W / BG_META.width;
   const total = W * H;
   const tau = Math.PI * 2;
-  const frameCount = anim.bgFrames || 48;
-  const delayCs = anim.bgDelayCs || 17;
+  const frameCount = anim.bgFrames || 96;
+  const delayCs = anim.bgDelayCs || LOOTBOX_FRAME_DELAY_CS;
   const bFactor = clamp((anim.bgIntensity || 100) / 100, 0.4, 1.5);
 
-  const palette = buildUnderGlass2DPalette(panelBgRgb, colors, bFactor);
+  const palette = buildCleanGlassBgPalette(panelBgRgb, colors, bFactor);
   const encoder = new PureGifEncoder(W, H, palette, {
     delayCs,
     transparent: true,
@@ -509,180 +458,174 @@ function generateLootboxBgGif(subtype, panelBgRgb, colors, anim) {
 
   const goldBuf = new Float32Array(total);
   const accentBuf = new Float32Array(total);
+  const pinBuf = new Float32Array(total);
+  const pinKindBuf = new Uint8Array(total);
   const pixels = new Uint8Array(total);
 
   for (let f = 0; f < frameCount; f++) {
-    const phase = f / frameCount;
-    const theta = phase * tau;
+    const theta = (f / frameCount) * tau;
+    pinBuf.fill(0);
 
-    // 1. Медленные плавающие жёлто-золотые и красно-акцентные отливы внутри стекла
-    addFloatingUnderGlassWashes(goldBuf, accentBuf, W, H, theta);
+    // 1. Бесшовное перетекание градиентных вуалей на честных 20 FPS
+    fillSmoothAmbientGlassFlow(goldBuf, accentBuf, W, H, theta);
 
-    // 2. Индивидуальные заблюренные частицы выбранного режима
-    if (subtype === 'bokeh') {
-      for (let i = 0; i < BOKEH_FULL_PARTICLES.length; i++) {
-        const p = BOKEH_FULL_PARTICLES[i];
-        const wave = 0.5 - 0.5 * Math.cos(theta * 2 - p.phase * tau);
-        const env = 0.26 + 0.74 * Math.pow(wave, 1.25);
-        const cx = p.x * W + Math.sin(theta + p.phase * tau) * p.ox;
-        const cy = p.y * H + Math.cos(theta + p.phase * tau) * p.oy;
-        const rad = p.r * (0.90 + 0.10 * wave);
-        splatUnderGlassParticle(goldBuf, accentBuf, W, H, cx, cy, rad, rad, p.str * env, p.mix, p.disc);
-      }
-    } else if (subtype === 'embers') {
-      for (let i = 0; i < ORGANIC_EMBERS.length; i++) {
-        const em = ORGANIC_EMBERS[i];
-        const life = (phase + em.phase) % 1;
-        const fade = Math.pow(Math.sin(life * Math.PI), 1.45);
-        if (fade <= 0.03) continue;
-
-        const curlX = Math.sin(life * tau + em.phase * 7.0) * em.wx + Math.cos(life * tau * 2) * (em.wx * 0.35);
-        const curlY = Math.cos(life * tau + em.phase * 5.0) * em.wy;
-        const cx = em.x0 * W + em.dx * life + curlX;
-        const cy = em.y0 * H + em.dy * life + curlY;
-        const rad = em.r * (0.72 + 0.34 * Math.sin(life * Math.PI));
-        const flicker = 0.80 + 0.20 * Math.sin(theta * 2 + em.phase * tau);
-
-        splatUnderGlassParticle(goldBuf, accentBuf, W, H, cx, cy, rad, rad * 1.08, em.str * fade * flicker, em.mix, false);
-      }
-    } else {
-      const sweepX = -0.18 + phase * 1.36;
-      if (sweepX > -0.26 && sweepX < 1.26) {
-        splatUnderGlassParticle(goldBuf, accentBuf, W, H, sweepX * W, H * 0.50, W * 0.28, H * 0.85, 0.18, clamp01(sweepX * 0.75), false);
-      }
-
-      for (let i = 0; i < UNDERGLASS_SHIMMER_NODES.length; i++) {
-        const nd = UNDERGLASS_SHIMMER_NODES[i];
-        const distWave = Math.abs(nd.x - sweepX);
-        const waveIgnite = Math.exp(-(distWave * distWave) / 0.032) * 0.62;
-        const localBreath = 0.5 - 0.5 * Math.cos(theta * 2 - nd.phase * tau);
-        const env = clamp01(0.14 + 0.42 * Math.pow(localBreath, 1.5) + waveIgnite);
-        const cx = nd.x * W + Math.sin(theta + nd.phase * tau) * 1.6;
-        const cy = nd.y * H + Math.cos(theta + nd.phase * tau) * 1.4;
-        const rad = nd.r * (0.78 + 0.26 * env);
-
-        if (nd.star) {
-          splatUnderGlassStarGlint(goldBuf, accentBuf, W, H, cx, cy, rad, nd.str * env, nd.mix);
-        } else {
-          splatUnderGlassParticle(goldBuf, accentBuf, W, H, cx, cy, rad, rad, nd.str * env, nd.mix, false);
-        }
-      }
+    // 2. Мягкое расфокусированное боке второго плана (1 гармоника — без суетливого мерцания)
+    for (let i = 0; i < PANEL_BOKEH_ORBS.length; i++) {
+      const orb = PANEL_BOKEH_ORBS[i];
+      const breath = 0.5 - 0.5 * Math.cos(theta - orb.phase * tau);
+      const env = 0.34 + 0.66 * breath;
+      const cx = orb.x * W + Math.sin(theta + orb.phase * tau) * orb.ox * sizeScale;
+      const cy = orb.y * H + Math.cos(theta + orb.phase * tau) * orb.oy * sizeScale;
+      const rad = orb.r * sizeScale * (0.92 + 0.08 * breath);
+      splatGlassBokehOrb(goldBuf, accentBuf, W, H, cx, cy, rad, orb.str * env, orb.mix);
     }
 
-    flushDualLightToPixels(goldBuf, accentBuf, W, H, pixels);
+    // 3. Чёткие мелкие золотые точки и микро-искры переднего плана (как на референсе)
+    for (let i = 0; i < PANEL_CRISP_MOTES.length; i++) {
+      const mt = PANEL_CRISP_MOTES[i];
+      const wave = 0.5 - 0.5 * Math.cos(theta - mt.phase * tau);
+      const env = 0.22 + 0.78 * Math.pow(wave, 1.35);
+      const cx = mt.x * W + Math.sin(theta + mt.phase * tau) * mt.ox * sizeScale;
+      const cy = mt.y * H + Math.cos(theta + mt.phase * tau) * mt.oy * sizeScale;
+      const rad = mt.r * sizeScale * (0.85 + 0.15 * wave);
+      splatGlassCrispMote(pinBuf, pinKindBuf, goldBuf, accentBuf, W, H, cx, cy, rad, mt.str * env, mt.warm, mt.star);
+    }
+
+    flushSmoothGlassToPixels(goldBuf, accentBuf, pinBuf, pinKindBuf, W, H, pixels);
     encoder.addFrame(pixels, delayCs);
   }
 
   return encoder.finish();
 }
-
 /* =========================================================================
-   1B. 7-БИТНЫЕ КРУПНЫЕ 3D GIF-ИКОНКИ (136×136 → 68×68px, 2×2 SSAA, < 95 КБ)
+   1B. ИЛЛЮСТРАТИВНАЯ 2.5D GIF-ИКОНКА (112×112 → 56×56px, СВЕЧЕНИЕ + ЧАСТИЦЫ)
    ========================================================================= */
 
 /**
- * Компактная 128-цветная студийная палитра (7-бит LZW сжимает в ~1.8 раза плотнее 8-битной без потери качества):
- *   - 0:        прозрачный
- *   - 1..40:    брендовый корпус и бархат (40 сл.)
- *   - 41..82:   контрастное 24K золото (42 сл.)
- *   - 83..100:  переходные золото-корпусные полутона для 2×2 SSAA (18 сл.)
- *   - 101..116: тёплая шампань-платина граней кристалла (16 сл.)
- *   - 117..122: сапфировый самоцвет (6 сл.)
- *   - 123..127: изумрудный самоцвет (5 сл.)
+ * 256-цветная 8-битная студийная палитра для 2.5D иконки, мягкого радиального свечения и частиц:
+ *   - 0:        прозрачный фон за пределами круглого ореола свечения
+ *   - 1..64:    64 гамма-шага мягкого радиального свечения (от фона письма/карточки к тёплому янтарно-золотому ореолу)
+ *   - 65..128:  64 шага иллюстративного корпуса (глубокий рубин/тень -> насыщенный акцент -> тёплый коралловый блик)
+ *   - 129..192: 64 шага иллюстративного 24K золота (бронзовая складка -> тёплое золото -> сливочно-белое ядро искры)
+ *   - 193..224: 32 переходных тона (антиалиасинг краёв иконки с ореолом и стыков золота с корпусом)
+ *   - 225..244: 20 шагов тёплой платины / шампани (грани кристалла и светлые блики)
+ *   - 245..255: 11 акцентов самоцветов короны (изумруд и сапфир)
  */
-function buildLootboxStudio7BitPalette(colors) {
-  const palette = new Array(128);
+function buildIcon256Palette(hostMatteRgb, colors) {
+  const palette = new Array(256);
   palette[0] = [0, 0, 0];
 
+  const matte = hostMatteRgb || [26, 26, 34];
   const pureWhite = [255, 255, 255];
-  const deepBody = lerpColor(colors.borderDarkRgb, [12, 7, 16], 0.46);
-  const brightBody = lerpColor(colors.accentRgb, colors.shimmerRgb, 0.54);
 
-  for (let i = 0; i < 40; i++) {
-    const t = i / 39;
+  // 1..64: Безшумный радиальный ореол свечения вокруг иконки (без дизеринга и ступенек)
+  const auraOuterTint = lerpColor(colors.highlightRgb, colors.accentRgb, 0.34);
+  const auraInnerTint = lerpColor(colors.highlightRgb, [255, 240, 204], 0.44);
+  const maxAuraAlpha = 0.33;
+  for (let i = 0; i < 64; i++) {
+    const t = (i + 1) / 64;
+    const gammaT = Math.pow(t, 1.15);
+    const tint = lerpColor(auraOuterTint, auraInnerTint, t * 0.68);
+    palette[1 + i] = lerpColor(matte, tint, gammaT * maxAuraAlpha);
+  }
+
+  // 65..128: Иллюстративный корпус (тёплый 2.5D градиент как на референсе)
+  const deepBody = lerpColor(colors.borderDarkRgb, [24, 10, 18], 0.38);
+  const warmAccent = lerpColor(colors.accentRgb, [255, 96, 68], 0.24);
+  const coralHighlight = lerpColor(warmAccent, colors.shimmerRgb, 0.56);
+  for (let i = 0; i < 64; i++) {
+    const t = i / 63;
     let rgb;
-    if (t <= 0.28) {
-      rgb = lerpColor(deepBody, colors.borderDarkRgb, t / 0.28);
-    } else if (t <= 0.64) {
-      rgb = lerpColor(colors.borderDarkRgb, colors.accentRgb, (t - 0.28) / 0.36);
-    } else if (t <= 0.88) {
-      rgb = lerpColor(colors.accentRgb, brightBody, (t - 0.64) / 0.24);
+    if (t <= 0.30) {
+      rgb = lerpColor(deepBody, colors.borderDarkRgb, t / 0.30);
+    } else if (t <= 0.66) {
+      rgb = lerpColor(colors.borderDarkRgb, warmAccent, (t - 0.30) / 0.36);
+    } else if (t <= 0.90) {
+      rgb = lerpColor(warmAccent, coralHighlight, (t - 0.66) / 0.24);
     } else {
-      rgb = lerpColor(brightBody, pureWhite, (t - 0.88) / 0.12);
+      rgb = lerpColor(coralHighlight, [255, 244, 236], (t - 0.90) / 0.10);
     }
-    palette[1 + i] = rgb;
+    palette[65 + i] = rgb;
   }
 
-  const goldDeep = lerpColor(colors.highlightRgb, [34, 17, 4], 0.78);
-  const goldRich = lerpColor(colors.highlightRgb, [242, 172, 38], 0.48);
-  const goldLight = lerpColor(goldRich, [255, 240, 186], 0.64);
-  for (let i = 0; i < 42; i++) {
-    const t = i / 41;
+  // 129..192: Иллюстративное 24K золото лент, банта, монет и частиц
+  const goldDeep = lerpColor(colors.highlightRgb, [64, 32, 6], 0.72);
+  const goldMid = lerpColor(colors.highlightRgb, [246, 174, 36], 0.46);
+  const goldBright = lerpColor(goldMid, [255, 236, 168], 0.62);
+  for (let i = 0; i < 64; i++) {
+    const t = i / 63;
     let rgb;
-    if (t <= 0.34) {
-      rgb = lerpColor(goldDeep, goldRich, t / 0.34);
-    } else if (t <= 0.78) {
-      rgb = lerpColor(goldRich, goldLight, (t - 0.34) / 0.44);
+    if (t <= 0.30) {
+      rgb = lerpColor(goldDeep, goldMid, t / 0.30);
+    } else if (t <= 0.74) {
+      rgb = lerpColor(goldMid, goldBright, (t - 0.30) / 0.44);
     } else {
-      rgb = lerpColor(goldLight, pureWhite, (t - 0.78) / 0.22);
+      rgb = lerpColor(goldBright, pureWhite, (t - 0.74) / 0.26);
     }
-    palette[41 + i] = rgb;
+    palette[129 + i] = rgb;
   }
 
-  for (let i = 0; i < 18; i++) {
-    const row = Math.floor(i / 3) / 5;
-    const mix = (i % 3 + 1) / 4;
-    const cBody = lerpColor(colors.borderDarkRgb, brightBody, row);
-    const cGold = lerpColor(goldDeep, goldLight, row);
-    palette[83 + i] = lerpColor(cBody, cGold, mix);
+  // 193..224: Полутона антиалиасинга 4×4 SSAA (корпус<->ореол, золото<->ореол, корпус<->золото)
+  const auraMidRgb = palette[28];
+  for (let i = 0; i < 11; i++) {
+    const mix = (i + 1) / 12;
+    palette[193 + i] = lerpColor(auraMidRgb, warmAccent, mix);
+  }
+  for (let i = 0; i < 11; i++) {
+    const mix = (i + 1) / 12;
+    palette[204 + i] = lerpColor(auraMidRgb, goldMid, mix);
+  }
+  for (let i = 0; i < 10; i++) {
+    const row = Math.floor(i / 2) / 4;
+    const mix = (i % 2 === 0) ? 0.35 : 0.68;
+    palette[215 + i] = lerpColor(
+      lerpColor(colors.borderDarkRgb, coralHighlight, row),
+      lerpColor(goldDeep, goldBright, row),
+      mix
+    );
   }
 
-  const warmShadow = lerpColor([76, 62, 86], colors.borderDarkRgb, 0.28);
-  const warmChampagne = lerpColor([238, 226, 218], colors.shimmerRgb, 0.45);
-  for (let i = 0; i < 16; i++) {
-    const t = i / 15;
-    palette[101 + i] = t < 0.46
-      ? lerpColor(warmShadow, warmChampagne, t / 0.46)
-      : lerpColor(warmChampagne, pureWhite, (t - 0.46) / 0.54);
+  // 225..244: Тёплая платина и шампань для кристалла
+  const champDeep = lerpColor([88, 74, 98], colors.borderDarkRgb, 0.25);
+  const champLight = lerpColor([244, 234, 224], colors.shimmerRgb, 0.40);
+  for (let i = 0; i < 20; i++) {
+    const t = i / 19;
+    palette[225 + i] = t < 0.48
+      ? lerpColor(champDeep, champLight, t / 0.48)
+      : lerpColor(champLight, pureWhite, (t - 0.48) / 0.52);
   }
 
+  // 245..255: Изумрудные и сапфировые инкрустации короны
   for (let i = 0; i < 6; i++) {
     const t = i / 5;
-    palette[117 + i] = t < 0.5
-      ? lerpColor([14, 74, 116], [38, 184, 238], t / 0.5)
-      : lerpColor([38, 184, 238], [232, 252, 255], (t - 0.5) / 0.5);
+    palette[245 + i] = t < 0.5
+      ? lerpColor([14, 78, 128], [44, 188, 242], t / 0.5)
+      : lerpColor([44, 188, 242], [234, 252, 255], (t - 0.5) / 0.5);
   }
-
   for (let i = 0; i < 5; i++) {
     const t = i / 4;
-    palette[123 + i] = t < 0.5
-      ? lerpColor([10, 66, 42], [28, 188, 114], t / 0.5)
-      : lerpColor([28, 188, 114], [228, 255, 240], (t - 0.5) / 0.5);
+    palette[251 + i] = t < 0.5
+      ? lerpColor([12, 72, 46], [32, 192, 118], t / 0.5)
+      : lerpColor([32, 192, 118], [232, 255, 242], (t - 0.5) / 0.5);
   }
 
   return palette;
 }
 
-function createStudio7BitLut(palette) {
-  // 5-битный LUT (32×32×32) естественно стабилизирует соседние пиксели для LZW-сжатия
-  const lut = new Uint8Array(32768);
-  const ready = new Uint8Array(32768);
-
+function createExactRgb24Mapper(palette) {
+  const cache = new Map();
   return (r, g, b) => {
-    const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
-    if (ready[key]) return lut[key];
+    const key = (r << 16) | (g << 8) | b;
+    const hit = cache.get(key);
+    if (hit !== undefined) return hit;
 
-    const cr = (r & 0xF8) | 4;
-    const cg = (g & 0xF8) | 4;
-    const cb = (b & 0xF8) | 4;
     let bestIdx = 1;
     let bestDist = 1e9;
-
-    for (let i = 1; i < 128; i++) {
+    for (let i = 1; i < 256; i++) {
       const p = palette[i];
-      const dr = cr - p[0];
-      const dg = cg - p[1];
-      const db = cb - p[2];
+      const dr = r - p[0];
+      const dg = g - p[1];
+      const db = b - p[2];
       const d = dr * dr + dg * dg + db * db;
       if (d < bestDist) {
         bestDist = d;
@@ -690,824 +633,586 @@ function createStudio7BitLut(palette) {
         if (d === 0) break;
       }
     }
-
-    lut[key] = bestIdx;
-    ready[key] = 1;
+    cache.set(key, bestIdx);
     return bestIdx;
   };
 }
 
-function sampleRamp7Bit(palette, kind, t) {
-  let startIdx = 1;
-  let count = 40;
-  if (kind === 'gold') { startIdx = 41; count = 42; }
-  else if (kind === 'plat') { startIdx = 101; count = 16; }
-  else if (kind === 'cyan') { startIdx = 117; count = 6; }
-  else if (kind === 'emerald') { startIdx = 123; count = 5; }
+function sampleIconRamp(palette, kind, t) {
+  let start = 65;
+  let count = 64;
+  if (kind === 'gold') { start = 129; count = 64; }
+  else if (kind === 'plat') { start = 225; count = 20; }
+  else if (kind === 'cyan') { start = 245; count = 6; }
+  else if (kind === 'emerald') { start = 251; count = 5; }
 
   const pos = clamp01(t) * (count - 1);
   const i0 = Math.floor(pos);
   const i1 = Math.min(count - 1, i0 + 1);
   const frac = pos - i0;
-  return frac <= 0.001 ? palette[startIdx + i0] : lerpColor(palette[startIdx + i0], palette[startIdx + i1], frac);
+  return frac <= 0.001 ? palette[start + i0] : lerpColor(palette[start + i0], palette[start + i1], frac);
 }
 
-function fourPointStarField(dx, dy, rx, ry) {
-  const ax = Math.abs(dx) / Math.max(0.001, rx);
-  const ay = Math.abs(dy) / Math.max(0.001, ry);
-  return 1 - (Math.pow(ax, 0.56) + Math.pow(ay, 0.56));
+function sdRoundedBox2D(px, py, hw, hh, r) {
+  const qx = Math.abs(px) - (hw - r);
+  const qy = Math.abs(py) - (hh - r);
+  const ox = Math.max(qx, 0);
+  const oy = Math.max(qy, 0);
+  return Math.sqrt(ox * ox + oy * oy) + Math.min(Math.max(qx, qy), 0) - r;
 }
 
-function splatCrispStudioSparkle(pixels, W, H, cx, cy, radius, power, palette, mapRgb) {
-  if (power <= 0.10) return;
-  const span = Math.ceil(radius + 1);
+/**
+ * 1. Иллюстративный 2.5D Подарок (строго по стилю референса: фиксированный ракурс без 3D-вращения,
+ *    тёплый кораллово-рубиновый корпус, сатиновые золотые ленты и пышный 2.5D бант сверху).
+ */
+function eval25DGiftIconRgb(x, y, sheenPos, lift01, palette) {
+  const diag = (x * 0.72 + y * 0.46 - sheenPos) / 20.0;
+  const sheen = Math.exp(-(diag * diag)) * 0.18;
 
-  for (let dy = -span; dy <= span; dy++) {
-    const py = Math.round(cy) + dy;
-    if (py < 0 || py >= H) continue;
-    const fdy = py - cy;
+  // A. Пышный иллюстративный золотой бант над центром крышки (0, -20.0)
+  if (y >= -39.5 && y <= -8.0 && Math.abs(x) <= 28.0) {
+    // Центральный узелок банта
+    const dKnot = sdRoundedBox2D(x, y + 19.6, 5.4, 4.7, 2.5);
+    if (dKnot <= 0) {
+      const kx = x / 5.4;
+      const ky = (y + 19.6) / 4.7;
+      const dome = clamp01(0.58 - kx * 0.24 - ky * 0.36);
+      const spec = Math.exp(-((kx + 0.28) * (kx + 0.28) + (ky + 0.34) * (ky + 0.34)) * 5.0) * 0.28;
+      return sampleIconRamp(palette, 'gold', 0.34 + dome * 0.44 + spec + sheen * 0.5);
+    }
 
-    for (let dx = -span; dx <= span; dx++) {
-      const px = Math.round(cx) + dx;
-      if (px < 0 || px >= W) continue;
-      const fdx = px - cx;
+    // Две симметричные объёмные петли банта с тёмно-золотой внутренней складкой
+    for (let side = -1; side <= 1; side += 2) {
+      const lx = x - side * 12.2;
+      const ly = y + 25.0;
+      const ang = side * 0.36;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      const rx = (lx * ca + ly * sa) / 11.6;
+      const ry = (-lx * sa + ly * ca) / 6.9;
+      const rLoop = Math.sqrt(rx * rx + ry * ry);
 
-      const st = fourPointStarField(fdx, fdy, radius, radius * 1.08);
-      if (st > 0.14) {
-        const lum = clamp01(0.46 + ((st - 0.14) / 0.44) * 0.54 * power);
-        const rgb = sampleRamp7Bit(palette, 'gold', lum);
-        pixels[py * W + px] = mapRgb(rgb[0], rgb[1], rgb[2]);
+      if (rLoop <= 1.0) {
+        if (rLoop < 0.44 && rx * side > -0.28) {
+          return sampleIconRamp(palette, 'gold', 0.10 + (rLoop / 0.44) * 0.18);
+        }
+        const archLight = clamp01(0.54 - ry * 0.40 - side * rx * 0.14);
+        const rimSpec = rLoop > 0.72 && ry < -0.15 ? 0.16 : 0;
+        return sampleIconRamp(palette, 'gold', 0.26 + archLight * 0.48 + rimSpec + sheen * 0.8);
+      }
+    }
+
+    // Короткие фигурные кончики ленты банта, лежащие на крышке спереди
+    for (let side = -1; side <= 1; side += 2) {
+      const tx = (x - side * 6.8) * side;
+      const ty = y + 14.0;
+      const ca = Math.cos(0.54);
+      const sa = Math.sin(0.54);
+      const ux = tx * ca + ty * sa;
+      const uy = -tx * sa + ty * ca;
+      if (Math.abs(uy) <= 3.1 && ux >= -4.8 && ux <= 5.4) {
+        const notch = ux > 3.2 && Math.abs(uy) < (ux - 3.2) * 1.15;
+        if (!notch) {
+          const tailLit = side < 0 ? 0.56 : 0.44;
+          return sampleIconRamp(palette, 'gold', tailLit + (1 - Math.abs(uy) / 3.2) * 0.16 + sheen * 0.6);
+        }
       }
     }
   }
-}
 
-function intersectOrthoBox(Ox, Oy, Oz, invVx, invVy, invVz, Vx, Vy, Vz, x0, x1, y0, y1, z0, z1) {
-  const tx0 = (x0 - Ox) * invVx;
-  const tx1 = (x1 - Ox) * invVx;
-  const ty0 = (y0 - Oy) * invVy;
-  const ty1 = (y1 - Oy) * invVy;
-  const tz0 = (z0 - Oz) * invVz;
-  const tz1 = (z1 - Oz) * invVz;
+  // B. Верхняя площадка-ромб крышки подарка
+  const lw = 33.4;
+  const lh = 15.2;
+  const lidCenterY = -18.2;
+  const isoU = x / lw + (y - lidCenterY) / lh;
+  const isoV = -x / lw + (y - lidCenterY) / lh;
+  const dLidTop = sdRoundedBox2D(isoU, isoV, 1.0, 1.0, 0.10);
 
-  const tEnter = Math.max(tx0, ty0, tz0);
-  const tExit = Math.min(tx1, ty1, tz1);
-  if (tEnter > tExit) return null;
+  if (dLidTop <= 0) {
+    const bowAO = Math.exp(-((x * x) / 145.0 + ((y + 18.8) * (y + 18.8)) / 62.0)) * 0.24;
+    const onCrossRibbon = Math.abs(isoU) <= 0.24 || Math.abs(isoV) <= 0.24;
+    const topTilt = clamp01(0.56 - x / (lw * 2.8) - (y - lidCenterY) / (lh * 3.0));
+    const frontEdgeRim = (dLidTop > -0.07 && y > lidCenterY) ? 0.10 : 0;
 
-  const face = (tExit === ty1) ? 0 : ((tExit === tz1) ? 1 : 2);
-  return {
-    t: tExit,
-    px: Ox + tExit * Vx,
-    py: Oy + tExit * Vy,
-    pz: Oz + tExit * Vz,
-    face
-  };
-}
-
-function intersectHingedBarrelLid(Ox, Oy, Oz, Vx, Vy, Vz, halfX, radiusY, halfZ, hingeY, openAngle) {
-  const ca = Math.cos(openAngle);
-  const sa = Math.sin(openAngle);
-
-  const dOy = Oy - hingeY;
-  const dOz = Oz + halfZ;
-
-  const Olx = Ox;
-  const Oly = dOy * ca - dOz * sa;
-  const Olz = -halfZ + dOy * sa + dOz * ca;
-
-  const Vlx = Vx;
-  const Vly = Vy * ca - Vz * sa;
-  const Vlz = Vy * sa + Vz * ca;
-
-  let tMin = -1e9;
-  let tMax = 1e9;
-  let exitKind = 0;
-
-  if (Math.abs(Vlx) < 1e-6) {
-    if (Math.abs(Olx) > halfX) return null;
-  } else {
-    const txA = (-halfX - Olx) / Vlx;
-    const txB = (halfX - Olx) / Vlx;
-    tMin = Math.min(txA, txB);
-    tMax = Math.max(txA, txB);
-    exitKind = 1;
-  }
-
-  if (Math.abs(Vly) < 1e-6) {
-    if (Oly < 0) return null;
-  } else {
-    const ty0 = -Oly / Vly;
-    if (Vly > 0) {
-      if (ty0 > tMin) tMin = ty0;
-    } else if (ty0 < tMax) {
-      tMax = ty0;
-      exitKind = 2;
+    if (onCrossRibbon) {
+      return sampleIconRamp(palette, 'gold', clamp01(0.46 + topTilt * 0.34 - bowAO + sheen * 0.9));
     }
-  }
-  if (tMin > tMax) return null;
-
-  const invRy2 = 1 / (radiusY * radiusY);
-  const invRz2 = 1 / (halfZ * halfZ);
-  const A = Vly * Vly * invRy2 + Vlz * Vlz * invRz2;
-  const B = Oly * Vly * invRy2 + Olz * Vlz * invRz2;
-  const C = Oly * Oly * invRy2 + Olz * Olz * invRz2 - 1.0;
-
-  const disc = B * B - A * C;
-  if (disc < 0) return null;
-  const sqrtD = Math.sqrt(disc);
-  const tcEnter = (-B - sqrtD) / A;
-  const tcExit = (-B + sqrtD) / A;
-
-  if (tcEnter > tMin) tMin = tcEnter;
-  if (tcExit < tMax) {
-    tMax = tcExit;
-    exitKind = 0;
-  }
-  if (tMin > tMax) return null;
-
-  const lx = Olx + tMax * Vlx;
-  const ly = Oly + tMax * Vly;
-  const lz = Olz + tMax * Vlz;
-
-  let nx = 0;
-  let ny = 0;
-  let nz = 0;
-  if (exitKind === 1) {
-    nx = lx >= 0 ? 1 : -1;
-  } else if (exitKind === 2) {
-    ny = -ca;
-    nz = -sa;
-  } else {
-    const lny = ly * invRy2;
-    const lnz = lz * invRz2;
-    const invLen = 1 / Math.max(1e-5, Math.sqrt(lny * lny + lnz * lnz));
-    const nly = lny * invLen;
-    const nlz = lnz * invLen;
-    ny = nly * ca + nlz * sa;
-    nz = -nly * sa + nlz * ca;
+    return sampleIconRamp(palette, 'body', clamp01(0.52 + topTilt * 0.28 + frontEdgeRim - bowAO + sheen * 0.35));
   }
 
-  return { t: tMax, lx, ly, lz, nx, ny, nz, exitKind };
-}
+  // Сглаженная координата |x| для мягкого скругления центрального вертикального ребра
+  const absX = Math.abs(x);
+  const smoothAbsX = Math.max(0, Math.sqrt(x * x + 2.2) - 0.9);
+  const lidSkirtH = 8.8;
 
-function intersectOrthoSphere(Ox, Oy, Oz, Vx, Vy, Vz, cx, cy, cz, R) {
-  const dx = Ox - cx;
-  const dy = Oy - cy;
-  const dz = Oz - cz;
-  const b = dx * Vx + dy * Vy + dz * Vz;
-  const c = dx * dx + dy * dy + dz * dz - R * R;
-  const disc = b * b - c;
-  if (disc < 0) return null;
-  const t = -b + Math.sqrt(disc);
-  return {
-    t,
-    nx: (Ox + t * Vx - cx) / R,
-    ny: (Oy + t * Vy - cy) / R,
-    nz: (Oz + t * Vz - cz) / R
-  };
-}
+  // C. Боковой бортик крышки (нависающий над коробкой)
+  if (absX <= lw) {
+    const yFrontEdge = lidCenterY + (1 - smoothAbsX / lw) * lh;
+    const outerRound = absX > lw - 1.8 ? (absX - (lw - 1.8)) * 0.85 : 0;
+    const ySkirtTop = yFrontEdge - 0.5 + outerRound;
+    const ySkirtBot = yFrontEdge + lidSkirtH - outerRound * 0.6;
 
-function evalSculptedGoldBow(u, vTop, breath, sheenShift, palette) {
-  const tailL = Math.abs((u + 10.5) * 0.62 + (vTop + 3.4) * 0.78) <= 3.1 && u >= -22.0 && u <= -2.5 && vTop >= -11.5 && vTop <= 1.6;
-  const tailR = Math.abs((u - 10.5) * 0.62 - (vTop + 3.4) * 0.78) <= 3.1 && u >= 2.5 && u <= 22.0 && vTop >= -11.5 && vTop <= 1.6;
+    if (y >= ySkirtTop && y <= ySkirtBot) {
+      const isLeft = x < 0;
+      const onRibbon = Math.abs(absX - 16.5) <= 4.1;
+      const ridgeBevel = absX < 1.5 ? (1 - absX / 1.5) * 0.12 : 0;
+      const topLip = (y - ySkirtTop) < 1.3 ? 0.09 : 0;
 
-  const kx = u / 6.7;
-  const ky = (vTop - 3.6) / 5.9;
-  const knotSq = kx * kx + ky * ky;
-  if (knotSq <= 1.0) {
-    const kz = Math.sqrt(Math.max(0.05, 1 - knotSq));
-    const diff = clamp01(-kx * 0.36 + ky * 0.44 + kz * 0.80);
-    const spec = Math.exp(-((kx + 0.32) * (kx + 0.32) + (ky - 0.34) * (ky - 0.34)) * 7.5) * 0.56;
-    return sampleRamp7Bit(palette, 'gold', 0.24 + diff * 0.52 + spec + 0.08 * breath);
-  }
-
-  for (let side = -1; side <= 1; side += 2) {
-    const dx = u - side * 15.0;
-    const dy = vTop - 7.3;
-    const ang = side * 0.36;
-    const ca = Math.cos(ang);
-    const sa = Math.sin(ang);
-    const rx = (dx * ca + dy * sa) / 12.9;
-    const ry = (-dx * sa + dy * ca) / 7.9;
-    const r = Math.sqrt(rx * rx + ry * ry);
-
-    if (r <= 1.04) {
-      if (r < 0.40) {
-        return sampleRamp7Bit(palette, 'gold', 0.08 + (r / 0.40) * 0.16);
+      if (onRibbon) {
+        const baseGold = isLeft ? 0.58 : 0.38;
+        return sampleIconRamp(palette, 'gold', clamp01(baseGold + topLip + sheen));
       }
-      const tubeU = (r - 0.72) / 0.32;
-      const tubeNz = Math.sqrt(Math.max(0.05, 1 - Math.min(1, tubeU * tubeU)));
-      const upperLight = clamp01(0.50 + ry * 0.42 - side * rx * 0.18);
-      const diag = (u - sheenShift) / 15.0;
-      const satinSweep = Math.exp(-(diag * diag)) * 0.30;
-      const spec = Math.pow(tubeNz, 3.2) * upperLight * 0.44;
-      return sampleRamp7Bit(palette, 'gold', 0.18 + tubeNz * 0.34 + upperLight * 0.26 + spec + satinSweep);
+      const baseBody = isLeft ? 0.56 : 0.33;
+      return sampleIconRamp(palette, 'body', clamp01(baseBody + ridgeBevel + topLip + sheen * 0.35));
     }
   }
 
-  if (tailL || tailR) {
-    return sampleRamp7Bit(palette, 'gold', (tailL ? 0.46 : 0.32) + 0.10 * breath);
+  // D. Основной корпус коробки под крышкой (с мягкой падающей тенью от козырька крышки)
+  const bw = 30.2;
+  if (absX <= bw) {
+    const yUnderLid = lidCenterY + (1 - smoothAbsX / lw) * lh + lidSkirtH - 0.3;
+    const cornerCurve = absX > bw - 2.0 ? (absX - (bw - 2.0)) * 0.8 : 0;
+    const yBodyBot = 20.6 + (1 - smoothAbsX / bw) * 13.6 - cornerCurve;
+
+    if (y >= yUnderLid && y <= yBodyBot) {
+      const isLeft = x < 0;
+      const underDist = y - yUnderLid;
+      const underLidShadow = underDist < 5.4 ? (1 - underDist / 5.4) * 0.22 : 0;
+      const vGrad = clamp01(underDist / 28.0);
+      const ridgeBevel = absX < 1.6 ? (1 - absX / 1.6) * 0.13 : 0;
+      const onRibbon = Math.abs(absX - 15.1) <= 3.9;
+      const warmBounce = vGrad > 0.75 ? (vGrad - 0.75) * 0.16 * lift01 : 0;
+
+      if (onRibbon) {
+        const gBase = isLeft ? (0.56 - vGrad * 0.12) : (0.37 - vGrad * 0.10);
+        return sampleIconRamp(palette, 'gold', clamp01(gBase - underLidShadow * 0.72 + warmBounce + sheen));
+      }
+
+      const bBase = isLeft ? (0.58 - vGrad * 0.15) : (0.32 - vGrad * 0.11);
+      return sampleIconRamp(palette, 'body', clamp01(bBase + ridgeBevel - underLidShadow + warmBounce + sheen * 0.3));
+    }
   }
+
   return null;
 }
 
-function evalCoin3DRgb(px, py, cx, cy, R, rimDepth, lightTiltX, sheenShift, occluderCoin, palette) {
+/**
+ * 2. Иллюстративный 2.5D Сундук (в едином плоском векторном стиле без вращения).
+ */
+function eval25DChestIconRgb(x, y, sheenPos, lift01, palette) {
+  const diag = (x * 0.72 + y * 0.44 - sheenPos) / 22.0;
+  const sheen = Math.exp(-(diag * diag)) * 0.20;
+  const absX = Math.abs(x);
+
+  // Золотой щиток замка спереди по центру
+  const dLock = sdRoundedBox2D(x, y - 2.5, 7.2, 8.6, 2.8);
+  if (dLock <= 0) {
+    const khCircle = x * x + (y - 1.2) * (y - 1.2) <= 3.2;
+    const khSlot = absX <= 1.3 && y >= 1.2 && y <= 5.8;
+    if (khCircle || khSlot) return sampleIconRamp(palette, 'body', 0.08);
+    const lockDome = clamp01(0.62 - x / 18.0 - (y - 2.5) / 22.0);
+    return sampleIconRamp(palette, 'gold', clamp01(0.34 + lockDome * 0.48 + sheen));
+  }
+
+  // Куполообразная крышка сундука
+  const dLid = sdRoundedBox2D(x, y + 12.5, 33.5, 15.5, 11.5);
+  if (dLid <= 0 && y <= 1.2) {
+    const arch = clamp01((1.2 - y) / 26.0);
+    const hTilt = clamp01(0.55 - x / 72.0);
+    const isGoldBand = absX >= 27.5 || Math.abs(absX - 13.5) <= 3.2 || y >= -1.8 || dLid > -2.6;
+    if (isGoldBand) {
+      return sampleIconRamp(palette, 'gold', clamp01(0.32 + arch * 0.30 + hTilt * 0.22 + sheen));
+    }
+    return sampleIconRamp(palette, 'body', clamp01(0.30 + Math.sin(arch * Math.PI) * 0.34 + hTilt * 0.18));
+  }
+
+  // Тёплая светящаяся щель сокровищ под крышкой
+  if (absX <= 31.5 && y > 0.8 && y < 3.4) {
+    return sampleIconRamp(palette, 'gold', 0.72 + 0.24 * lift01);
+  }
+
+  // Нижний корпус сундука
+  const dBase = sdRoundedBox2D(x, y - 15.8, 32.5, 13.5, 4.5);
+  if (dBase <= 0 && y >= 2.8) {
+    const vProg = clamp01((y - 2.8) / 25.0);
+    const hTilt = clamp01(0.56 - x / 70.0);
+    const isGoldFrame = absX >= 26.8 || Math.abs(absX - 13.5) <= 3.1 || y >= 24.8 || y <= 5.4;
+    if (isGoldFrame) {
+      return sampleIconRamp(palette, 'gold', clamp01(0.30 + (1 - vProg) * 0.24 + hTilt * 0.24 + sheen));
+    }
+    const plankGroove = Math.abs(y - 15.2) < 0.8 ? 0.12 : 0;
+    return sampleIconRamp(palette, 'body', clamp01(0.30 + (1 - vProg) * 0.24 + hTilt * 0.20 - plankGroove));
+  }
+
+  return null;
+}
+
+/**
+ * 3. Иллюстративная 2.5D Корона (фронтальный UI-значок с мягким объёмом и самоцветами).
+ */
+function eval25DCrownIconRgb(x, y, sheenPos, lift01, palette) {
+  const diag = (x * 0.76 + y * 0.36 - sheenPos) / 22.0;
+  const sheen = Math.exp(-(diag * diag)) * 0.22;
+  const absX = Math.abs(x);
+
+  // Золотые жемчужины на вершинах 3 главных зубцов
+  const tips = [
+    { cx: 0, cy: -26.5, r: 4.8 },
+    { cx: -27.5, cy: -17.5, r: 4.2 },
+    { cx: 27.5, cy: -17.5, r: 4.2 }
+  ];
+  for (let i = 0; i < 3; i++) {
+    const tp = tips[i];
+    const dx = (x - tp.cx) / tp.r;
+    const dy = (y - tp.cy) / tp.r;
+    const rSq = dx * dx + dy * dy;
+    if (rSq <= 1.0) {
+      const dome = clamp01(0.62 - dx * 0.28 - dy * 0.36);
+      return sampleIconRamp(palette, 'gold', 0.38 + dome * 0.50 + sheen * 0.5);
+    }
+  }
+
+  // Золотой нижний обруч короны с тремя самоцветами
+  const dBand = sdRoundedBox2D(x, y - 19.5, 29.5, 7.2, 3.6);
+  if (dBand <= 0) {
+    // Центральный рубин и боковые сапфир/изумруд
+    if (sdRoundedBox2D(x, y - 19.5, 4.4, 4.4, 2.0) <= 0) {
+      return sampleIconRamp(palette, 'body', 0.45 + 0.35 * lift01);
+    }
+    if (sdRoundedBox2D(x + 16.5, y - 19.5, 3.5, 3.5, 1.7) <= 0) {
+      return sampleIconRamp(palette, 'emerald', 0.42 + 0.35 * lift01);
+    }
+    if (sdRoundedBox2D(x - 16.5, y - 19.5, 3.5, 3.5, 1.7) <= 0) {
+      return sampleIconRamp(palette, 'cyan', 0.42 + 0.35 * lift01);
+    }
+    const cyl = clamp01(0.58 - x / 68.0);
+    const rim = Math.abs(y - 19.5) > 4.8 ? 0.12 : 0;
+    return sampleIconRamp(palette, 'gold', clamp01(0.30 + cyl * 0.38 + rim + sheen));
+  }
+
+  // Передняя золотая корона (3 зубца с плавными вырезами)
+  if (y <= 14.5 && y >= -23.5) {
+    const prog = clamp01((14.5 - y) / 38.0);
+    const maxW = 28.0 + prog * 5.2;
+    if (absX <= maxW) {
+      const u = x / maxW; // -1..1
+      const centerPeak = -23.0 + Math.abs(u) * 52.0;
+      const sidePeak = -14.5 + Math.abs(Math.abs(u) - 0.86) * 54.0;
+      const crownTopY = Math.min(centerPeak, sidePeak, 6.5);
+
+      if (y >= crownTopY) {
+        const cyl = clamp01(0.56 - x / 72.0);
+        const ridge = absX < 1.6 ? 0.14 : 0;
+        const bevel = (y - crownTopY) < 2.2 ? 0.14 : 0;
+        return sampleIconRamp(palette, 'gold', clamp01(0.28 + cyl * 0.40 + ridge + bevel + sheen));
+      }
+
+      // Бархатная шапочка короны в глубине между зубцами
+      const velvetDomeY = -12.5 + (x * x) / 62.0;
+      if (y >= velvetDomeY && absX <= 25.0) {
+        const vLit = clamp01(0.55 - x / 60.0 - (y + 6.0) / 36.0);
+        return sampleIconRamp(palette, 'body', clamp01(0.24 + vLit * 0.44));
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * 4. Иллюстративный 2.5D Кристалл (чистая геометрическая огранка без вращения).
+ */
+function eval25DDiamondIconRgb(x, y, sheenPos, lift01, palette) {
+  const yTop = -24.5;
+  const yGirdle = -5.5;
+  const yTip = 30.5;
+  if (y < yTop || y > yTip) return null;
+
+  const diag = (x * 0.68 + y * 0.48 - sheenPos) / 18.0;
+  const sheen = Math.exp(-(diag * diag)) * 0.28;
+  const absX = Math.abs(x);
+
+  if (y <= yGirdle) {
+    const t = (y - yTop) / (yGirdle - yTop); // 0..1
+    const halfW = 17.5 + t * 17.5; // 17.5 -> 35.0
+    if (absX > halfW) return null;
+
+    const tableHalfW = 17.5 * (1 - t * 0.22);
+    if (absX <= tableHalfW) {
+      // Центральная площадка (table): тёплый рубиново-золотой перелив
+      const tblGrad = clamp01(0.54 - x / 48.0 - (y - yTop) / 32.0);
+      const cBody = sampleIconRamp(palette, 'body', 0.48 + tblGrad * 0.34 + sheen);
+      const cPlat = sampleIconRamp(palette, 'plat', 0.50 + tblGrad * 0.42 + sheen);
+      return lerpColor(cBody, cPlat, 0.32 + 0.14 * lift01);
+    }
+    // Боковые коронные грани
+    if (x < 0) {
+      return sampleIconRamp(palette, 'plat', clamp01(0.58 + (1 - t) * 0.24 + sheen));
+    }
+    return sampleIconRamp(palette, 'gold', clamp01(0.46 + (1 - t) * 0.26 + sheen));
+  }
+
+  // Нижний павильон из 4 чётких клиновидных граней
+  const t = (y - yGirdle) / (yTip - yGirdle); // 0..1
+  const halfW = 35.0 * (1 - t);
+  if (absX > halfW) return null;
+
+  const innerSplit = halfW * 0.44;
+  const girdleGlow = t < 0.07 ? 0.14 : 0;
+
+  if (absX <= innerSplit) {
+    if (x < 0) {
+      return sampleIconRamp(palette, 'body', clamp01(0.54 - t * 0.16 + girdleGlow + sheen));
+    }
+    return sampleIconRamp(palette, 'body', clamp01(0.32 - t * 0.10 + girdleGlow + sheen * 0.7));
+  }
+  if (x < 0) {
+    return sampleIconRamp(palette, 'gold', clamp01(0.58 - t * 0.20 + girdleGlow + sheen));
+  }
+  return sampleIconRamp(palette, 'body', clamp01(0.22 + (1 - t) * 0.18 + sheen * 0.5));
+}
+
+/**
+ * 5. Иллюстративные 2.5D Монеты (пара золотых VIP-монет со звездой без 3D-вращения).
+ */
+function evalSingle25DCoin(px, py, cx, cy, R, rimW, sheen, occluder, palette) {
   const dx = px - cx;
-  const ry = R * 0.88;
-  const dy = py - cy;
+  const dy = (py - cy) / 0.92;
+  const r = Math.sqrt(dx * dx + dy * dy);
 
-  // Глубокая контактная тень от передней монеты на задних монетах для чёткого разделения 3D-слоёв
-  let occShadow = 0;
-  if (occluderCoin) {
-    const odx = (px - occluderCoin.cx) / (occluderCoin.R + 6.5);
-    const ody = (py - (occluderCoin.cy + 1.5)) / (occluderCoin.R * 0.88 + 6.5);
-    const odSq = odx * odx + ody * ody;
-    if (odSq < 1.0) {
-      occShadow = (1 - odSq) * 0.44;
-    }
+  let shadow = 0;
+  if (occluder) {
+    const odx = px - occluder.cx;
+    const ody = (py - (occluder.cy + 1.2)) / 0.92;
+    const od = Math.sqrt(odx * odx + ody * ody) / (occluder.R + 4.8);
+    if (od < 1.0) shadow = (1 - od) * 0.36;
   }
 
-  const faceNormSq = (dx * dx) / (R * R) + (dy * dy) / (ry * ry);
-  if (faceNormSq <= 1.0) {
-    const rNorm = Math.sqrt(faceNormSq);
-    const nx = dx / R;
-    const ny = dy / ry;
-    const diag = (nx * 0.72 + ny * 0.52) - sheenShift;
-    const metalSweep = Math.exp(-(diag * diag) / 0.11) * 0.36;
-    const baseTilt = clamp01(0.48 + nx * lightTiltX * 0.78 - ny * 0.38);
-
-    if (rNorm >= 0.76) {
-      if (rNorm < 0.81) {
-        return sampleRamp7Bit(palette, 'gold', Math.max(0.04, 0.14 + baseTilt * 0.22 - occShadow));
-      }
-      const bevel = Math.sin(((rNorm - 0.81) / 0.19) * Math.PI);
-      const topGlint = (ny < -0.52 && rNorm > 0.86) ? 0.22 : 0;
-      return sampleRamp7Bit(palette, 'gold', clamp01(0.24 + baseTilt * 0.40 + bevel * 0.20 + metalSweep + topGlint - occShadow));
-    }
-
-    const starShadow = fourPointStarField(dx - 1.4, dy - 1.5, R * 0.48, ry * 0.48);
-    const starVal = fourPointStarField(dx, dy, R * 0.48, ry * 0.48);
-    if (starVal > 0.08) {
-      const emboss = clamp01(0.36 + (-nx * 0.34 - ny * 0.44) + starVal * 0.56);
-      return sampleRamp7Bit(palette, 'gold', clamp01(0.28 + emboss * 0.44 + metalSweep * 0.88 - occShadow));
-    }
-    if (starShadow > 0.10) {
-      return sampleRamp7Bit(palette, 'gold', Math.max(0.04, 0.11 + baseTilt * 0.22 - occShadow));
-    }
-
-    const recessShadow = (ny < 0 && rNorm > 0.62) ? 0.14 : 0;
-    return sampleRamp7Bit(palette, 'gold', clamp01(0.16 + baseTilt * 0.38 + metalSweep * 0.82 - recessShadow - occShadow));
+  // Боковой золотой гурт снизу-справа для аккуратной 2.5D толщины
+  const dRim = Math.sqrt((px - (cx + 2.2)) * (px - (cx + 2.2)) + ((py - (cy + 3.2)) / 0.92) * ((py - (cy + 3.2)) / 0.92));
+  if (r > R && dRim <= R) {
+    const reed = 0.5 + 0.5 * Math.cos((px - cx) * 1.2);
+    return sampleIconRamp(palette, 'gold', clamp01(0.18 + reed * 0.14 - shadow));
   }
 
-  if (Math.abs(dx) <= R && dy > 0) {
-    const edgeBottomY = Math.sqrt(Math.max(0, 1 - (dx * dx) / (R * R))) * ry;
-    if (dy >= edgeBottomY && dy <= edgeBottomY + rimDepth) {
-      const reed = 0.5 + 0.5 * Math.cos(dx * 1.35);
-      const cylShade = clamp01(0.46 + (dx / R) * lightTiltX);
-      return sampleRamp7Bit(palette, 'gold', Math.max(0.03, 0.06 + cylShade * 0.28 + reed * 0.16 - occShadow));
-    }
+  if (r > R) return null;
+
+  const nx = dx / R;
+  const ny = dy / R;
+  const tilt = clamp01(0.56 - nx * 0.28 - ny * 0.34);
+
+  // Внешний выпуклый кант монеты
+  if (r >= R - rimW) {
+    const groove = r < R - rimW + 1.3 ? 0.16 : 0;
+    return sampleIconRamp(palette, 'gold', clamp01(0.36 + tilt * 0.42 - groove + sheen - shadow));
   }
 
-  return null;
+  // Центральная 4-лучевая VIP-звезда на реверсе
+  const stR = (R - rimW) * 0.64;
+  const st = 1 - (Math.pow(Math.abs(dx) / stR, 0.58) + Math.pow(Math.abs(dy) / stR, 0.58));
+  if (st > 0.08) {
+    return sampleIconRamp(palette, 'gold', clamp01(0.52 + tilt * 0.32 + (st / 0.55) * 0.18 + sheen - shadow));
+  }
+
+  return sampleIconRamp(palette, 'gold', clamp01(0.28 + tilt * 0.34 + sheen * 0.7 - shadow));
 }
 
-function generateLootboxIcon136x136Gif(colors, anim) {
-  const W = 136;
-  const H = 136;
+function eval25DCoinsIconRgb(x, y, sheenPos, lift01, palette) {
+  const diag = (x * 0.72 + y * 0.46 - sheenPos) / 22.0;
+  const sheen = Math.exp(-(diag * diag)) * 0.22;
+
+  const front = { cx: -6.5, cy: 6.5, R: 25.5, rim: 4.8 };
+  const frontRgb = evalSingle25DCoin(x, y, front.cx, front.cy, front.R, front.rim, sheen, null, palette);
+  if (frontRgb) return frontRgb;
+
+  const backShift = -0.8 * lift01;
+  return evalSingle25DCoin(x, y, 13.5, -11.0 + backShift, 21.0, 4.2, sheen * 0.8, front, palette);
+}
+
+// Частицы вокруг иконки в точном стиле референса и шкалы (4-лучевые искорки слева + мягкое боке вокруг)
+const ICON_AMBIENT_PARTICLES = [
+  { x: 22.0, y: 16.5, r: 5.4, phase: 0.06, star: true,  str: 0.96 },
+  { x: 11.5, y: 56.0, r: 4.2, phase: 0.52, star: true,  str: 0.88 },
+  { x: 89.5, y: 21.5, r: 2.3, phase: 0.34, star: false, str: 0.76 },
+  { x: 97.0, y: 60.5, r: 3.8, phase: 0.78, star: false, str: 0.44 },
+  { x: 21.5, y: 88.5, r: 2.0, phase: 0.66, star: false, str: 0.62 },
+  { x: 88.0, y: 85.5, r: 3.4, phase: 0.22, star: true,  str: 0.72 }
+];
+
+function generateLootboxIcon112x112Gif(hostMatteRgb, colors, anim) {
+  const W = 112;
+  const H = 112;
   const tau = Math.PI * 2;
-  const frameCount = anim.iconFrames || 38;
-  const delayCs = anim.iconDelayCs || 6;
+  const frameCount = anim.iconFrames || 72;
+  const delayCs = anim.iconDelayCs || LOOTBOX_FRAME_DELAY_CS;
   const iconKind = anim.iconKind || 'lootbox';
-  const ampScale = anim.motionScale || 1.0;
+  const floatAmp = typeof anim.floatPx === 'number' ? anim.floatPx : 2.0;
+  const glowSwing = typeof anim.glowSwing === 'number' ? anim.glowSwing : 0.24;
 
-  const studioPalette = buildLootboxStudio7BitPalette(colors);
-  const mapRgb = createStudio7BitLut(studioPalette);
+  const palette = buildIcon256Palette(hostMatteRgb, colors);
+  const mapExactRgb = createExactRgb24Mapper(palette);
 
-  const encoder = new PureGifEncoder(W, H, studioPalette, {
+  const encoder = new PureGifEncoder(W, H, palette, {
     delayCs,
     transparent: true,
-    transparentIndex: 0,
-    colorDepth: 7
+    transparentIndex: 0
   });
 
   const pixels = new Uint8Array(W * H);
-  const subOffsets = [-0.25, 0.25];
-  const Lx = -0.34;
-  const Ly = 0.64;
-  const Lz = 0.69;
+  const auraBuf = new Float32Array(W * H);
+  const sparkBuf = new Float32Array(W * H);
+  const subGrid = [-0.375, -0.125, 0.125, 0.375]; // 4×4 SSAA (16 субпикселей на пиксель!)
+
+  const evalShapeFn = iconKind === 'chest'
+    ? eval25DChestIconRgb
+    : (iconKind === 'crown'
+      ? eval25DCrownIconRgb
+      : (iconKind === 'diamond'
+        ? eval25DDiamondIconRgb
+        : (iconKind === 'coins' ? eval25DCoinsIconRgb : eval25DGiftIconRgb)));
 
   for (let f = 0; f < frameCount; f++) {
     const phase = f / frameCount;
     const theta = phase * tau;
+
+    // Синергия минимального парения и дыхания свечения: на вершине подъёма ореол наиболее тёплый и полный
     const sinT = Math.sin(theta);
-    const cosT = Math.cos(theta);
-    const breath = 0.5 - 0.5 * cosT;
+    const lift01 = 0.5 + 0.5 * sinT;
+    const floatY = -floatAmp * sinT;
+    const glowBreath = (1 - glowSwing * 0.5) + glowSwing * lift01;
+    const sheenPos = -46 + Math.sin(theta * 0.5) * 46;
+
+    const cx = 56.0;
+    const iconCy = 57.5 + floatY;
+    const auraCy = 56.5 + floatY * 0.45;
+    const auraR = 52.5;
+    const invAuraR = 1 / auraR;
+
     pixels.fill(0);
+    auraBuf.fill(0);
+    sparkBuf.fill(0);
 
-    const floatY = -2.8 * ampScale * sinT;
-    const sheenShift = -48 + phase * 96;
-
-    let sampleSubpixelRgb;
-
-    if (iconKind === 'lootbox') {
-      // 1. Крупный пропорциональный 3D Подарок, отцентрированный строго по (68, 68)
-      const yaw = 0.69 + 0.068 * ampScale * sinT;
-      const pitch = 0.43;
-      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
-      const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
-      const Vx = cosP * sinY, Vy = sinP, Vz = cosP * cosY;
-      const invVx = 1 / Vx, invVy = 1 / Vy, invVz = 1 / Vz;
-      const Ex_x = cosY, Ex_z = -sinY;
-      const Ey_x = -sinP * sinY, Ey_y = cosP, Ey_z = -sinP * cosY;
-
-      const cx = 68.0;
-      const cy = 69.5 + floatY;
-      const lidLift = 2.4 * ampScale * Math.pow(breath, 1.35);
-      const bHalf = 30.0;
-      const bY0 = -28.0;
-      const bY1 = 11.5;
-      const lHalf = 33.4;
-      const lY0 = 11.5 + lidLift;
-      const lY1 = 24.0 + lidLift;
-      const ribHalf = 6.5;
-      const bowScreenY = cy - (lY1 * Ey_y);
-
-      sampleSubpixelRgb = (sx, sy) => {
-        const u = sx - cx;
-        const v = -(sy - cy);
-
-        const vBow = -(sy - bowScreenY);
-        if (vBow >= -10.5 && vBow <= 18.0 && Math.abs(u) <= 30.0) {
-          const bowRgb = evalSculptedGoldBow(u, vBow, breath, sheenShift, studioPalette);
-          if (bowRgb && vBow > -2.8) return bowRgb;
-        }
-
-        const Ox = u * Ex_x + v * Ey_x;
-        const Oy = v * Ey_y;
-        const Oz = u * Ex_z + v * Ey_z;
-
-        const hitLid = intersectOrthoBox(Ox, Oy, Oz, invVx, invVy, invVz, Vx, Vy, Vz, -lHalf, lHalf, lY0, lY1, -lHalf, lHalf);
-        const hitBase = intersectOrthoBox(Ox, Oy, Oz, invVx, invVy, invVz, Vx, Vy, Vz, -bHalf, bHalf, bY0, bY1, -bHalf, bHalf);
-
-        if (hitLid && hitLid.face === 0 && vBow >= -12.0 && vBow <= 2.2 && Math.abs(u) <= 22.5) {
-          const bowTailRgb = evalSculptedGoldBow(u, vBow, breath, sheenShift, studioPalette);
-          if (bowTailRgb) return bowTailRgb;
-        }
-
-        let hit = null;
-        let isLid = false;
-        if (hitLid && (!hitBase || hitLid.t >= hitBase.t)) {
-          hit = hitLid;
-          isLid = true;
-        } else if (hitBase) {
-          hit = hitBase;
-        }
-
-        if (!hit && lidLift > 0.4) {
-          const hitGlow = intersectOrthoBox(Ox, Oy, Oz, invVx, invVy, invVz, Vx, Vy, Vz, -bHalf + 1.5, bHalf - 1.5, bY1, lY0, -bHalf + 1.5, bHalf - 1.5);
-          if (hitGlow) return sampleRamp7Bit(studioPalette, 'gold', 0.78 + 0.20 * breath);
-        }
-
-        if (!hit) return null;
-
-        const halfRef = isLid ? lHalf : bHalf;
-        const onRibbon = (hit.face === 0)
-          ? (Math.abs(hit.px) <= ribHalf || Math.abs(hit.pz) <= ribHalf)
-          : (hit.face === 1 ? Math.abs(hit.px) <= ribHalf : Math.abs(hit.pz) <= ribHalf);
-
-        let faceLit;
-        if (hit.face === 0) {
-          const topGrad = clamp01(0.55 + (hit.pz - hit.px) / (halfRef * 4.2));
-          const bowAO = Math.exp(-((hit.px * hit.px + hit.pz * hit.pz) / 260.0)) * 0.20;
-          faceLit = 0.56 + topGrad * 0.24 - bowAO;
-        } else if (hit.face === 1) {
-          const hGrad = clamp01(0.5 + hit.px / (halfRef * 2.2));
-          const vGrad = isLid ? 0.12 : clamp01((hit.py - bY0) / (bY1 - bY0)) * 0.14;
-          faceLit = 0.44 + hGrad * 0.16 + vGrad;
-        } else {
-          const hGrad = clamp01(0.5 + hit.pz / (halfRef * 2.2));
-          faceLit = 0.20 + hGrad * 0.14;
-        }
-
-        if (!isLid && hit.face !== 0) {
-          const distUnderLid = lY0 - hit.py;
-          if (distUnderLid >= 0 && distUnderLid < 8.5) {
-            faceLit -= (1 - distUnderLid / 8.5) * 0.22;
-          }
-        }
-
-        const edgeDistXZ = Math.min(Math.abs(halfRef - hit.px), Math.abs(halfRef - hit.pz));
-        const frontRidge = (hit.px > halfRef - 2.8 && hit.pz > halfRef - 2.8) ? 0.16 : 0;
-        const topRimBevel = (isLid && hit.face !== 0 && hit.py > lY1 - 2.0) ? 0.14 : (edgeDistXZ < 1.3 && hit.face === 0 ? 0.10 : 0);
-
-        const diagSweep = ((u * 0.72 + v * 0.45) - sheenShift) / 22.0;
-        const sheen = Math.exp(-(diagSweep * diagSweep)) * (onRibbon ? 0.32 : 0.14);
-
-        if (onRibbon) {
-          const ribEdge = hit.face === 0
-            ? Math.min(Math.abs(Math.abs(hit.px) - ribHalf), Math.abs(Math.abs(hit.pz) - ribHalf))
-            : (hit.face === 1 ? Math.abs(Math.abs(hit.px) - ribHalf) : Math.abs(Math.abs(hit.pz) - ribHalf));
-          return sampleRamp7Bit(studioPalette, 'gold', clamp01(faceLit * 0.92 + 0.10 + (ribEdge < 1.1 ? 0.12 : 0) + frontRidge * 0.6 + sheen));
-        }
-
-        return sampleRamp7Bit(studioPalette, 'body', clamp01(faceLit + frontRidge + topRimBevel + sheen));
-      };
-    } else if (iconKind === 'chest') {
-      // 2. Крупный 3D Сундук, отцентрированный строго по (68, 68)
-      const yaw = 0.60 + 0.065 * ampScale * sinT;
-      const pitch = 0.40;
-      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
-      const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
-      const Vx = cosP * sinY, Vy = sinP, Vz = cosP * cosY;
-      const invVx = 1 / Vx, invVy = 1 / Vy, invVz = 1 / Vz;
-      const Ex_x = cosY, Ex_z = -sinY;
-      const Ey_x = -sinP * sinY, Ey_y = cosP, Ey_z = -sinP * cosY;
-
-      const cx = 68.0;
-      const cy = 67.5 + floatY;
-      const halfX = 33.5;
-      const halfZ = 22.5;
-      const baseY0 = -28.0;
-      const baseY1 = 4.0;
-      const openAngle = 0.15 + 0.13 * ampScale * Math.pow(breath, 1.3);
-
-      sampleSubpixelRgb = (sx, sy) => {
-        const u = sx - cx;
-        const v = -(sy - cy);
-        const Ox = u * Ex_x + v * Ey_x;
-        const Oy = v * Ey_y;
-        const Oz = u * Ex_z + v * Ey_z;
-
-        const hitLid = intersectHingedBarrelLid(Ox, Oy, Oz, Vx, Vy, Vz, halfX + 1.2, 20.2, halfZ + 1.0, baseY1, openAngle);
-        const hitBase = intersectOrthoBox(Ox, Oy, Oz, invVx, invVy, invVz, Vx, Vy, Vz, -halfX, halfX, baseY0, baseY1, -halfZ, halfZ);
-        const hitLock = intersectOrthoBox(Ox, Oy, Oz, invVx, invVy, invVz, Vx, Vy, Vz, -6.2, 6.2, baseY1 - 9.2, baseY1 + 2.8, halfZ - 0.5, halfZ + 2.5);
-
-        let bestT = -1e9;
-        let part = 0;
-        if (hitLid && hitLid.t > bestT) { bestT = hitLid.t; part = 1; }
-        if (hitLock && hitLock.t > bestT) { bestT = hitLock.t; part = 2; }
-        if (hitBase && hitBase.t > bestT) { bestT = hitBase.t; part = 3; }
-        if (part === 0) return null;
-
-        const diagSweep = ((u * 0.72 + v * 0.44) - sheenShift) / 23.0;
-        const sheen = Math.exp(-(diagSweep * diagSweep)) * 0.28;
-
-        if (part === 2) {
-          const kx = hitLock.px;
-          const ky = hitLock.py - (baseY1 - 2.4);
-          const isKeyhole = (kx * kx + ky * ky <= 3.6) || (Math.abs(kx) <= 1.3 && ky <= 0 && ky >= -4.6);
-          if (isKeyhole) return sampleRamp7Bit(studioPalette, 'body', 0.05);
-          const lockLit = hitLock.face === 2 ? 0.34 : 0.62 + clamp01(1 - Math.abs(kx) / 6.5) * 0.18;
-          return sampleRamp7Bit(studioPalette, 'gold', clamp01(lockLit + sheen));
-        }
-
-        if (part === 1) {
-          if (hitLid.exitKind === 2) {
-            return sampleRamp7Bit(studioPalette, 'gold', 0.22 + 0.16 * breath);
-          }
-
-          const absLx = Math.abs(hitLid.lx);
-          const isStrap = Math.abs(absLx - 16.8) <= 3.3
-            || absLx >= (halfX + 1.2) - 3.5
-            || hitLid.ly <= 2.8
-            || (hitLid.exitKind === 1 && Math.sqrt((hitLid.ly / 20.2) * (hitLid.ly / 20.2) + (hitLid.lz / (halfZ + 1.0)) * (hitLid.lz / (halfZ + 1.0))) >= 0.84);
-
-          const ndotl = clamp01(hitLid.nx * Lx + hitLid.ny * Ly + hitLid.nz * Lz);
-          const hx = Lx + Vx, hy = Ly + Vy, hz = Lz + Vz;
-          const hLen = Math.sqrt(hx * hx + hy * hy + hz * hz);
-          const spec = Math.pow(clamp01((hitLid.nx * hx + hitLid.ny * hy + hitLid.nz * hz) / hLen), 7.0) * 0.36;
-
-          if (isStrap) {
-            return sampleRamp7Bit(studioPalette, 'gold', clamp01(0.20 + ndotl * 0.56 + spec + sheen));
-          }
-          const lidPlank = Math.abs(Math.sin(hitLid.lz * 0.42)) < 0.09 ? 0.08 : 0;
-          return sampleRamp7Bit(studioPalette, 'body', clamp01(0.16 + ndotl * 0.62 + spec * 0.5 - lidPlank + sheen * 0.5));
-        }
-
-        if (hitBase.face === 0) {
-          const inCavity = Math.abs(hitBase.px) <= halfX - 3.4 && Math.abs(hitBase.pz) <= halfZ - 3.2;
-          if (inCavity) {
-            const coinBump = 0.5 + 0.5 * Math.sin(hitBase.px * 0.65) * Math.cos(hitBase.pz * 0.72);
-            return sampleRamp7Bit(studioPalette, 'gold', clamp01(0.56 + coinBump * 0.36 + 0.10 * breath));
-          }
-          return sampleRamp7Bit(studioPalette, 'gold', 0.48 + sheen);
-        }
-
-        const absBx = Math.abs(hitBase.px);
-        const absBz = Math.abs(hitBase.pz);
-        const isBaseGold = (hitBase.face === 1 && (Math.abs(absBx - 16.8) <= 3.2 || absBx >= halfX - 3.5))
-          || (hitBase.face === 2 && absBz >= halfZ - 3.5)
-          || hitBase.py <= baseY0 + 3.4
-          || hitBase.py >= baseY1 - 2.4;
-
-        const baseLit = hitBase.face === 1
-          ? 0.44 + clamp01(0.5 + hitBase.px / (halfX * 2.3)) * 0.16
-          : 0.22 + clamp01(0.5 + hitBase.pz / (halfZ * 2.3)) * 0.14;
-
-        if (isBaseGold) {
-          return sampleRamp7Bit(studioPalette, 'gold', clamp01(baseLit * 0.94 + 0.12 + sheen));
-        }
-        const groove = (Math.abs(hitBase.py - (baseY0 + 11.0)) < 0.8 || Math.abs(hitBase.py - (baseY0 + 20.5)) < 0.8) ? 0.10 : 0;
-        return sampleRamp7Bit(studioPalette, 'body', clamp01(baseLit - groove + sheen * 0.5));
-      };
-    } else if (iconKind === 'crown') {
-      // 3. Крупная 3D Корона (бархат утоплен низко внутри обруча, высокие золотые зубцы, центр 68×68)
-      const yaw = 0.22 * ampScale * sinT;
-      const pitch = 0.32;
-      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
-      const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
-      const Vx = cosP * sinY, Vy = sinP, Vz = cosP * cosY;
-      const Ex_x = cosY, Ex_z = -sinY;
-      const Ey_x = -sinP * sinY, Ey_y = cosP, Ey_z = -sinP * cosY;
-
-      const cx = 68.0;
-      const cy = 69.5 + floatY;
-      const R = 30.5;
-      const yBot = -23.5;
-
-      const pearls = [];
-      const cabochons = [];
-      for (let k = 0; k < 5; k++) {
-        const phi = (k * tau) / 5;
-        const rTip = R + 5.6;
-        pearls.push({
-          x: rTip * Math.sin(phi),
-          y: 26.8,
-          z: rTip * Math.cos(phi),
-          r: k === 0 ? 5.2 : 4.4
-        });
+    // 1. Аналитическое радиальное свечение позади иконки (строго внутри круга r < 52.5, без квадратных краёв)
+    for (let y = 0; y < H; y++) {
+      const dy = (y - auraCy) * invAuraR;
+      const dySq = dy * dy;
+      const row = y * W;
+      for (let x = 0; x < W; x++) {
+        const dx = (x - cx) * invAuraR;
+        const rSq = dx * dx + dySq;
+        if (rSq >= 1.0) continue;
+        const r = Math.sqrt(rSq);
+        const falloff = Math.pow(1 - r, 2.25);
+        auraBuf[row + x] = falloff * glowBreath;
       }
-      const gemAngles = [0, tau / 5, -tau / 5];
-      const gemKinds = ['body', 'emerald', 'cyan'];
-      for (let g = 0; g < 3; g++) {
-        const phi = gemAngles[g];
-        cabochons.push({
-          x: (R + 1.8) * Math.sin(phi),
-          y: -13.5,
-          z: (R + 1.8) * Math.cos(phi),
-          r: g === 0 ? 5.8 : 4.6,
-          kind: gemKinds[g]
-        });
+    }
+
+    // 2. Частицы вокруг иконки в стиле референса и шкалы
+    for (let p = 0; p < ICON_AMBIENT_PARTICLES.length; p++) {
+      const pt = ICON_AMBIENT_PARTICLES[p];
+      const wave = 0.5 - 0.5 * Math.cos(theta - pt.phase * tau);
+      const env = 0.24 + 0.76 * Math.pow(wave, 1.4);
+      const pxCenter = pt.x + Math.sin(theta + pt.phase * tau) * 0.85;
+      const pyCenter = pt.y + floatY * 0.35 + Math.cos(theta + pt.phase * tau) * 0.85;
+      const curR = pt.r * (0.80 + 0.20 * wave);
+      const haloR = curR * 2.2;
+
+      const x0 = Math.max(0, Math.floor(pxCenter - haloR - 1));
+      const x1 = Math.min(W - 1, Math.ceil(pxCenter + haloR + 1));
+      const y0 = Math.max(0, Math.floor(pyCenter - haloR - 1));
+      const y1 = Math.min(H - 1, Math.ceil(pyCenter + haloR + 1));
+
+      for (let py = y0; py <= y1; py++) {
+        const fdy = py - pyCenter;
+        const row = py * W;
+        for (let px = x0; px <= x1; px++) {
+          const fdx = px - pxCenter;
+          const dist = Math.sqrt(fdx * fdx + fdy * fdy);
+          if (dist >= haloR) continue;
+
+          const hU = 1 - dist / haloR;
+          auraBuf[row + px] = Math.min(1.0, auraBuf[row + px] + hU * hU * env * pt.str * 0.32);
+
+          let core = 0;
+          if (pt.star) {
+            const ax = Math.abs(fdx) / curR;
+            const ay = Math.abs(fdy) / (curR * 1.06);
+            const st = 1 - (Math.pow(ax, 0.56) + Math.pow(ay, 0.56));
+            if (st > 0) core = clamp01(st / 0.52) * env * pt.str;
+          } else if (dist < curR) {
+            const cU = 1 - dist / curR;
+            core = cU * cU * (3 - 2 * cU) * env * pt.str;
+          }
+
+          if (core > sparkBuf[row + px]) {
+            sparkBuf[row + px] = core;
+          }
+        }
       }
+    }
 
-      const evalCrownShellHeight = (phi) => {
-        let local = ((phi % (tau / 5)) + (tau / 5)) % (tau / 5);
-        if (local > Math.PI / 5) local = (tau / 5) - local;
-        const d = local / (Math.PI / 5);
-        return -4.2 + 28.5 * Math.pow(1 - d, 1.38);
-      };
+    // 3. Композитинг 4×4 SSAA векторной 2.5D иконки поверх гладкого ореола и частиц
+    for (let y = 0; y < H; y++) {
+      const row = y * W;
+      const inIconBoxY = y >= 13 && y <= 99;
 
-      sampleSubpixelRgb = (sx, sy) => {
-        const u = sx - cx;
-        const v = -(sy - cy);
-        const Ox = u * Ex_x + v * Ey_x;
-        const Oy = v * Ey_y;
-        const Oz = u * Ex_z + v * Ey_z;
+      for (let x = 0; x < W; x++) {
+        const idx = row + x;
+        const aVal = clamp01(auraBuf[idx]);
+        const sVal = sparkBuf[idx];
 
-        let bestT = -1e9;
-        let bestRgb = null;
+        let hits = 0;
+        let rAcc = 0;
+        let gAcc = 0;
+        let bAcc = 0;
 
-        const diagSweep = ((u * 0.75 + v * 0.35) - sheenShift) / 21.0;
-        const sheen = Math.exp(-(diagSweep * diagSweep)) * 0.32;
-
-        for (let p = 0; p < 5; p++) {
-          const pr = pearls[p];
-          const hitP = intersectOrthoSphere(Ox, Oy, Oz, Vx, Vy, Vz, pr.x, pr.y, pr.z, pr.r);
-          if (hitP && hitP.t > bestT) {
-            bestT = hitP.t;
-            const diff = clamp01(hitP.nx * Lx + hitP.ny * Ly + hitP.nz * Lz);
-            const spec = Math.pow(clamp01(hitP.nz * 0.7 + hitP.ny * 0.6 - hitP.nx * 0.3), 8.0) * 0.64;
-            bestRgb = sampleRamp7Bit(studioPalette, 'gold', 0.22 + diff * 0.52 + spec);
-          }
-        }
-
-        for (let g = 0; g < 3; g++) {
-          const cb = cabochons[g];
-          const hitG = intersectOrthoSphere(Ox, Oy, Oz, Vx, Vy, Vz, cb.x, cb.y, cb.z, cb.r);
-          if (hitG && hitG.t > bestT) {
-            bestT = hitG.t;
-            const diff = clamp01(hitG.nx * Lx + hitG.ny * Ly + hitG.nz * Lz);
-            const spec = Math.pow(clamp01(hitG.nz * 0.7 + hitG.ny * 0.6 - hitG.nx * 0.3), 10.0) * 0.76;
-            bestRgb = sampleRamp7Bit(studioPalette, cb.kind, clamp01(0.18 + diff * 0.56 + spec));
-          }
-        }
-
-        const aC = Vx * Vx + Vz * Vz;
-        const bC = Ox * Vx + Oz * Vz;
-        const cC = Ox * Ox + Oz * Oz - R * R;
-        const discC = bC * bC - aC * cC;
-        if (discC >= 0 && aC > 1e-6) {
-          const sq = Math.sqrt(discC);
-          const roots = [(-bC + sq) / aC, (-bC - sq) / aC];
-          for (let rIdx = 0; rIdx < 2; rIdx++) {
-            let tHit = roots[rIdx];
-            const yEst = Oy + tHit * Vy;
-            const rFlare = R + 0.18 * Math.max(0, yEst + 4.2);
-            const discF = bC * bC - aC * (Ox * Ox + Oz * Oz - rFlare * rFlare);
-            if (discF < 0) continue;
-            tHit = (-bC + (rIdx === 0 ? 1 : -1) * Math.sqrt(discF)) / aC;
-            if (tHit <= bestT) continue;
-
-            const px = Ox + tHit * Vx;
-            const py = Oy + tHit * Vy;
-            const pz = Oz + tHit * Vz;
-            const phi = Math.atan2(px, pz);
-            const yTop = evalCrownShellHeight(phi);
-
-            if (py >= yBot && py <= yTop) {
-              bestT = tHit;
-              const isFront = rIdx === 0;
-              const nx = (px / rFlare) * (isFront ? 1 : -1);
-              const nz = (pz / rFlare) * (isFront ? 1 : -1);
-              const facetBoost = (py > -4.0 && isFront) ? Math.sin(phi * 5) * 0.17 : 0;
-              const ndotl = clamp01(nx * Lx + 0.25 * Ly + nz * Lz + facetBoost);
-              const isRim = py <= yBot + 3.6 || (py >= -7.5 && py <= -4.0) || py >= yTop - 2.0;
-
-              if (!isFront) {
-                bestRgb = sampleRamp7Bit(studioPalette, 'gold', clamp01(0.12 + ndotl * 0.30));
-              } else {
-                const bead = isRim ? 0.08 * Math.cos(phi * 28) : 0;
-                bestRgb = sampleRamp7Bit(studioPalette, 'gold', clamp01((isRim ? 0.26 : 0.18) + ndotl * 0.54 + bead + sheen));
+        if (inIconBoxY && x >= 15 && x <= 97) {
+          for (let syi = 0; syi < 4; syi++) {
+            const ly = (y + subGrid[syi]) - iconCy;
+            for (let sxi = 0; sxi < 4; sxi++) {
+              const lx = (x + subGrid[sxi]) - cx;
+              const rgb = evalShapeFn(lx, ly, sheenPos, lift01, palette);
+              if (rgb) {
+                hits++;
+                rAcc += rgb[0];
+                gAcc += rgb[1];
+                bAcc += rgb[2];
               }
             }
           }
         }
 
-        // Низкая бархатная подушка внутри обруча (не торчит выше впадин короны!)
-        const vRx = 27.5, vRy = 11.5;
-        const vCy = -11.5;
-        const dVy = Oy - vCy;
-        const Av = (Vx * Vx + Vz * Vz) / (vRx * vRx) + (Vy * Vy) / (vRy * vRy);
-        const Bv = (Ox * Vx + Oz * Vz) / (vRx * vRx) + (dVy * Vy) / (vRy * vRy);
-        const Cv = (Ox * Ox + Oz * Oz) / (vRx * vRx) + (dVy * dVy) / (vRy * vRy) - 1.0;
-        const discV = Bv * Bv - Av * Cv;
-        if (discV >= 0) {
-          const tV = (-Bv + Math.sqrt(discV)) / Av;
-          const pyV = Oy + tV * Vy;
-          if (tV > bestT && pyV >= yBot + 1.5) {
-            const pxV = Ox + tV * Vx;
-            const pzV = Oz + tV * Vz;
-            const vnx = pxV / vRx, vny = (pyV - vCy) / vRy, vnz = pzV / vRx;
-            const vDiff = clamp01(vnx * Lx + vny * Ly + vnz * Lz);
-            bestRgb = sampleRamp7Bit(studioPalette, 'body', clamp01(0.15 + vDiff * 0.52));
+        if (hits === 0) {
+          if (sVal > 0.14) {
+            const spT = clamp01(0.42 + ((sVal - 0.14) / 0.86) * 0.58);
+            pixels[idx] = 129 + Math.min(63, Math.round(spT * 63));
+          } else if (aVal >= 0.007) {
+            const aLinear = Math.pow(aVal, 1 / 1.15) * 64;
+            const aSlot = clamp(Math.round(aLinear) - 1, 0, 63);
+            pixels[idx] = 1 + aSlot;
+          } else {
+            pixels[idx] = 0;
           }
+          continue;
         }
 
-        return bestRgb;
-      };
-    } else if (iconKind === 'diamond') {
-      // 4. Крупный 3D Бриллиант (25 плоскостей, рубиново-золотое преломление, центр 68×68)
-      const yaw = 0.22 + 0.34 * ampScale * sinT;
-      const pitch = 0.42;
-      const roll = 0.05 * ampScale * cosT;
-      const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
-      const cosR = Math.cos(roll), sinR = Math.sin(roll);
+        const iconR = rAcc / hits;
+        const iconG = gAcc / hits;
+        const iconB = bAcc / hits;
 
-      const Vx = sinR * sinP, Vy = sinP * cosR, Vz = cosP;
-      const Ex_x = cosR, Ex_y = -sinR;
-      const Ey_x = -sinP * sinR, Ey_y = cosP * cosR, Ey_z = -sinP;
-
-      const cx = 68.0;
-      const cy = 63.5 + floatY;
-
-      const planes = [{ nx: 0, ny: 1, nz: 0, d: 21.0, kind: 0 }];
-      const sCrown = Math.sin(0.68), cCrown = Math.cos(0.68);
-      const sStar = Math.sin(0.84), cStar = Math.cos(0.84);
-      const sPav = Math.sin(0.86), cPav = -Math.cos(0.86);
-
-      for (let k = 0; k < 8; k++) {
-        const a1 = (k * Math.PI) / 4 + yaw;
-        const a2 = ((k + 0.5) * Math.PI) / 4 + yaw;
-        planes.push({ nx: sCrown * Math.sin(a1), ny: cCrown, nz: sCrown * Math.cos(a1), d: 33.2, kind: 1 + (k & 1) });
-        planes.push({ nx: sStar * Math.sin(a2),  ny: cStar,  nz: sStar * Math.cos(a2),  d: 35.5, kind: 3 });
-        planes.push({ nx: sPav * Math.sin(a1),   ny: cPav,   nz: sPav * Math.cos(a1),   d: 28.6, kind: 4 + (k & 1) });
-      }
-
-      sampleSubpixelRgb = (sx, sy) => {
-        const u = sx - cx;
-        const v = -(sy - cy);
-        const Ox = u * Ex_x + v * Ey_x;
-        const Oy = u * Ex_y + v * Ey_y;
-        const Oz = v * Ey_z;
-
-        let tEnter = -1e9;
-        let tExit = 1e9;
-        let frontPlane = null;
-        let secondExitDiff = 1e9;
-        let backPlane = null;
-
-        for (let i = 0; i < planes.length; i++) {
-          const pl = planes[i];
-          const vn = pl.nx * Vx + pl.ny * Vy + pl.nz * Vz;
-          const dist = pl.d - (pl.nx * Ox + pl.ny * Oy + pl.nz * Oz);
-
-          if (Math.abs(vn) < 1e-6) {
-            if (dist < 0) return null;
-            continue;
-          }
-
-          const t = dist / vn;
-          if (vn > 0) {
-            const diff = Math.abs(t - tExit);
-            if (t < tExit) {
-              secondExitDiff = tExit - t;
-              tExit = t;
-              frontPlane = pl;
-            } else if (diff < secondExitDiff) {
-              secondExitDiff = diff;
-            }
-          } else if (t > tEnter) {
-            tEnter = t;
-            backPlane = pl;
-          }
-          if (tEnter > tExit) return null;
-        }
-
-        if (!frontPlane) return null;
-
-        const edgeHighlight = secondExitDiff < 1.15 ? (1 - secondExitDiff / 1.15) * 0.30 : 0;
-        const fDot = clamp01(frontPlane.nx * Lx + frontPlane.ny * Ly + frontPlane.nz * Lz);
-        const specFlash = Math.pow(fDot, 6.5) * 0.78;
-        const bDot = backPlane
-          ? clamp01(-backPlane.nx * Lx - backPlane.ny * 0.35 + backPlane.nz * 0.75)
-          : 0.5;
-
-        if (specFlash > 0.44 || edgeHighlight > 0.22) {
-          return sampleRamp7Bit(studioPalette, 'plat', clamp01(0.56 + specFlash * 0.55 + edgeHighlight));
-        }
-        if (frontPlane.kind === 0) {
-          const c1 = sampleRamp7Bit(studioPalette, 'plat', 0.42 + fDot * 0.38);
-          const c2 = sampleRamp7Bit(studioPalette, 'gold', 0.35 + bDot * 0.45);
-          return lerpColor(c1, c2, 0.36);
-        }
-        if (frontPlane.kind === 1 || frontPlane.kind === 4) {
-          return sampleRamp7Bit(studioPalette, 'body', clamp01(0.24 + fDot * 0.44 + bDot * 0.34 + edgeHighlight));
-        }
-        if (frontPlane.kind === 2 || frontPlane.kind === 5) {
-          return sampleRamp7Bit(studioPalette, 'gold', clamp01(0.26 + fDot * 0.46 + bDot * 0.30 + edgeHighlight));
-        }
-        return sampleRamp7Bit(studioPalette, 'plat', clamp01(0.28 + fDot * 0.52 + edgeHighlight));
-      };
-    } else {
-      // 5. Крупный каскад 3D Монет с тенью окклюзии между слоями и центром строго в (68, 68)
-      const bobBackL = -3.0 * ampScale * Math.sin(theta - 1.15);
-      const bobBackR = -3.2 * ampScale * Math.sin(theta - 2.30);
-      const bobFront = -3.8 * ampScale * sinT;
-
-      const frontCoin = { cx: 68.0, cy: 76.2 + bobFront, R: 32.5, rim: 6.2, tilt: -0.38 - sinT * 0.18, sheen: -0.75 + phase * 1.5 };
-      const coinDefs = [
-        { ...frontCoin, occluder: null },
-        { cx: 97.5, cy: 48.2 + bobBackR, R: 26.5, rim: 5.0, tilt: -0.30, sheen: -0.7 + ((phase + 0.66) % 1) * 1.4, occluder: frontCoin },
-        { cx: 38.5, cy: 52.2 + bobBackL, R: 26.5, rim: 5.0, tilt: -0.45, sheen: -0.7 + ((phase + 0.33) % 1) * 1.4, occluder: frontCoin }
-      ];
-
-      sampleSubpixelRgb = (sx, sy) => {
-        for (let c = 0; c < coinDefs.length; c++) {
-          const cd = coinDefs[c];
-          const rgb = evalCoin3DRgb(sx, sy, cd.cx, cd.cy, cd.R, cd.rim, cd.tilt, cd.sheen, cd.occluder, studioPalette);
-          if (rgb) return rgb;
-        }
-        return null;
-      };
-    }
-
-    for (let y = 4; y < H - 4; y++) {
-      for (let x = 4; x < W - 4; x++) {
-        let hits = 0;
-        let rSum = 0;
-        let gSum = 0;
-        let bSum = 0;
-
-        for (let syOff = 0; syOff < 2; syOff++) {
-          const sy = y + subOffsets[syOff];
-          for (let sxOff = 0; sxOff < 2; sxOff++) {
-            const rgb = sampleSubpixelRgb(x + subOffsets[sxOff], sy);
-            if (rgb) {
-              hits++;
-              rSum += rgb[0];
-              gSum += rgb[1];
-              bSum += rgb[2];
-            }
-          }
-        }
-
-        if (hits >= 2) {
-          pixels[y * W + x] = mapRgb(
-            Math.round(rSum / hits),
-            Math.round(gSum / hits),
-            Math.round(bSum / hits)
-          );
+        if (hits === 16) {
+          pixels[idx] = mapExactRgb(Math.round(iconR), Math.round(iconG), Math.round(iconB));
+        } else {
+          const cov = hits / 16;
+          const bgSlot = aVal >= 0.007 ? (1 + clamp(Math.round(Math.pow(aVal, 1 / 1.15) * 64) - 1, 0, 63)) : 1;
+          const bgRgb = palette[bgSlot];
+          const outR = Math.round(iconR * cov + bgRgb[0] * (1 - cov));
+          const outG = Math.round(iconG * cov + bgRgb[1] * (1 - cov));
+          const outB = Math.round(iconB * cov + bgRgb[2] * (1 - cov));
+          pixels[idx] = mapExactRgb(outR, outG, outB);
         }
       }
     }
-
-    const p1 = Math.pow(breath, 1.55);
-    const p2 = Math.pow(0.5 - 0.5 * Math.cos(theta - tau * 0.38), 1.55);
-    const p3 = Math.pow(0.5 - 0.5 * Math.cos(theta - tau * 0.71), 1.65);
-
-    splatCrispStudioSparkle(pixels, W, H, 24.0, 17.0 + floatY * 0.35, 6.0 * (0.45 + 0.55 * p1), p1, studioPalette, mapRgb);
-    splatCrispStudioSparkle(pixels, W, H, 13.0, 62.0 + floatY * 0.25, 4.8 * (0.45 + 0.55 * p2), p2, studioPalette, mapRgb);
-    splatCrispStudioSparkle(pixels, W, H, 114.0, 24.0 + floatY * 0.35, 5.4 * (0.45 + 0.55 * p3), p3, studioPalette, mapRgb);
 
     encoder.addFrame(pixels, delayCs);
   }
@@ -1553,8 +1258,8 @@ function sanitizeStepsArray(rawSteps) {
 
 function saveLootboxState() {
   writeSectionState('lootbox', {
-    schemaVer: 4,
-    subtype: stateLootbox.subtype,
+    schemaVer: 5,
+    subtype: 'bokeh',
     iconKind: stateLootbox.iconKind,
     layoutMode: stateLootbox.layoutMode,
     motionMode: stateLootbox.motionMode,
@@ -1586,9 +1291,7 @@ function saveLootboxState() {
     speedKey: stateLootbox.speedKey,
     cdnUrls: {
       icon: stateLootbox.cdnUrls.icon,
-      bgBokeh: stateLootbox.cdnUrls.bgBokeh,
-      bgEmbers: stateLootbox.cdnUrls.bgEmbers,
-      bgPrism: stateLootbox.cdnUrls.bgPrism
+      bgBokeh: stateLootbox.cdnUrls.bgBokeh
     }
   });
 }
@@ -1657,9 +1360,9 @@ function loadLootboxState() {
 
     if (saved.cdnUrls && typeof saved.cdnUrls === 'object') {
       stateLootbox.cdnUrls.icon = sanitizeUrl(saved.cdnUrls.icon);
-      stateLootbox.cdnUrls.bgBokeh = sanitizeUrl(saved.cdnUrls.bgBokeh);
-      stateLootbox.cdnUrls.bgEmbers = sanitizeUrl(saved.cdnUrls.bgEmbers);
-      stateLootbox.cdnUrls.bgPrism = sanitizeUrl(saved.cdnUrls.bgPrism);
+      stateLootbox.cdnUrls.bgBokeh = sanitizeUrl(
+        saved.cdnUrls.bgBokeh || saved.cdnUrls.bgEmbers || saved.cdnUrls.bgPrism || ''
+      );
     }
   } else {
     const resolved = getResolvedLootboxTheme();
@@ -1671,10 +1374,11 @@ function loadLootboxState() {
   const activePreset = LOOTBOX_PRESETS[stateLootbox.presetKey] || LOOTBOX_PRESETS.n1bet;
   seedDefaultCdnUrls(stateLootbox.cdnUrls, activePreset);
 }
-
 /* =========================================================================
    3. ПАЛИТРА БЛОКА (BASE + DARK MODE) И СБОРКА ТАБЛИЧНОГО EMAIL / INBOX HTML
    ========================================================================= */
+
+let activeCycleBadgeText = '';
 
 function buildSingleLootboxSurfacePalette(params) {
   const {
@@ -1705,31 +1409,31 @@ function buildSingleLootboxSurfacePalette(params) {
 
   const panelBorderHex = isLightSurface
     ? deriveSolidTintHex(panelBgHex, '#1C1E26', 0.13)
-    : deriveSolidTintHex(panelBgHex, '#FFFFFF', 0.10);
+    : deriveSolidTintHex(panelBgHex, '#FFFFFF', 0.11);
 
   const trackRecessHex = isLightSurface
     ? deriveSolidTintHex(panelBgHex, '#5E6478', 0.22)
     : deriveSolidTintHex(panelBgHex, '#9CA3BA', 0.20);
 
   const stepNumHex = isLightSurface
-    ? deriveSolidTintHex(titleHex, subtitleHex, 0.18)
-    : '#F1F2F7';
+    ? deriveSolidTintHex(titleHex, subtitleHex, 0.16)
+    : '#F5F6FA';
 
   const stepTextHex = isLightSurface
-    ? deriveSolidTintHex(subtitleHex, '#1E202B', 0.38)
-    : '#D5D8E4';
+    ? deriveSolidTintHex(subtitleHex, '#1E202B', 0.40)
+    : '#DCE0EC';
 
   const stepSubHex = isLightSurface
     ? deriveSolidTintHex(mutedHex, '#5A5F72', 0.26)
-    : deriveSolidTintHex(mutedHex, panelBgHex, 0.24);
+    : deriveSolidTintHex(mutedHex, panelBgHex, 0.22);
 
   const focusTitleHex = isLightSurface
     ? adaptAccentForLightBg(highlightHex)
     : deriveSolidTintHex(highlightHex, '#FFF4D4', 0.28);
 
   const focusSubHex = isLightSurface
-    ? deriveSolidTintHex(focusTitleHex, mutedHex, 0.35)
-    : deriveSolidTintHex(highlightHex, mutedHex, 0.34);
+    ? deriveSolidTintHex(focusTitleHex, mutedHex, 0.32)
+    : deriveSolidTintHex(highlightHex, mutedHex, 0.30);
 
   const accentRgb = hexToRgb(rawAccentHex);
   const highlightRgb = hexToRgb(highlightHex);
@@ -1740,11 +1444,11 @@ function buildSingleLootboxSurfacePalette(params) {
     : lerpColor(panelRgb, highlightRgb, 0.68);
   const barGoldRgb = isLightSurface
     ? highlightRgb
-    : lerpColor(highlightRgb, [255, 228, 160], 0.30);
+    : lerpColor(highlightRgb, [255, 228, 160], 0.32);
 
   const targetNodeRingHex = isLightSurface
     ? deriveSolidTintHex(rawAccentHex, '#FFFFFF', 0.45)
-    : deriveSolidTintHex(rawAccentHex, '#FFE4CC', 0.55);
+    : deriveSolidTintHex(rawAccentHex, '#FFE4CC', 0.56);
 
   return {
     cardBgHex,
@@ -1754,7 +1458,7 @@ function buildSingleLootboxSurfacePalette(params) {
     titleHex,
     subtitleHex,
     mutedHex,
-    kickerHex: deriveSolidTintHex(mutedHex, anchorHex, 0.06),
+    kickerHex: deriveSolidTintHex(mutedHex, anchorHex, 0.04),
     stepNumHex,
     stepTextHex,
     stepSubHex,
@@ -1768,8 +1472,12 @@ function buildSingleLootboxSurfacePalette(params) {
     barGoldRgb,
     accentRgb,
     targetNodeRingHex,
-    goldNodeGlow: rgbaString(highlightRgb, isLightSurface ? 0.26 : 0.46),
-    accentNodeGlow: rgbaString(accentRgb, isLightSurface ? 0.34 : 0.64),
+    goldNodeGlow: rgbaString(highlightRgb, isLightSurface ? 0.28 : 0.50),
+    accentNodeGlow: rgbaString(accentRgb, isLightSurface ? 0.34 : 0.68),
+    accentTextGlow: rgbaString(accentRgb, isLightSurface ? 0.14 : 0.42),
+    panelInsetShadow: isLightSurface
+      ? 'inset 0 1px 0 rgba(255, 255, 255, 0.55)'
+      : 'inset 0 1px 0 rgba(255, 255, 255, 0.05)',
     glowShadow: rgbaString(accentRgb, 0.18)
   };
 }
@@ -1886,14 +1594,14 @@ function evalLootboxBarRgbAt(t, pal) {
 }
 
 /**
- * Сплошная капсульная шкала без разрывов перед чекпоинтами:
- * - Внутренняя 3-ячеечная таблица с table-layout: fixed делит боковые крылья строго поровну без конфликта 50%+px+50%.
- * - Центральная ячейка под круглой точкой несёт сквозной фон полосы высотой barH, а сам узел имеет border-box
- *   и тёпло-золотой ободок в тон шкалы (без тёмной каймы).
+ * Сплошная капсульная шкала для 3, 4, 5 или 6 ступеней без разрывов:
+ * - На 5–6 ступенях крайние концы подложки выровнены строго под левым краем кикера DEPOSITS (margin: 4px),
+ *   а на 3–4 ступенях пропорционально поджаты (16px / 10px), чтобы шкала выглядела сбалансированно.
  */
 function buildLootboxTrackRowHtml(stepsCount, targetIdx, pal, lockSurface, hasNativeDark, isCompactInbox) {
   const colPct = (100 / stepsCount).toFixed(2);
   const barH = isCompactInbox ? 4 : 5;
+  const endCapMargin = stepsCount === 3 ? 16 : (stepsCount === 4 ? 10 : 4);
   const denom = Math.max(1, targetIdx);
   const recessCss = surfaceBgStyle(pal.trackRecessHex, lockSurface);
   const recessClsAttr = hasNativeDark ? ' class="gh-lb-recess"' : '';
@@ -1913,7 +1621,7 @@ function buildLootboxTrackRowHtml(stepsCount, targetIdx, pal, lockSurface, hasNa
     let cLeftBehind;
     if (isFirst) {
       cLeftBehind = pal.trackRecessHex;
-      leftDivHtml = `<div${recessClsAttr} style="height: ${barH}px; margin-left: 6px; ${recessCss} border-radius: 999px 0 0 999px; font-size: 0; line-height: 0;">&nbsp;</div>`;
+      leftDivHtml = `<div${recessClsAttr} style="height: ${barH}px; margin-left: ${endCapMargin}px; ${recessCss} border-radius: 999px 0 0 999px; font-size: 0; line-height: 0;">&nbsp;</div>`;
     } else if (idx <= targetIdx) {
       const t0 = (idx - 0.5) / denom;
       const t1 = idx / denom;
@@ -1930,7 +1638,7 @@ function buildLootboxTrackRowHtml(stepsCount, targetIdx, pal, lockSurface, hasNa
     let cRightBehind;
     if (isLast) {
       cRightBehind = pal.trackRecessHex;
-      rightDivHtml = `<div${recessClsAttr} style="height: ${barH}px; margin-right: 6px; ${recessCss} border-radius: 0 999px 999px 0; font-size: 0; line-height: 0;">&nbsp;</div>`;
+      rightDivHtml = `<div${recessClsAttr} style="height: ${barH}px; margin-right: ${endCapMargin}px; ${recessCss} border-radius: 0 999px 999px 0; font-size: 0; line-height: 0;">&nbsp;</div>`;
     } else if (idx < targetIdx) {
       const t0 = idx / denom;
       const t1 = (idx + 0.5) / denom;
@@ -1948,10 +1656,10 @@ function buildLootboxTrackRowHtml(stepsCount, targetIdx, pal, lockSurface, hasNa
 
     let nodeDivHtml;
     if (isTarget) {
-      nodeDivHtml = `<div style="box-sizing: border-box; display: block; width: ${nodeW}px; min-width: ${nodeW}px; max-width: ${nodeW}px; height: ${nodeW}px; border-radius: 999px; ${surfaceBgStyle(pal.accentHex, lockSurface)} border: 2px solid ${pal.targetNodeRingHex}; box-shadow: 0 0 9px ${pal.accentNodeGlow}; margin: 0 auto; font-size: 0; line-height: 0;">&nbsp;</div>`;
+      nodeDivHtml = `<div style="box-sizing: border-box; display: block; width: ${nodeW}px; min-width: ${nodeW}px; max-width: ${nodeW}px; height: ${nodeW}px; border-radius: 999px; ${surfaceBgStyle(pal.accentHex, lockSurface)} border: 2px solid ${pal.targetNodeRingHex}; box-shadow: 0 0 11px ${pal.accentNodeGlow}, 0 0 4px ${pal.goldNodeGlow}; margin: 0 auto; font-size: 0; line-height: 0;">&nbsp;</div>`;
     } else if (isReached) {
-      const coreHex = rgbToHex(lerpColor(cNodeRgb, [255, 248, 220], 0.54));
-      nodeDivHtml = `<div style="box-sizing: border-box; display: block; width: ${nodeW}px; min-width: ${nodeW}px; max-width: ${nodeW}px; height: ${nodeW}px; border-radius: 999px; ${surfaceBgStyle(coreHex, lockSurface)} border: 2px solid ${cNodeHex}; box-shadow: 0 0 7px ${pal.goldNodeGlow}; margin: 0 auto; font-size: 0; line-height: 0;">&nbsp;</div>`;
+      const coreHex = rgbToHex(lerpColor(cNodeRgb, [255, 248, 220], 0.56));
+      nodeDivHtml = `<div style="box-sizing: border-box; display: block; width: ${nodeW}px; min-width: ${nodeW}px; max-width: ${nodeW}px; height: ${nodeW}px; border-radius: 999px; ${surfaceBgStyle(coreHex, lockSurface)} border: 2px solid ${cNodeHex}; box-shadow: 0 0 8px ${pal.goldNodeGlow}; margin: 0 auto; font-size: 0; line-height: 0;">&nbsp;</div>`;
     } else {
       nodeDivHtml = `<div style="box-sizing: border-box; display: block; width: ${nodeW}px; min-width: ${nodeW}px; max-width: ${nodeW}px; height: ${nodeW}px; border-radius: 999px; ${surfaceBgStyle(pal.panelBgHex, lockSurface)} border: 2px solid ${pal.trackRecessHex}; margin: 0 auto; font-size: 0; line-height: 0;">&nbsp;</div>`;
     }
@@ -1959,7 +1667,7 @@ function buildLootboxTrackRowHtml(stepsCount, targetIdx, pal, lockSurface, hasNa
     cellsHtml.push(`<td width="${colPct}%" valign="middle" style="width: ${colPct}%; padding: 0; vertical-align: middle;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; table-layout: fixed; border-collapse: collapse;"><tr><td valign="middle" style="padding: 0; vertical-align: middle; font-size: 0; line-height: 0;">${leftDivHtml}</td><td width="${nodeW}" align="center" valign="middle" style="width: ${nodeW}px; padding: 0; vertical-align: middle; font-size: 0; line-height: 0; ${nodeTrackThroughCss}">${nodeDivHtml}</td><td valign="middle" style="padding: 0; vertical-align: middle; font-size: 0; line-height: 0;">${rightDivHtml}</td></tr></table></td>`);
   }
 
-  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: ${isCompactInbox ? '6px' : '8px'};">
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: ${isCompactInbox ? '6px' : '9px'};">
             <tr>${cellsHtml.join('')}</tr>
           </table>`;
 }
@@ -1974,16 +1682,15 @@ function buildLootboxEmailHtml(forPreview = false) {
   const isInboxExport = !forPreview && isCompactInbox;
   const hasNativeDark = !forPreview && !isInboxExport && Boolean(tokens.nativeDark);
 
-  const bgMeta = getLootboxBgMeta(stateLootbox.subtype);
   const iconMeta = ICON_META[stateLootbox.iconKind] || ICON_META.lootbox;
 
   const iconGifUrl = forPreview
     ? (stateLootbox.assets.icon ? stateLootbox.assets.icon.dataUrl : '')
-    : (stateLootbox.cdnUrls.icon.trim() || 'URL_GIF_LOOTBOX_ICON_136X136');
+    : (stateLootbox.cdnUrls.icon.trim() || 'URL_GIF_LOOTBOX_ICON_112X112');
 
   const bgGifUrl = forPreview
     ? (stateLootbox.assets.bg ? stateLootbox.assets.bg.dataUrl : '')
-    : ((stateLootbox.cdnUrls[bgMeta.cdnKey] || '').trim() || bgMeta.placeholder);
+    : ((stateLootbox.cdnUrls.bgBokeh || '').trim() || BG_META.placeholder);
 
   const safeHeadline = escapeHtmlText(stateLootbox.headlineText.trim() || 'VIP Vault is overflowing with boxes!');
   const safeSubPrefix = escapeHtmlText(stateLootbox.subPrefixText.trim());
@@ -2009,19 +1716,24 @@ function buildLootboxEmailHtml(forPreview = false) {
   const stepClsAttr = hasNativeDark ? ' class="gh-lb-step"' : '';
   const subClsAttr = hasNativeDark ? ' class="gh-lb-sub"' : '';
 
-  const iconPx = isCompactInbox ? 58 : 68;
-  const iconGapPx = isCompactInbox ? 12 : 14;
+  // Выверенный масштаб иконки и текста по референсу: 56px + 10px отступ + оптическая посадка текста на +3px
+  const iconPx = isCompactInbox ? 48 : 56;
+  const iconGapPx = isCompactInbox ? 8 : 10;
+  const textOpticalTopPad = isCompactInbox ? '2px' : '3px';
+  const headlineSize = isCompactInbox ? '15.5px' : '18px';
+  const subCopySize = isCompactInbox ? '13px' : '14.5px';
+
   const iconLinkOpen = safeHref
     ? `<a href="${safeHref}"${forPreview ? ' onclick="return false;"' : ''} style="display: inline-block; text-decoration: none; border: 0;">`
     : '';
   const iconLinkClose = safeHref ? '</a>' : '';
 
   const amountHtml = safeSubAmount
-    ? ` <strong${titleClsAttr} style="font-size: ${isCompactInbox ? '13.5px' : '14.5px'}; color: ${pal.titleHex}; font-weight: 700;">${safeSubAmount}</strong>`
+    ? ` <strong${titleClsAttr} style="font-size: ${subCopySize}; color: ${pal.titleHex}; font-weight: 700;">${safeSubAmount}</strong>`
     : '';
   const subLineHtml = `${safeSubPrefix}${amountHtml}${safeSubSuffix ? ` ${safeSubSuffix}` : ''}`;
 
-  const stepsCount = sanitizeInt(stateLootbox.stepsCount, 4, 6, 6);
+  const stepsCount = sanitizeInt(stateLootbox.stepsCount, 3, 6, 6);
   const activeSteps = stateLootbox.steps.slice(0, stepsCount);
   const activeTargetIdx = stateLootbox.focusMode === 'final'
     ? (stepsCount - 1)
@@ -2034,7 +1746,8 @@ function buildLootboxEmailHtml(forPreview = false) {
     const color = isFocus ? pal.accentHex : (isUnreached ? pal.stepSubHex : pal.stepNumHex);
     const weight = isFocus ? '800' : '700';
     const clsAttr = isFocus ? '' : (isUnreached ? subClsAttr : numClsAttr);
-    return `<td width="${colPct}%"${clsAttr} style="text-align: center; padding: 0 2px; font-size: ${isCompactInbox ? '12.5px' : '13.5px'}; font-weight: ${weight}; color: ${color};">${escapeHtmlText(st.num)}</td>`;
+    const focusGlowCss = isFocus ? ` text-shadow: 0 0 10px ${pal.accentTextGlow};` : '';
+    return `<td width="${colPct}%"${clsAttr} style="text-align: center; padding: 0 2px; font-size: ${isCompactInbox ? '13.5px' : '15px'}; font-weight: ${weight}; color: ${color};${focusGlowCss}">${escapeHtmlText(st.num)}</td>`;
   }).join('');
 
   const labelCellsHtml = activeSteps.map((st, idx) => {
@@ -2043,12 +1756,12 @@ function buildLootboxEmailHtml(forPreview = false) {
     const titleColor = isFocus ? pal.focusTitleHex : (isUnreached ? pal.stepSubHex : pal.stepTextHex);
     const subColor = isFocus ? pal.focusSubHex : pal.stepSubHex;
     const titleWeight = isFocus ? '700' : '500';
-    const titleSize = isCompactInbox ? '10.5px' : '11.5px';
-    const subSize = isCompactInbox ? '9px' : '9.5px';
+    const titleSize = isCompactInbox ? '10.5px' : '12px';
+    const subSize = isCompactInbox ? '9px' : '10px';
     const safeTitle = escapeHtmlText(st.title);
     const safeSub = escapeHtmlText(st.sub);
     const subDiv = safeSub
-      ? `<div${isFocus ? '' : subClsAttr} style="font-size: ${subSize}; color: ${subColor}; margin-top: 1px;">${safeSub}</div>`
+      ? `<div${isFocus ? '' : subClsAttr} style="font-size: ${subSize}; color: ${subColor}; margin-top: 2px;">${safeSub}</div>`
       : '';
     return `<td width="${colPct}%" style="text-align: center; vertical-align: top; padding: 0 2px; line-height: 1.2;"><div${isFocus ? '' : stepClsAttr} style="font-size: ${titleSize}; font-weight: ${titleWeight}; color: ${titleColor};">${safeTitle}</div>${subDiv}</td>`;
   }).join('');
@@ -2057,26 +1770,26 @@ function buildLootboxEmailHtml(forPreview = false) {
 
   const showBgTile = !(forPreview && usePreviewDark && pal.isLightInverted);
   const bgImageRule = showBgTile
-    ? ` background-image: url('${bgGifUrl}'); background-repeat: ${bgMeta.cssRepeat}; background-position: ${bgMeta.cssPos}; background-size: ${bgMeta.cssSize};`
+    ? ` background-image: url('${bgGifUrl}'); background-repeat: ${BG_META.cssRepeat}; background-position: ${BG_META.cssPos}; background-size: ${BG_META.cssSize};`
     : (lockSurface ? ` background-image: linear-gradient(${pal.panelBgHex}, ${pal.panelBgHex});` : '');
 
-  const panelStyle = `background-color: ${pal.panelBgHex};${bgImageRule} border: 1px solid ${pal.panelBorderHex}; border-radius: 12px; padding: ${isCompactInbox ? '10px 11px 11px 11px' : '12px 14px 13px 14px'}; margin-bottom: ${isCompactInbox ? '8px' : '10px'};`;
+  const panelStyle = `background-color: ${pal.panelBgHex};${bgImageRule} border: 1px solid ${pal.panelBorderHex}; border-radius: 14px; box-shadow: ${pal.panelInsetShadow}; padding: ${isCompactInbox ? '10px 11px 11px 11px' : '13px 14px 14px 14px'}; margin-bottom: ${isCompactInbox ? '8px' : '10px'};`;
 
-  const headerTable = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; border-collapse: collapse; margin-bottom: ${isCompactInbox ? '9px' : '11px'};">
+  const headerTable = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; border-collapse: collapse; margin-bottom: ${isCompactInbox ? '10px' : '12px'};">
           <tr>
             <td width="${iconPx}" valign="middle" style="width: ${iconPx}px; box-sizing: content-box; padding: 0 ${iconGapPx}px 0 0; vertical-align: middle; font-size: 0; line-height: 0;">
               ${iconLinkOpen}<img src="${iconGifUrl}" alt="${iconMeta.alt}" width="${iconPx}" height="${iconPx}" style="display: block; width: ${iconPx}px; min-width: ${iconPx}px; max-width: ${iconPx}px; height: ${iconPx}px; border: 0;" />${iconLinkClose}
             </td>
-            <td valign="middle" style="padding: 0; vertical-align: middle;">
-              <div${titleClsAttr} style="font-size: ${isCompactInbox ? '15px' : '16.5px'}; font-weight: 700; color: ${pal.titleHex}; line-height: 1.25; margin-bottom: 4px;">${safeHeadline}</div>
-              <div${copyClsAttr} style="font-size: ${isCompactInbox ? '13.5px' : '14.5px'}; color: ${pal.subtitleHex}; line-height: 1.38;">${subLineHtml}</div>
+            <td valign="middle" style="padding: ${textOpticalTopPad} 0 0 0; vertical-align: middle;">
+              <div${titleClsAttr} style="font-size: ${headlineSize}; font-weight: 700; color: ${pal.titleHex}; line-height: 1.24; letter-spacing: -0.1px; margin-bottom: ${isCompactInbox ? '3px' : '4px'};">${safeHeadline}</div>
+              <div${copyClsAttr} style="font-size: ${subCopySize}; color: ${pal.subtitleHex}; line-height: 1.38;">${subLineHtml}</div>
             </td>
           </tr>
         </table>`;
 
   const stepsPanel = `<div${panelClsAttr} style="${panelStyle}">
-          <div${mutedClsAttr} style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.85px; color: ${pal.kickerHex}; margin-bottom: 7px;">${safeKicker}</div>
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: 6px;">
+          <div${mutedClsAttr} style="font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.95px; color: ${pal.kickerHex}; padding-left: 4px; margin-bottom: 8px;">${safeKicker}</div>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: ${isCompactInbox ? '6px' : '7px'};">
             <tr>${numCellsHtml}</tr>
           </table>
           ${trackRowHtml}
@@ -2086,10 +1799,10 @@ function buildLootboxEmailHtml(forPreview = false) {
         </div>`;
 
   const footerHtml = safeFooter
-    ? `\n        <div${mutedClsAttr} style="font-size: ${isCompactInbox ? '12px' : '13px'}; line-height: 1.4; color: ${pal.mutedHex};">${safeFooter}</div>`
+    ? `\n        <div${mutedClsAttr} style="font-size: ${isCompactInbox ? '12px' : '13px'}; line-height: 1.42; color: ${pal.mutedHex}; padding-left: 2px;">${safeFooter}</div>`
     : '';
 
-  const innerBody = `<div style="font-family: 'Roboto', 'Segoe UI', Arial, sans-serif; color: ${pal.subtitleHex}; font-size: ${isCompactInbox ? '13.5px' : '14.5px'}; line-height: 1.45; text-align: left;">
+  const innerBody = `<div style="font-family: 'Roboto', 'Segoe UI', Arial, sans-serif; color: ${pal.subtitleHex}; font-size: ${subCopySize}; line-height: 1.45; text-align: left;">
 ${headerTable}
 ${stepsPanel}${footerHtml}
       </div>`;
@@ -2121,19 +1834,13 @@ ${indentBlock(innerBody, 6)}
   if (forPreview) return coreTable;
   if (isInboxExport) return formatHtmlForInbox(coreTable);
 
-  const subTitleMap = {
-    bokeh: 'ЗОЛОТОЕ БОКЕ',
-    embers: 'ИСКРЫ УДАЧИ',
-    prism: 'ЛУЧИ ТРИУМФА'
-  };
-  const commentTitle = subTitleMap[stateLootbox.subtype] || 'ШКАЛА НАГРАД';
   const nativeDarkStyleBlock = buildLootboxNativeDarkStyle(tokens.nativeDark, isCardMode);
   const innerPayload = nativeDarkStyleBlock
     ? `${nativeDarkStyleBlock}\n${coreTable}`
     : coreTable;
 
   if (effectiveWrap === 'trtd') {
-    return `<!-- ШКАЛА НАГРАД: ${commentTitle} (С <tr><td>) -->
+    return `<!-- ШКАЛА НАГРАД: ЗОЛОТОЕ БОКЕ (С <tr><td>) -->
 <tr>
   <td align="center" style="padding: 0 5% ${bottomPad}px 5%;">
 ${indentBlock(innerPayload, 4)}
@@ -2141,12 +1848,12 @@ ${indentBlock(innerPayload, 4)}
 </tr>`;
   }
 
-  return `<!-- ШКАЛА НАГРАД: ${commentTitle} (БЕЗ <tr><td>) -->
+  return `<!-- ШКАЛА НАГРАД: ЗОЛОТОЕ БОКЕ (БЕЗ <tr><td>) -->
 ${innerPayload}`;
 }
 
 /* =========================================================================
-   4. РЕНДЕР ПРЕВЬЮ, КАРТОЧЕК GIF (СТРОГИЙ КОНТРОЛЬ < 100 КБ С СОХРАНЕНИЕМ СКОРОСТИ)
+   4. РЕНДЕР ПРЕВЬЮ И GIF (< 100 КБ С СОХРАНЕНИЕМ ЧЕСТНЫХ 17–20 FPS БЕЗ СЛАЙД-ШОУ)
    ========================================================================= */
 
 function rebuildLootboxGifsAndRender() {
@@ -2163,53 +1870,77 @@ function rebuildLootboxGifsAndRender() {
       highlightRgb: hexToRgb(stateLootbox.highlightColor)
     };
 
+    const hostMatteHex = tokens.isCardMode
+      ? tokens.base.cardBgHex
+      : stateLootbox.previewEmailBg;
+    const hostMatteRgb = hexToRgb(hostMatteHex);
     const panelBgRgb = hexToRgb(tokens.base.panelBgHex);
-    const profile = getSpeedProfile(stateLootbox.speedKey);
 
-    const iconCycleCs = profile.iconFrames * profile.iconDelayCs;
-    const bgCycleCs = profile.bgFrames * profile.bgDelayCs;
+    const profile = getSpeedProfile(stateLootbox.speedKey);
+    const motion = getMotionProfile(stateLootbox.motionMode);
 
     const anim = {
       iconFrames: profile.iconFrames,
-      iconDelayCs: profile.iconDelayCs,
+      iconDelayCs: LOOTBOX_FRAME_DELAY_CS,
       bgFrames: profile.bgFrames,
-      bgDelayCs: profile.bgDelayCs,
+      bgDelayCs: LOOTBOX_FRAME_DELAY_CS,
       iconKind: stateLootbox.iconKind,
-      motionScale: getMotionScale(stateLootbox.motionMode),
+      floatPx: motion.floatPx,
+      glowSwing: motion.glowSwing,
       bgIntensity: stateLootbox.bgIntensity
     };
 
     const iconMeta = ICON_META[stateLootbox.iconKind] || ICON_META.lootbox;
-    const bgMeta = getLootboxBgMeta(stateLootbox.subtype);
 
-    let iconBytes = generateLootboxIcon136x136Gif(colors, anim);
-    while (iconBytes.byteLength > 96 * 1024 && anim.iconFrames > 18) {
-      const ratio = Math.min(0.84, (90 * 1024) / iconBytes.byteLength);
-      anim.iconFrames = Math.max(18, Math.floor(anim.iconFrames * ratio));
-      anim.iconDelayCs = Math.max(5, Math.round(iconCycleCs / anim.iconFrames));
-      iconBytes = generateLootboxIcon136x136Gif(colors, anim);
+    // 1. Генерация 2.5D иконки со свечением (при превышении 96 КБ поджимаем число кадров, удерживая 17–20 FPS)
+    let iconBytes = generateLootboxIcon112x112Gif(hostMatteRgb, colors, anim);
+    while (iconBytes.byteLength > 96 * 1024 && anim.iconFrames > 28) {
+      const ratio = Math.min(0.85, (90 * 1024) / iconBytes.byteLength);
+      anim.iconFrames = Math.max(28, Math.floor(anim.iconFrames * ratio));
+      anim.iconDelayCs = 6;
+      iconBytes = generateLootboxIcon112x112Gif(hostMatteRgb, colors, anim);
     }
 
-    let bgBytes = generateLootboxBgGif(stateLootbox.subtype, panelBgRgb, colors, anim);
-    while (bgBytes.byteLength > 96 * 1024 && anim.bgFrames > 18) {
-      const ratio = Math.min(0.84, (90 * 1024) / bgBytes.byteLength);
-      anim.bgFrames = Math.max(18, Math.floor(anim.bgFrames * ratio));
-      // Сохраняем полную медленную длительность цикла 8.2с / 6.1с / 4.2с!
-      anim.bgDelayCs = Math.max(10, Math.round(bgCycleCs / anim.bgFrames));
-      bgBytes = generateLootboxBgGif(stateLootbox.subtype, panelBgRgb, colors, anim);
+    // 2. Генерация чистого UI-градиента панели (сначала подбор компактной сетки 4:1 на 20 FPS без потери кадров!)
+    const BG_DIM_LADDER = [
+      { w: BG_META.width, h: BG_META.height },
+      { w: 240, h: 60 },
+      { w: 208, h: 52 },
+      { w: 184, h: 46 }
+    ];
+    let chosenBgDims = BG_DIM_LADDER[0];
+    let bgBytes = generateLootboxBgGif(panelBgRgb, colors, anim, chosenBgDims);
+
+    for (let dIdx = 1; dIdx < BG_DIM_LADDER.length && bgBytes.byteLength > 96 * 1024; dIdx++) {
+      chosenBgDims = BG_DIM_LADDER[dIdx];
+      bgBytes = generateLootboxBgGif(panelBgRgb, colors, anim, chosenBgDims);
     }
+
+    while (bgBytes.byteLength > 96 * 1024 && anim.bgFrames > 36) {
+      const ratio = Math.min(0.85, (90 * 1024) / bgBytes.byteLength);
+      anim.bgFrames = Math.max(36, Math.floor(anim.bgFrames * ratio));
+      anim.bgDelayCs = 6;
+      bgBytes = generateLootboxBgGif(panelBgRgb, colors, anim, chosenBgDims);
+    }
+
+    const actualFps = Math.round(100 / anim.bgDelayCs);
+    const actualBgSec = ((anim.bgFrames * anim.bgDelayCs) / 100).toFixed(1);
+    activeCycleBadgeText = `${actualBgSec}с · ${actualFps} FPS`;
+
+    const iconCssDims = stateLootbox.channelMode === 'inbox' ? '112×112 → 48×48' : '112×112 → 56×56';
+    const bgDimsLabel = `${chosenBgDims.w}×${chosenBgDims.h} (${actualFps} FPS UI)`;
 
     stateLootbox.assets.icon = createManagedGifAsset(
       iconBytes,
       iconMeta.filename,
-      '136×136 → 68×68',
+      iconCssDims,
       'lootbox'
     );
 
     stateLootbox.assets.bg = createManagedGifAsset(
       bgBytes,
-      bgMeta.filename,
-      bgMeta.dimsLabel,
+      BG_META.filename,
+      bgDimsLabel,
       'lootbox'
     );
 
@@ -2234,9 +1965,10 @@ function renderLootboxAssetCards() {
   if (!dlArea || !iconAsset || !bgAsset) return;
 
   updateAssetSummary(descEl, [iconAsset, bgAsset]);
-  const bgMeta = getLootboxBgMeta(stateLootbox.subtype);
   const iconMeta = ICON_META[stateLootbox.iconKind] || ICON_META.lootbox;
-  const panelHex = computeLootboxColorTokens().base.panelBgHex;
+  const tokens = computeLootboxColorTokens();
+  const panelHex = tokens.base.panelBgHex;
+  const iconPreviewBgHex = tokens.isCardMode ? tokens.base.cardBgHex : stateLootbox.previewEmailBg;
 
   const iconBorderCls = iconAsset.isOverLimit ? 'border-[#F59E0B]/40' : 'border-[#1B1D26]';
   const bgBorderCls = bgAsset.isOverLimit ? 'border-[#F59E0B]/40' : 'border-[#1B1D26]';
@@ -2245,7 +1977,7 @@ function renderLootboxAssetCards() {
     <div class="space-y-2.5">
       <div class="bg-[#090A0D] border ${iconBorderCls} rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
         <div class="flex items-center gap-3 sm:w-64 shrink-0">
-          <div class="w-11 h-11 rounded-lg checkerboard border border-[#242735] flex items-center justify-center shrink-0 overflow-hidden">
+          <div class="w-11 h-11 rounded-lg border border-[#242735] flex items-center justify-center shrink-0 overflow-hidden" style="background-color: ${escapeHtmlText(iconPreviewBgHex)};">
             <img src="${iconAsset.dataUrl}" alt="${escapeHtmlText(iconAsset.filename)}" class="w-9 h-9 object-contain" />
           </div>
           <div class="min-w-0">
@@ -2254,7 +1986,7 @@ function renderLootboxAssetCards() {
           </div>
         </div>
         <div class="flex-1 min-w-0">
-          <input type="text" data-lb-cdn="icon" value="${escapeHtmlText(stateLootbox.cdnUrls.icon)}" placeholder="CDN URL 3D-иконки «${escapeHtmlText(iconMeta.title)}» (https://...gif)" class="lb-cdn-input mono w-full h-8 px-3 text-xs rounded-lg bg-[#101116] border border-[#1F212B] text-white placeholder-[#555869] focus:outline-none focus:border-[#3B82F6]" />
+          <input type="text" data-lb-cdn="icon" value="${escapeHtmlText(stateLootbox.cdnUrls.icon)}" placeholder="CDN URL иконки «${escapeHtmlText(iconMeta.title)}» (https://...gif)" class="lb-cdn-input mono w-full h-8 px-3 text-xs rounded-lg bg-[#101116] border border-[#1F212B] text-white placeholder-[#555869] focus:outline-none focus:border-[#3B82F6]" />
         </div>
         <a href="${iconAsset.blobUrl}" download="${escapeHtmlText(iconAsset.filename)}" class="inline-flex items-center justify-center px-3.5 h-8 rounded-lg bg-[#F4F4F6] hover:bg-white text-[#09090B] font-semibold text-xs transition shrink-0">
           Скачать .gif
@@ -2270,7 +2002,7 @@ function renderLootboxAssetCards() {
           </div>
         </div>
         <div class="flex-1 min-w-0">
-          <input type="text" data-lb-cdn="${escapeHtmlText(bgMeta.cdnKey)}" value="${escapeHtmlText(stateLootbox.cdnUrls[bgMeta.cdnKey] || '')}" placeholder="CDN URL подстеклянного фона (https://...gif)" class="lb-cdn-input mono w-full h-8 px-3 text-xs rounded-lg bg-[#101116] border border-[#1F212B] text-white placeholder-[#555869] focus:outline-none focus:border-[#3B82F6]" />
+          <input type="text" data-lb-cdn="bgBokeh" value="${escapeHtmlText(stateLootbox.cdnUrls.bgBokeh || '')}" placeholder="CDN URL фона панели шкалы (https://...gif)" class="lb-cdn-input mono w-full h-8 px-3 text-xs rounded-lg bg-[#101116] border border-[#1F212B] text-white placeholder-[#555869] focus:outline-none focus:border-[#3B82F6]" />
         </div>
         <a href="${bgAsset.blobUrl}" download="${escapeHtmlText(bgAsset.filename)}" class="inline-flex items-center justify-center px-3.5 h-8 rounded-lg bg-[#F4F4F6] hover:bg-white text-[#09090B] font-semibold text-xs transition shrink-0">
           Скачать .gif
@@ -2309,7 +2041,7 @@ function updateLootboxCodeOutput() {
 function updateLootboxUiViews(rebuildAssetCards = false) {
   const titleEl = document.getElementById('lootboxPageTitle');
   if (titleEl) {
-    titleEl.textContent = (SUBTYPE_TITLES.lootbox && SUBTYPE_TITLES.lootbox[stateLootbox.subtype]) || 'Золотое боке';
+    titleEl.textContent = (SUBTYPE_TITLES.lootbox && SUBTYPE_TITLES.lootbox.bokeh) || 'Золотое боке';
   }
 
   const iconBadge = document.getElementById('lbIconBadge');
@@ -2319,7 +2051,7 @@ function updateLootboxUiViews(rebuildAssetCards = false) {
 
   const durLabel = document.getElementById('lbDurationLabel');
   if (durLabel) {
-    durLabel.textContent = getSpeedProfile(stateLootbox.speedKey).cycleSec;
+    durLabel.textContent = activeCycleBadgeText || getSpeedProfile(stateLootbox.speedKey).cycleSec;
   }
 
   const tokens = computeLootboxColorTokens();
@@ -2418,9 +2150,14 @@ function renderStepsEditorRows() {
   const wrap = document.getElementById('lbStepsEditor');
   if (!wrap) return;
 
-  const count = sanitizeInt(stateLootbox.stepsCount, 4, 6, 6);
-  const colsCls = count === 4 ? 'grid-cols-2 sm:grid-cols-4' : (count === 5 ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-2 sm:grid-cols-6');
-  wrap.className = `grid ${colsCls} gap-2`;
+  const count = sanitizeInt(stateLootbox.stepsCount, 3, 6, 6);
+  const colsMap = {
+    3: 'grid-cols-1 sm:grid-cols-3',
+    4: 'grid-cols-2 sm:grid-cols-4',
+    5: 'grid-cols-2 sm:grid-cols-5',
+    6: 'grid-cols-2 sm:grid-cols-6'
+  };
+  wrap.className = `grid ${colsMap[count] || 'grid-cols-2 sm:grid-cols-6'} gap-2`;
 
   wrap.innerHTML = stateLootbox.steps.slice(0, count).map((st, idx) => `
     <div class="p-2 rounded-lg bg-[#090A0D] border border-[#1B1D26] space-y-1">
@@ -2674,6 +2411,9 @@ function bindLootboxEvents() {
       stateLootbox.previewEmailBg = sanitizeHex(btn.getAttribute('data-lb-testbg'), '#1A1A22');
       syncLootboxControlsFromState();
       updateLootboxUiViews(false);
+      if (stateLootbox.layoutMode === 'open') {
+        debouncedRebuildLootboxGifs();
+      }
     });
   });
 
@@ -2684,6 +2424,9 @@ function bindLootboxEvents() {
       stateLootbox.previewEmailBg = sanitizeHex(e.target.value, '#1A1A22');
       syncLootboxControlsFromState();
       updateLootboxUiViews(false);
+      if (stateLootbox.layoutMode === 'open') {
+        debouncedRebuildLootboxGifs();
+      }
     });
   }
 
@@ -2700,7 +2443,7 @@ function bindLootboxEvents() {
     btn.addEventListener('click', () => {
       stateLootbox.channelMode = sanitizeEnum(btn.getAttribute('data-lb-channel'), VALID_CHANNELS, 'email');
       syncLootboxControlsFromState();
-      updateLootboxUiViews(false);
+      updateLootboxUiViews(true);
     });
   });
 
