@@ -98,11 +98,18 @@ const SPEED_PROFILES = {
   fast: { frames: 28, bgFrames: 52, fullCycleSec: '2.8с', subCycleSec: '1.4с', label: 'Динамично' }
 };
 
-const FESTIVE_BG_DIM_LADDER = [
+const FESTIVE_BOKEH_DIM_LADDER = [
   { w: 264, h: 110 },
   { w: 240, h: 100 },
   { w: 216, h: 90 },
   { w: 192, h: 80 }
+];
+
+const FESTIVE_SNOW_DIM_LADDER = [
+  { w: 384, h: 192 },
+  { w: 352, h: 176 },
+  { w: 320, h: 160 },
+  { w: 280, h: 140 }
 ];
 
 const MONTHS_EN = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -182,11 +189,11 @@ function getFestiveBgMeta(fxMode) {
     };
   }
   return {
-    width: 264,
-    height: 110,
-    dimsLabel: '264×110 (20 FPS UI)',
-    filename: 'advent-festive-bg-snow-264x110.gif',
-    placeholder: 'URL_GIF_ADVENT_FESTIVE_BG_SNOW_264X110',
+    width: 384,
+    height: 192,
+    dimsLabel: '384×192 (20 FPS UI)',
+    filename: 'advent-festive-bg-snow-384x192.gif',
+    placeholder: 'URL_GIF_ADVENT_FESTIVE_BG_SNOW_384X192',
     cssRepeat: 'no-repeat',
     cssPos: 'center center',
     cssSize: '100% 100%'
@@ -1831,16 +1838,16 @@ function generateAdventFestiveIcon48Gif(colors, anim) {
    ========================================================================= */
 
 const ADV_BG_HUE_LANES = 7;
-const ADV_BG_BRIGHT_STEPS = 36; // 7 × 36 = 252 ультраплавных гамма-шага без дизеринга и без резких белых вспышек
+const ADV_BG_BRIGHT_STEPS = 36; // 7 × 36 = 252 плавных гамма-шага без дизеринга
 const ADV_BG_GAMMA = 1.16;
 const ADV_BG_INV_GAMMA = 1 / ADV_BG_GAMMA;
 
 /**
- * Строит 256-цветную палитру от нейтрального якоря #808080 для CSS `background-blend-mode: hard-light`:
- *   - В `hard-light` нейтральный серый [128, 128, 128] оставляет ЛЮБОЙ фон карточки (как тёмный #1A1A2E,
- *     так и светлый инвертированный #E3E3EE в Gmail Dark Mode) неизменным, а смещение к цвету частицы
- *     рендерит её истинный оригинальный оттенок (тёплое золото/акцент или морозно-голубой снег) без единого
- *     чёрного или грязно-серого пикселя на любой интенсивности (40–150%).
+ * Строит 256-цветную палитру от нейтрального якоря #808080 для CSS background-blend-mode: hard-light:
+ *   - Все ненулевые слоты >= 128 по R/G/B, поэтому при светлой инверсии Gmail Dark Mode частицы
+ *     никогда не темнеют и не чернеют даже на минимальной интенсивности (40%).
+ *   - Для 'bokeh': тёплое золото -> янтарь -> акцент бренда.
+ *   - Для 'snow': серебристо-морозная кромка -> чисто белый снег (без голубой «краски» боке).
  */
 function buildAdventHardLightBgPalette(colors, fxMode, intensityScale = 1.0) {
   const palette = new Array(256);
@@ -1861,12 +1868,12 @@ function buildAdventHardLightBgPalette(colors, fxMode, intensityScale = 1.0) {
     maxCap0 = clamp(0.46 * intensityScale, 0.17, 0.64);
     maxCap1 = clamp(0.42 * intensityScale, 0.15, 0.58);
   } else {
-    // 'snow': морозный небесно-голубой + мягкая снежная дымка (видны и на тёмном, и на светлом инвертированном фоне)
-    lane0Rgb = [106, 186, 255];
-    lane1Rgb = [232, 245, 255];
-    laneMidRgb = [174, 218, 255];
-    maxCap0 = clamp(0.44 * intensityScale, 0.16, 0.60);
-    maxCap1 = clamp(0.42 * intensityScale, 0.15, 0.58);
+    // 'snow': чистый бело-серебристый зимний снег (морозная дымка на краях -> белое снежное ядро)
+    lane0Rgb = [198, 220, 248];
+    laneMidRgb = [236, 245, 255];
+    lane1Rgb = [255, 255, 255];
+    maxCap0 = clamp(0.46 * intensityScale, 0.18, 0.66);
+    maxCap1 = clamp(0.58 * intensityScale, 0.22, 0.78);
   }
 
   for (let m = 0; m < ADV_BG_HUE_LANES; m++) {
@@ -1886,9 +1893,9 @@ function buildAdventHardLightBgPalette(colors, fxMode, intensityScale = 1.0) {
 }
 
 /**
- * Деликатная дышащая фоновая вуаль второго плана (по референсу tab-lootbox.js).
+ * Деликатная дышащая фоновая вуаль второго плана (используется только для режима «Боке»).
  */
-function fillAdventAmbientVeil(bufA, bufB, W, H, theta, isBokeh) {
+function fillAdventAmbientVeil(bufA, bufB, W, H, theta) {
   const a1x = W * (0.20 + 0.07 * Math.sin(theta));
   const a1y = H * (0.34 + 0.15 * Math.cos(theta));
   const a2x = W * (0.56 - 0.06 * Math.cos(theta));
@@ -1899,11 +1906,10 @@ function fillAdventAmbientVeil(bufA, bufB, W, H, theta, isBokeh) {
   const b2x = W * (0.38 - 0.05 * Math.sin(theta));
   const b2y = H * (0.24 + 0.13 * Math.cos(theta));
 
-  const ampScale = isBokeh ? 1.0 : 0.72;
-  const aAmp1 = (0.18 + 0.04 * Math.sin(theta + 0.5)) * ampScale;
-  const aAmp2 = (0.13 + 0.03 * Math.cos(theta - 0.7)) * ampScale;
-  const bAmp1 = (0.20 + 0.04 * Math.cos(theta)) * ampScale;
-  const bAmp2 = (0.12 + 0.03 * Math.sin(theta + 1.1)) * ampScale;
+  const aAmp1 = 0.18 + 0.04 * Math.sin(theta + 0.5);
+  const aAmp2 = 0.13 + 0.03 * Math.cos(theta - 0.7);
+  const bAmp1 = 0.20 + 0.04 * Math.cos(theta);
+  const bAmp2 = 0.12 + 0.03 * Math.sin(theta + 1.1);
 
   const invSigX1 = 1 / (W * 0.28);
   const invSigY1 = 1 / (H * 0.68);
@@ -1939,9 +1945,6 @@ function fillAdventAmbientVeil(bufA, bufB, W, H, theta, isBokeh) {
   }
 }
 
-/**
- * Мягкое расфокусированное пятно боке без контурного кольца и без резкой границы.
- */
 function splatAdventSoftOrb(bufA, bufB, W, H, cx, cy, radius, strength, laneMix) {
   if (strength <= 0.004 || radius <= 0.8) return;
   const x0 = Math.max(0, Math.floor(cx - radius - 1));
@@ -1972,9 +1975,6 @@ function splatAdventSoftOrb(bufA, bufB, W, H, cx, cy, radius, strength, laneMix)
   }
 }
 
-/**
- * Мягкая расфокусированная частица второго плана (ореол + сглаженное гауссовское ядро без резкого пика).
- */
 function splatAdventSoftMote(bufA, bufB, W, H, cx, cy, radius, strength, laneMix) {
   if (strength <= 0.006 || radius <= 0.5) return;
   const haloR = radius * 2.35;
@@ -2011,19 +2011,112 @@ function splatAdventSoftMote(bufA, bufB, W, H, cx, cy, radius, strength, laneMix
   }
 }
 
-function flushAdventBgToPixels(bufA, bufB, W, H, pixels) {
+/**
+ * Мягкая сглаженная 6-лучевая снежинка с вращением (в духе tab-ornament.js, но без жёсткой ступенчатой кромки).
+ */
+function splatAdventSnowCrystal(bufA, bufB, W, H, cx, cy, radius, rotRad, strength) {
+  if (strength <= 0.01 || radius <= 1.2) return;
+  const reach = radius + 1.4;
+  const x0 = Math.max(0, Math.floor(cx - reach));
+  const x1 = Math.min(W - 1, Math.ceil(cx + reach));
+  const y0 = Math.max(0, Math.floor(cy - reach));
+  const y1 = Math.min(H - 1, Math.ceil(cy + reach));
+  if (x0 > x1 || y0 > y1) return;
+
+  const cosR = Math.cos(rotRad);
+  const sinR = Math.sin(rotRad);
+  const invMistR = 1 / (radius * 1.05);
+
+  for (let py = y0; py <= y1; py++) {
+    const dy = py - cy;
+    const row = py * W;
+
+    for (let px = x0; px <= x1; px++) {
+      const dx = px - cx;
+      const rSq = dx * dx + dy * dy;
+      if (rSq > reach * reach) continue;
+
+      const rx = dx * cosR - dy * sinR;
+      const ry = dx * sinR + dy * cosR;
+      const cr = sixRaySnowflakeField(rx, ry, radius);
+      const mU = Math.max(0, 1 - Math.sqrt(rSq) * invMistR);
+      const softMist = mU * mU * 0.18;
+      const val = Math.max(cr, softMist) * strength;
+      if (val <= 0.012) continue;
+
+      const whiteMix = clamp01(0.32 + cr * 0.68);
+      bufA[row + px] += val * (1 - whiteMix);
+      bufB[row + px] += val * whiteMix;
+    }
+  }
+}
+
+/**
+ * Компактная пушистая снежинка-хлопок или далёкая снежная крупинка (без широкого ореола боке).
+ */
+function splatAdventSnowPuff(bufA, bufB, W, H, cx, cy, radius, strength, whiteMix) {
+  if (strength <= 0.01 || radius <= 0.5) return;
+  const outerR = radius * 1.22;
+  const x0 = Math.max(0, Math.floor(cx - outerR - 1));
+  const x1 = Math.min(W - 1, Math.ceil(cx + outerR + 1));
+  const y0 = Math.max(0, Math.floor(cy - outerR - 1));
+  const y1 = Math.min(H - 1, Math.ceil(cy + outerR + 1));
+  if (x0 > x1 || y0 > y1) return;
+
+  const invOuterR = 1 / outerR;
+
+  for (let py = y0; py <= y1; py++) {
+    const dy = (py - cy) * invOuterR;
+    const dySq = dy * dy;
+    const row = py * W;
+
+    for (let px = x0; px <= x1; px++) {
+      const dx = (px - cx) * invOuterR;
+      const rSq = dx * dx + dySq;
+      if (rSq >= 1.0) continue;
+
+      const u = 1 - Math.sqrt(rSq);
+      const puff = Math.pow(u, 1.42) * strength;
+      if (puff <= 0.012) continue;
+
+      const localWhite = clamp01(whiteMix * (0.42 + 0.58 * u));
+      bufA[row + px] += puff * (1 - localWhite);
+      bufB[row + px] += puff * localWhite;
+    }
+  }
+}
+
+/**
+ * Трапециевидная огибающая жизни снежинки: плавное появление (14%), ровное падение без мигания (70%), мягкое таяние (16%).
+ */
+function evalSnowPlateauEnvelope(u) {
+  if (u < 0.14) {
+    const t = u / 0.14;
+    return t * t * (3 - 2 * t);
+  }
+  if (u > 0.84) {
+    const t = (1 - u) / 0.16;
+    return t * t * (3 - 2 * t);
+  }
+  return 1.0;
+}
+
+function flushAdventBgToPixels(bufA, bufB, W, H, pixels, isSnow = false) {
   const total = W * H;
+  const minSum = isSnow ? 0.012 : 0.008;
+  const gain = isSnow ? 1.28 : 1.18;
+
   for (let i = 0; i < total; i++) {
     const a = bufA[i];
     const b = bufB[i];
     const sum = a + b;
 
-    if (sum <= 0.008) {
+    if (sum <= minSum) {
       pixels[i] = 0;
       continue;
     }
 
-    const energy = clamp01(1 - Math.exp(-1.18 * sum));
+    const energy = clamp01(1 - Math.exp(-gain * sum));
     const eLinear = Math.pow(energy, ADV_BG_INV_GAMMA) * ADV_BG_BRIGHT_STEPS;
     if (eLinear < 0.48) {
       pixels[i] = 0;
@@ -2037,7 +2130,7 @@ function flushAdventBgToPixels(bufA, bufB, W, H, pixels) {
   }
 }
 
-// 11 расфокусированных пятен боке разного диаметра (5.2 .. 17.6px) с хаотичными 2-гармоническими траекториями Лиссажу
+// --- РЕЖИМ «БОКЕ»: расфокусированные пятна боке и хаотичные микро-частицы ---
 const ADVENT_BOKEH_ORBS = [
   { x: 0.09, y: 0.68, r: 14.5, ox1:  5.5, oy1: -4.2, ox2: -2.4, oy2:  1.8, px: 0.04, py: 0.21, mix: 0.06, str: 0.30 },
   { x: 0.19, y: 0.28, r:  7.4, ox1: -4.8, oy1:  3.6, ox2:  2.2, oy2: -2.0, px: 0.38, py: 0.64, mix: 0.12, str: 0.34 },
@@ -2052,7 +2145,6 @@ const ADVENT_BOKEH_ORBS = [
   { x: 0.68, y: 0.18, r: 11.0, ox1:  4.8, oy1:  3.8, ox2: -2.2, oy2:  1.9, px: 0.11, py: 0.59, mix: 0.44, str: 0.29 }
 ];
 
-// 18 мягких микро-частиц боке разных размеров (1.35 .. 3.35px) со свободным 360° хаотичным дрейфом (без вертикальных рядов)
 const ADVENT_BOKEH_MOTES = [
   { x0: 0.07, y0: 0.46, vx:  15, vy: -12, r: 1.55, sway: 3.4, freq: 1.6, seed: 0.03, p2: 0.4, mix: 0.08, str: 0.52 },
   { x0: 0.14, y0: 0.24, vx: -11, vy:  14, r: 2.35, sway: 4.0, freq: 1.3, seed: 0.58, p2: 1.7, mix: 0.14, str: 0.46 },
@@ -2074,40 +2166,54 @@ const ADVENT_BOKEH_MOTES = [
   { x0: 0.44, y0: 0.78, vx:  -9, vy: -16, r: 1.60, sway: 3.3, freq: 1.8, seed: 0.54, p2: 0.8, mix: 0.34, str: 0.50 }
 ];
 
-// 8 дальних сильно размытых снежных облачков боке (7.2 .. 15.6px)
-const ADVENT_SNOW_ORBS = [
-  { x: 0.12, y: 0.30, r: 13.5, ox1:  6.0, oy1:  3.8, ox2: -2.4, oy2:  1.8, px: 0.08, py: 0.31, mix: 0.25, str: 0.26 },
-  { x: 0.28, y: 0.72, r:  9.4, ox1: -5.4, oy1:  4.2, ox2:  2.2, oy2: -1.9, px: 0.44, py: 0.72, mix: 0.65, str: 0.28 },
-  { x: 0.44, y: 0.26, r: 15.6, ox1:  5.8, oy1: -3.6, ox2: -2.6, oy2:  2.1, px: 0.79, py: 0.16, mix: 0.40, str: 0.24 },
-  { x: 0.58, y: 0.66, r:  7.2, ox1: -4.8, oy1:  4.0, ox2:  2.0, oy2:  1.7, px: 0.21, py: 0.88, mix: 0.75, str: 0.30 },
-  { x: 0.72, y: 0.34, r: 12.2, ox1:  5.6, oy1:  4.4, ox2: -2.3, oy2: -2.0, px: 0.61, py: 0.47, mix: 0.30, str: 0.27 },
-  { x: 0.87, y: 0.68, r: 14.2, ox1: -6.2, oy1: -3.8, ox2:  2.5, oy2:  1.8, px: 0.93, py: 0.24, mix: 0.55, str: 0.25 },
-  { x: 0.19, y: 0.54, r:  8.0, ox1:  4.6, oy1: -3.4, ox2: -1.9, oy2:  2.2, px: 0.35, py: 0.63, mix: 0.80, str: 0.29 },
-  { x: 0.81, y: 0.22, r:  8.8, ox1: -5.0, oy1:  3.6, ox2:  2.1, oy2: -1.7, px: 0.68, py: 0.09, mix: 0.20, str: 0.28 }
-];
+// --- РЕЖИМ «СНЕГ»: 3 слоя настоящего зимнего снегопада (резные 6-лучевые снежинки + пушистые хлопья + снежная пыльца) ---
+const ADVENT_SNOWFALL_PARTICLES = [
+  // 1. Крупные и средние резные 6-лучевые снежинки с плавным вращением (11 шт., r = 3.4 .. 4.9px)
+  { kind: 'crystal', x0: 0.08, y0: -0.04, dx:  24, dy: 126, r: 4.5, sway: 6.4, freq: 1.3, seed: 0.02, p2: 0.5, rot0: 0.15, spin:  1.1, str: 0.74 },
+  { kind: 'crystal', x0: 0.18, y0:  0.16, dx: -18, dy: 112, r: 3.7, sway: 5.2, freq: 1.5, seed: 0.47, p2: 2.1, rot0: 0.42, spin: -0.9, str: 0.68 },
+  { kind: 'crystal', x0: 0.27, y0: -0.06, dx:  15, dy: 138, r: 4.8, sway: 7.0, freq: 1.2, seed: 0.21, p2: 3.6, rot0: 0.78, spin:  1.2, str: 0.72 },
+  { kind: 'crystal', x0: 0.36, y0:  0.24, dx: -22, dy: 104, r: 3.4, sway: 4.8, freq: 1.6, seed: 0.73, p2: 1.2, rot0: 0.31, spin: -1.0, str: 0.64 },
+  { kind: 'crystal', x0: 0.48, y0: -0.05, dx:  19, dy: 122, r: 4.0, sway: 5.8, freq: 1.4, seed: 0.34, p2: 4.3, rot0: 0.64, spin:  0.8, str: 0.65 },
+  { kind: 'crystal', x0: 0.61, y0:  0.12, dx: -16, dy: 118, r: 3.6, sway: 5.4, freq: 1.5, seed: 0.85, p2: 0.9, rot0: 0.09, spin: -1.1, str: 0.64 },
+  { kind: 'crystal', x0: 0.72, y0: -0.07, dx:  26, dy: 142, r: 4.9, sway: 7.2, freq: 1.1, seed: 0.58, p2: 2.8, rot0: 0.53, spin:  1.0, str: 0.75 },
+  { kind: 'crystal', x0: 0.82, y0:  0.20, dx: -24, dy: 116, r: 3.9, sway: 5.6, freq: 1.4, seed: 0.12, p2: 5.0, rot0: 0.87, spin: -0.8, str: 0.70 },
+  { kind: 'crystal', x0: 0.92, y0: -0.03, dx: -19, dy: 132, r: 4.4, sway: 6.2, freq: 1.3, seed: 0.66, p2: 1.7, rot0: 0.24, spin:  1.1, str: 0.73 },
+  { kind: 'crystal', x0: 0.13, y0:  0.38, dx:  21, dy: 108, r: 3.8, sway: 5.0, freq: 1.5, seed: 0.91, p2: 3.1, rot0: 0.60, spin: -0.9, str: 0.68 },
+  { kind: 'crystal', x0: 0.87, y0:  0.34, dx: -15, dy: 114, r: 4.1, sway: 5.5, freq: 1.3, seed: 0.39, p2: 4.6, rot0: 0.37, spin:  0.9, str: 0.70 },
 
-// 20 разноразмерных мягких снежинок-пушинок (1.40 .. 4.75px) с хаотичной воздушной турбулентностью и разными углами сноса
-const ADVENT_SNOW_FLAKES = [
-  { x0: 0.06, y0: 0.18, vx:  26, vy:  24, r: 3.85, tx: 5.2, ty: 3.0, freq: 1.4, seed: 0.02, p2: 0.5, mix: 0.62, str: 0.44 },
-  { x0: 0.16, y0: 0.12, vx: -18, vy:  28, r: 1.95, tx: 4.0, ty: 2.4, freq: 1.9, seed: 0.54, p2: 2.1, mix: 0.32, str: 0.50 },
-  { x0: 0.24, y0: 0.44, vx:  31, vy:  12, r: 1.50, tx: 3.6, ty: 3.8, freq: 2.1, seed: 0.27, p2: 3.7, mix: 0.78, str: 0.52 },
-  { x0: 0.31, y0: 0.14, vx: -24, vy:  25, r: 4.65, tx: 5.8, ty: 3.2, freq: 1.2, seed: 0.79, p2: 1.1, mix: 0.44, str: 0.39 },
-  { x0: 0.37, y0: 0.56, vx:  19, vy:  22, r: 2.55, tx: 4.5, ty: 2.8, freq: 1.6, seed: 0.13, p2: 4.4, mix: 0.24, str: 0.47 },
-  { x0: 0.43, y0: 0.26, vx: -29, vy:  15, r: 1.70, tx: 3.8, ty: 3.5, freq: 2.0, seed: 0.66, p2: 0.8, mix: 0.70, str: 0.51 },
-  { x0: 0.49, y0: 0.10, vx:  15, vy:  30, r: 3.30, tx: 5.0, ty: 2.6, freq: 1.5, seed: 0.39, p2: 5.2, mix: 0.52, str: 0.45 },
-  { x0: 0.55, y0: 0.62, vx: -16, vy:  19, r: 1.40, tx: 3.4, ty: 3.2, freq: 2.2, seed: 0.91, p2: 2.8, mix: 0.36, str: 0.53 },
-  { x0: 0.61, y0: 0.20, vx:  28, vy:  21, r: 4.75, tx: 6.0, ty: 3.4, freq: 1.1, seed: 0.47, p2: 1.6, mix: 0.58, str: 0.38 },
-  { x0: 0.67, y0: 0.42, vx: -22, vy:  26, r: 2.20, tx: 4.2, ty: 2.7, freq: 1.8, seed: 0.18, p2: 3.9, mix: 0.82, str: 0.49 },
-  { x0: 0.73, y0: 0.15, vx:  21, vy:  29, r: 2.95, tx: 4.8, ty: 2.9, freq: 1.5, seed: 0.72, p2: 0.3, mix: 0.28, str: 0.46 },
-  { x0: 0.79, y0: 0.52, vx:  24, vy:  -7, r: 1.65, tx: 3.9, ty: 4.1, freq: 1.9, seed: 0.33, p2: 4.8, mix: 0.66, str: 0.48 },
-  { x0: 0.85, y0: 0.16, vx: -27, vy:  23, r: 3.60, tx: 5.4, ty: 3.1, freq: 1.3, seed: 0.84, p2: 2.4, mix: 0.46, str: 0.43 },
-  { x0: 0.92, y0: 0.34, vx: -20, vy:  27, r: 1.85, tx: 4.1, ty: 2.6, freq: 1.8, seed: 0.08, p2: 5.7, mix: 0.74, str: 0.50 },
-  { x0: 0.12, y0: 0.60, vx:  23, vy:  18, r: 2.70, tx: 4.6, ty: 3.0, freq: 1.6, seed: 0.61, p2: 1.4, mix: 0.40, str: 0.46 },
-  { x0: 0.27, y0: 0.28, vx: -14, vy:  -9, r: 1.55, tx: 3.7, ty: 3.9, freq: 2.0, seed: 0.95, p2: 3.2, mix: 0.86, str: 0.47 },
-  { x0: 0.52, y0: 0.38, vx:  25, vy:  20, r: 2.10, tx: 4.3, ty: 2.8, freq: 1.7, seed: 0.23, p2: 4.1, mix: 0.30, str: 0.49 },
-  { x0: 0.69, y0: 0.64, vx: -25, vy:  17, r: 3.15, tx: 4.9, ty: 3.1, freq: 1.4, seed: 0.57, p2: 0.9, mix: 0.54, str: 0.44 },
-  { x0: 0.88, y0: 0.56, vx: -17, vy:  21, r: 2.40, tx: 4.4, ty: 2.9, freq: 1.6, seed: 0.42, p2: 2.7, mix: 0.68, str: 0.47 },
-  { x0: 0.34, y0: 0.72, vx:  18, vy:  14, r: 1.75, tx: 3.8, ty: 2.7, freq: 1.9, seed: 0.76, p2: 5.0, mix: 0.38, str: 0.50 }
+  // 2. Пушистые круглые снежные хлопья среднего плана (14 шт., r = 1.85 .. 2.85px)
+  { kind: 'flake', x0: 0.05, y0:  0.14, dx:  18, dy:  98, r: 2.45, sway: 4.6, freq: 1.6, seed: 0.29, p2: 1.4, mix: 0.82, str: 0.62 },
+  { kind: 'flake', x0: 0.12, y0: -0.02, dx: -14, dy: 108, r: 2.10, sway: 4.0, freq: 1.8, seed: 0.62, p2: 3.9, mix: 0.76, str: 0.58 },
+  { kind: 'flake', x0: 0.22, y0:  0.36, dx:  22, dy:  92, r: 2.75, sway: 5.2, freq: 1.4, seed: 0.07, p2: 0.6, mix: 0.88, str: 0.64 },
+  { kind: 'flake', x0: 0.31, y0:  0.08, dx: -19, dy: 104, r: 1.95, sway: 3.8, freq: 1.9, seed: 0.51, p2: 2.5, mix: 0.72, str: 0.56 },
+  { kind: 'flake', x0: 0.40, y0:  0.42, dx:  16, dy:  88, r: 2.30, sway: 4.4, freq: 1.7, seed: 0.16, p2: 4.8, mix: 0.80, str: 0.58 },
+  { kind: 'flake', x0: 0.46, y0:  0.15, dx: -13, dy:  96, r: 1.85, sway: 3.6, freq: 2.0, seed: 0.79, p2: 1.1, mix: 0.74, str: 0.54 },
+  { kind: 'flake', x0: 0.54, y0: -0.03, dx:  20, dy: 112, r: 2.60, sway: 4.9, freq: 1.5, seed: 0.43, p2: 3.3, mix: 0.85, str: 0.60 },
+  { kind: 'flake', x0: 0.63, y0:  0.38, dx: -21, dy:  94, r: 2.20, sway: 4.2, freq: 1.7, seed: 0.95, p2: 5.4, mix: 0.78, str: 0.58 },
+  { kind: 'flake', x0: 0.69, y0:  0.06, dx:  15, dy: 106, r: 2.85, sway: 5.4, freq: 1.4, seed: 0.24, p2: 2.0, mix: 0.90, str: 0.64 },
+  { kind: 'flake', x0: 0.77, y0:  0.32, dx: -17, dy:  90, r: 2.05, sway: 3.9, freq: 1.8, seed: 0.68, p2: 0.4, mix: 0.75, str: 0.57 },
+  { kind: 'flake', x0: 0.84, y0:  0.02, dx:  19, dy: 116, r: 2.50, sway: 4.7, freq: 1.6, seed: 0.88, p2: 4.1, mix: 0.84, str: 0.62 },
+  { kind: 'flake', x0: 0.94, y0:  0.24, dx: -23, dy: 102, r: 2.35, sway: 4.5, freq: 1.5, seed: 0.36, p2: 1.8, mix: 0.82, str: 0.60 },
+  { kind: 'flake', x0: 0.26, y0:  0.54, dx:  14, dy:  84, r: 1.90, sway: 3.7, freq: 1.9, seed: 0.75, p2: 2.9, mix: 0.76, str: 0.56 },
+  { kind: 'flake', x0: 0.74, y0:  0.52, dx: -16, dy:  86, r: 2.15, sway: 4.1, freq: 1.7, seed: 0.04, p2: 5.2, mix: 0.80, str: 0.58 },
+
+  // 3. Мелкая снежная пыльца дальнего плана с медленным параллаксом (16 шт., r = 1.05 .. 1.50px)
+  { kind: 'dust', x0: 0.04, y0:  0.34, dx:  11, dy: 60, r: 1.25, sway: 2.6, freq: 1.9, seed: 0.14, p2: 0.8, mix: 0.52, str: 0.46 },
+  { kind: 'dust', x0: 0.10, y0:  0.58, dx:  -9, dy: 54, r: 1.10, sway: 2.2, freq: 2.1, seed: 0.53, p2: 2.4, mix: 0.45, str: 0.42 },
+  { kind: 'dust', x0: 0.16, y0:  0.04, dx:  14, dy: 72, r: 1.45, sway: 3.0, freq: 1.7, seed: 0.81, p2: 4.0, mix: 0.58, str: 0.48 },
+  { kind: 'dust', x0: 0.24, y0:  0.22, dx: -12, dy: 64, r: 1.15, sway: 2.4, freq: 2.0, seed: 0.38, p2: 1.5, mix: 0.48, str: 0.44 },
+  { kind: 'dust', x0: 0.33, y0:  0.48, dx:  10, dy: 58, r: 1.35, sway: 2.8, freq: 1.8, seed: 0.64, p2: 5.1, mix: 0.55, str: 0.46 },
+  { kind: 'dust', x0: 0.39, y0:  0.06, dx: -15, dy: 70, r: 1.20, sway: 2.5, freq: 2.0, seed: 0.09, p2: 3.2, mix: 0.50, str: 0.44 },
+  { kind: 'dust', x0: 0.45, y0:  0.60, dx:  12, dy: 52, r: 1.05, sway: 2.1, freq: 2.2, seed: 0.92, p2: 0.3, mix: 0.44, str: 0.40 },
+  { kind: 'dust', x0: 0.52, y0:  0.28, dx: -11, dy: 62, r: 1.40, sway: 2.9, freq: 1.8, seed: 0.26, p2: 4.5, mix: 0.56, str: 0.47 },
+  { kind: 'dust', x0: 0.59, y0:  0.54, dx:  13, dy: 56, r: 1.15, sway: 2.3, freq: 2.1, seed: 0.71, p2: 1.9, mix: 0.48, str: 0.43 },
+  { kind: 'dust', x0: 0.66, y0:  0.18, dx: -14, dy: 68, r: 1.50, sway: 3.2, freq: 1.7, seed: 0.46, p2: 3.7, mix: 0.60, str: 0.49 },
+  { kind: 'dust', x0: 0.71, y0:  0.64, dx:   9, dy: 50, r: 1.10, sway: 2.2, freq: 2.2, seed: 0.19, p2: 5.6, mix: 0.46, str: 0.41 },
+  { kind: 'dust', x0: 0.79, y0:  0.10, dx: -13, dy: 74, r: 1.35, sway: 2.8, freq: 1.8, seed: 0.83, p2: 2.2, mix: 0.54, str: 0.47 },
+  { kind: 'dust', x0: 0.85, y0:  0.46, dx:  15, dy: 60, r: 1.25, sway: 2.6, freq: 1.9, seed: 0.56, p2: 0.7, mix: 0.52, str: 0.45 },
+  { kind: 'dust', x0: 0.90, y0:  0.14, dx: -10, dy: 66, r: 1.45, sway: 3.0, freq: 1.7, seed: 0.31, p2: 4.2, mix: 0.58, str: 0.48 },
+  { kind: 'dust', x0: 0.96, y0:  0.52, dx: -14, dy: 56, r: 1.15, sway: 2.4, freq: 2.0, seed: 0.77, p2: 1.3, mix: 0.48, str: 0.44 },
+  { kind: 'dust', x0: 0.20, y0:  0.66, dx:  12, dy: 48, r: 1.30, sway: 2.7, freq: 1.9, seed: 0.41, p2: 3.5, mix: 0.52, str: 0.45 }
 ];
 
 function generateAdventFestiveBgGif(colors, anim, customDims = null) {
@@ -2136,30 +2242,26 @@ function generateAdventFestiveBgGif(colors, anim, customDims = null) {
   const bufB = new Float32Array(total);
   const pixels = new Uint8Array(total);
 
-  const orbsList = isBokeh ? ADVENT_BOKEH_ORBS : ADVENT_SNOW_ORBS;
-
   for (let f = 0; f < frameCount; f++) {
     const phase = f / frameCount;
     const theta = phase * tau;
 
-    // 1. Плавная дышащая вуаль второго плана на честных 20 FPS
-    fillAdventAmbientVeil(bufA, bufB, W, H, theta, isBokeh);
-
-    // 2. Разноразмерные сильно расфокусированные диски боке на кривых Лиссажу
-    for (let i = 0; i < orbsList.length; i++) {
-      const orb = orbsList[i];
-      const breath = 0.5 - 0.5 * Math.cos(theta - orb.px * tau);
-      const env = 0.28 + 0.72 * breath;
-      const dx = orb.ox1 * Math.sin(theta + orb.px * tau) + orb.ox2 * Math.cos(theta * 2 + orb.py * tau);
-      const dy = orb.oy1 * Math.cos(theta + orb.py * tau) + orb.oy2 * Math.sin(theta * 2 + orb.px * tau);
-      const cx = orb.x * W + dx * sizeScale;
-      const cy = orb.y * H + dy * sizeScale;
-      const rad = orb.r * sizeScale * (0.90 + 0.10 * breath);
-      splatAdventSoftOrb(bufA, bufB, W, H, cx, cy, rad, orb.str * env, orb.mix);
-    }
-
-    // 3. Хаотичные разнонаправленные частицы второго плана без рядов и без склеек
     if (isBokeh) {
+      // Режим «Боке»: мягкая дышащая вуаль + расфокусированные диски + парящие микро-частицы
+      fillAdventAmbientVeil(bufA, bufB, W, H, theta);
+
+      for (let i = 0; i < ADVENT_BOKEH_ORBS.length; i++) {
+        const orb = ADVENT_BOKEH_ORBS[i];
+        const breath = 0.5 - 0.5 * Math.cos(theta - orb.px * tau);
+        const env = 0.28 + 0.72 * breath;
+        const dx = orb.ox1 * Math.sin(theta + orb.px * tau) + orb.ox2 * Math.cos(theta * 2 + orb.py * tau);
+        const dy = orb.oy1 * Math.cos(theta + orb.py * tau) + orb.oy2 * Math.sin(theta * 2 + orb.px * tau);
+        const cx = orb.x * W + dx * sizeScale;
+        const cy = orb.y * H + dy * sizeScale;
+        const rad = orb.r * sizeScale * (0.90 + 0.10 * breath);
+        splatAdventSoftOrb(bufA, bufB, W, H, cx, cy, rad, orb.str * env, orb.mix);
+      }
+
       for (let i = 0; i < ADVENT_BOKEH_MOTES.length; i++) {
         const mt = ADVENT_BOKEH_MOTES[i];
         const u = (phase + mt.seed) % 1;
@@ -2176,31 +2278,41 @@ function generateAdventFestiveBgGif(colors, anim, customDims = null) {
         const rad = mt.r * sizeScale * (0.86 + 0.14 * env);
         splatAdventSoftMote(bufA, bufB, W, H, cx, cy, rad, mt.str * env, mt.mix);
       }
+
+      flushAdventBgToPixels(bufA, bufB, W, H, pixels, false);
     } else {
-      for (let i = 0; i < ADVENT_SNOW_FLAKES.length; i++) {
-        const fl = ADVENT_SNOW_FLAKES[i];
-        const u = (phase + fl.seed) % 1;
-        const env = Math.pow(Math.sin(u * Math.PI), 1.45);
-        if (env <= 0.02) continue;
+      // Режим «Снег»: чистый фон без пятен боке + 3 слоя разноскоростного зимнего снегопада
+      bufA.fill(0);
+      bufB.fill(0);
 
-        const drift = u - 0.35;
-        const turbAngle = u * tau * fl.freq + fl.p2;
-        const wx = Math.sin(turbAngle) * fl.tx;
-        const wy = Math.cos(turbAngle * 0.85) * fl.ty;
+      for (let i = 0; i < ADVENT_SNOWFALL_PARTICLES.length; i++) {
+        const p = ADVENT_SNOWFALL_PARTICLES[i];
+        const u = (phase + p.seed) % 1;
+        const plateau = evalSnowPlateauEnvelope(u);
+        if (plateau <= 0.01) continue;
 
-        const cx = fl.x0 * W + (fl.vx * drift + wx) * sizeScale;
-        const cy = fl.y0 * H + (fl.vy * drift + wy) * sizeScale;
-        const rad = fl.r * sizeScale * (0.88 + 0.12 * env);
+        const twinkle = 0.86 + 0.14 * Math.sin(theta + p.seed * tau);
+        const env = plateau * twinkle;
 
-        if (fl.r >= 3.2) {
-          splatAdventSoftOrb(bufA, bufB, W, H, cx, cy, rad * 1.35, fl.str * env, fl.mix);
+        const flutterAng = u * tau * p.freq + p.p2;
+        const swayX = Math.sin(flutterAng) * p.sway + Math.cos(flutterAng * 1.7 + p.p2) * (p.sway * 0.32);
+        const swayY = Math.cos(flutterAng * 0.85) * (p.sway * 0.22);
+
+        const cx = p.x0 * W + (p.dx * u + swayX) * sizeScale;
+        const cy = p.y0 * H + (p.dy * u + swayY) * sizeScale;
+        const rad = p.r * sizeScale;
+
+        if (p.kind === 'crystal') {
+          const rotRad = p.rot0 + p.spin * u * 1.35;
+          splatAdventSnowCrystal(bufA, bufB, W, H, cx, cy, rad, rotRad, p.str * env);
         } else {
-          splatAdventSoftMote(bufA, bufB, W, H, cx, cy, rad, fl.str * env, fl.mix);
+          splatAdventSnowPuff(bufA, bufB, W, H, cx, cy, rad, p.str * env, p.mix);
         }
       }
+
+      flushAdventBgToPixels(bufA, bufB, W, H, pixels, true);
     }
 
-    flushAdventBgToPixels(bufA, bufB, W, H, pixels);
     encoder.addFrame(pixels, delayCs);
   }
 
@@ -3293,21 +3405,29 @@ function rebuildAdventGifsAndRender() {
         'advent'
       );
       if (stateAdvent.festiveBgFx !== 'none') {
+        const isSnowBg = stateAdvent.festiveBgFx === 'snow';
         const bgMeta = getFestiveBgMeta(stateAdvent.festiveBgFx);
-        let chosenBgDims = FESTIVE_BG_DIM_LADDER[0];
-        let bgBytes = generateAdventFestiveBgGif(colors, anim, chosenBgDims);
+        const dimLadder = isSnowBg ? FESTIVE_SNOW_DIM_LADDER : FESTIVE_BOKEH_DIM_LADDER;
+        const bgAnim = {
+          ...anim,
+          bgFrames: isSnowBg ? Math.round(anim.bgFrames * 1.25) : anim.bgFrames
+        };
+        let chosenBgDims = dimLadder[0];
+        let bgBytes = generateAdventFestiveBgGif(colors, bgAnim, chosenBgDims);
 
-        for (let dIdx = 1; dIdx < FESTIVE_BG_DIM_LADDER.length && bgBytes.byteLength > 96 * 1024; dIdx++) {
-          chosenBgDims = FESTIVE_BG_DIM_LADDER[dIdx];
-          bgBytes = generateAdventFestiveBgGif(colors, anim, chosenBgDims);
+        for (let dIdx = 1; dIdx < dimLadder.length && bgBytes.byteLength > 96 * 1024; dIdx++) {
+          chosenBgDims = dimLadder[dIdx];
+          bgBytes = generateAdventFestiveBgGif(colors, bgAnim, chosenBgDims);
         }
 
-        while (bgBytes.byteLength > 96 * 1024 && anim.bgFrames > 36) {
+        while (bgBytes.byteLength > 96 * 1024 && bgAnim.bgFrames > 36) {
           const ratio = Math.min(0.85, (90 * 1024) / bgBytes.byteLength);
-          anim.bgFrames = Math.max(36, Math.floor(anim.bgFrames * ratio));
-          anim.bgDelayCs = 6;
-          bgBytes = generateAdventFestiveBgGif(colors, anim, chosenBgDims);
+          bgAnim.bgFrames = Math.max(36, Math.floor(bgAnim.bgFrames * ratio));
+          bgAnim.bgDelayCs = 6;
+          bgBytes = generateAdventFestiveBgGif(colors, bgAnim, chosenBgDims);
         }
+
+        anim.bgDelayCs = bgAnim.bgDelayCs;
 
         const actualBgFps = Math.round(100 / anim.bgDelayCs);
         const bgDimsLabel = `${chosenBgDims.w}×${chosenBgDims.h} (${actualBgFps} FPS UI)`;
