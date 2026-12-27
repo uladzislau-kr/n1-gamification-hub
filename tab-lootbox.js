@@ -2,7 +2,8 @@
  * tab-lootbox.js — Модуль «Шкала наград» (Gamification Hub — Email & Inbox)
  * Анимированный VIP-блок ступенчатых наград / лутбоксов за депозиты или миссии:
  *   - Шапка с иллюстративной 2.5D GIF-иконкой слева (Retina 2x 112×112 → 56×56px в Email / 48×48px в Inbox,
- *     20 FPS, 4×4 SSAA, мягкое дышащее свечение, частицы в стиле шкалы и минимальное парение без 3D-вращения)
+ *     20 FPS, 4×4 SSAA, чистая прозрачность без запечённого тёмного круга под светлую инверсию Gmail Dark Mode,
+ *     мягкий радиальный glow + деликатные золотые микро-искры по референсу и минимальное парение без 3D-вращения)
  *   - Стеклянная панель ступеней (3, 4, 5 или 6 шагов: числа → непрерывная капсульная шкала со светящимися узлами → боксы)
  *     с чистым 20 FPS UI-градиентом 288×72 без дизеринга/шума/«шашечек», мягким боке и микро-искрами по референсу
  *   - Нижняя строка правил / сроков акции
@@ -59,8 +60,9 @@ import {
 } from './presets.js';
 
 const LOOTBOX_FRAME_DELAY_CS = 5; // Честные 20 FPS (50 мс/кадр) без рывков и слайд-шоу
+const FILL_TAIL_AFTER_FINAL_NODE = true; // Заполнять шкалу и после последнего чекпоинта, когда он достигнут
 const VALID_SUBTYPES = ['bokeh'];
-const VALID_ICONS = ['lootbox', 'chest', 'crown', 'diamond', 'coins'];
+const VALID_ICONS = ['lootbox', 'chest', 'crown', 'coins'];
 const VALID_LAYOUTS = ['open', 'card'];
 const VALID_MOTIONS = ['soft', 'normal', 'lively'];
 const VALID_STEP_COUNTS = [3, 4, 5, 6];
@@ -79,17 +81,16 @@ const SPEED_PROFILES = {
 
 // Деликатная амплитуда вертикального парения иконки (в Retina-пикселях: ±1.2 / ±2.0 / ±3.0 -> ±0.6 / ±1.0 / ±1.5 CSS px)
 const MOTION_PROFILES = {
-  soft:   { floatPx: 1.2, glowSwing: 0.16, label: 'Мягко' },
-  normal: { floatPx: 2.0, glowSwing: 0.24, label: 'Стандарт' },
-  lively: { floatPx: 3.0, glowSwing: 0.34, label: 'Бодро' }
+  soft:   { floatPx: 1.2, glowSwing: 0.18, label: 'Мягко' },
+  normal: { floatPx: 2.0, glowSwing: 0.28, label: 'Стандарт' },
+  lively: { floatPx: 3.0, glowSwing: 0.38, label: 'Бодро' }
 };
 
 const ICON_META = {
-  lootbox: { title: 'Подарок',  filename: 'lootbox-icon-gift-112x112.gif',    alt: '🎁' },
-  chest:   { title: 'Сундук',   filename: 'lootbox-icon-chest-112x112.gif',   alt: '🧰' },
-  crown:   { title: 'Корона',   filename: 'lootbox-icon-crown-112x112.gif',   alt: '👑' },
-  diamond: { title: 'Кристалл', filename: 'lootbox-icon-diamond-112x112.gif', alt: '💎' },
-  coins:   { title: 'Монеты',   filename: 'lootbox-icon-coins-112x112.gif',   alt: '🪙' }
+  lootbox: { title: 'Подарок', filename: 'lootbox-icon-gift-112x112.gif',  alt: '🎁' },
+  chest:   { title: 'Сундук',  filename: 'lootbox-icon-chest-112x112.gif', alt: '🧰' },
+  crown:   { title: 'Корона',  filename: 'lootbox-icon-crown-112x112.gif', alt: '👑' },
+  coins:   { title: 'Монеты',  filename: 'lootbox-icon-coins-112x112.gif', alt: '🪙' }
 };
 
 const BG_META = {
@@ -498,43 +499,31 @@ function generateLootboxBgGif(panelBgRgb, colors, anim, customDims = null) {
   return encoder.finish();
 }
 /* =========================================================================
-   1B. ИЛЛЮСТРАТИВНАЯ 2.5D GIF-ИКОНКА (112×112 → 56×56px, СВЕЧЕНИЕ + ЧАСТИЦЫ)
+   1B. ИЛЛЮСТРАТИВНАЯ 2.5D GIF-ИКОНКА (112×112 → 56×56px, ЧИСТАЯ ПРОЗРАЧНОСТЬ + ИСКРЫ)
    ========================================================================= */
 
 /**
- * 256-цветная 8-битная студийная палитра для 2.5D иконки, мягкого радиального свечения и частиц:
- *   - 0:        прозрачный фон за пределами круглого ореола свечения
- *   - 1..64:    64 гамма-шага мягкого радиального свечения (от фона письма/карточки к тёплому янтарно-золотому ореолу)
- *   - 65..128:  64 шага иллюстративного корпуса (глубокий рубин/тень -> насыщенный акцент -> тёплый коралловый блик)
- *   - 129..192: 64 шага иллюстративного 24K золота (бронзовая складка -> тёплое золото -> сливочно-белое ядро искры)
- *   - 193..224: 32 переходных тона (антиалиасинг краёв иконки с ореолом и стыков золота с корпусом)
- *   - 225..244: 20 шагов тёплой платины / шампани (грани кристалла и светлые блики)
- *   - 245..255: 11 акцентов самоцветов короны (изумруд и сапфир)
+ * 256-цветная 8-битная студийная палитра для прозрачной 2.5D-иконки и микро-частиц
+ * (БЕЗ запечённого тёмного круга фона пресета — чисто адаптируется при белой инверсии Dark Mode):
+ *   - 0:        100% прозрачный фон (мягкий радиальный ореол рендерится настоящим alpha radial-gradient под GIF)
+ *   - 1..80:    80 шагов иллюстративного 2.5D-корпуса (глубокая тень -> акцент -> коралловый блик)
+ *   - 81..160:  80 шагов иллюстративного 24K золота (бронзовая складка -> тёплое золото -> яркий блик)
+ *   - 161..208: 48 тёплых контурных полутонов (4×4 SSAA сглаживание краёв в золотистый rim-glow без тёмной каймы)
+ *   - 209..232: 24 шага ярких золотисто-сливочных микро-искр и пылинок вокруг иконки
+ *   - 233..255: акценты самоцветов для короны (сапфир и изумруд)
  */
-function buildIcon256Palette(hostMatteRgb, colors) {
+function buildIcon256Palette(colors) {
   const palette = new Array(256);
   palette[0] = [0, 0, 0];
 
-  const matte = hostMatteRgb || [26, 26, 34];
   const pureWhite = [255, 255, 255];
 
-  // 1..64: Безшумный радиальный ореол свечения вокруг иконки (без дизеринга и ступенек)
-  const auraOuterTint = lerpColor(colors.highlightRgb, colors.accentRgb, 0.34);
-  const auraInnerTint = lerpColor(colors.highlightRgb, [255, 240, 204], 0.44);
-  const maxAuraAlpha = 0.33;
-  for (let i = 0; i < 64; i++) {
-    const t = (i + 1) / 64;
-    const gammaT = Math.pow(t, 1.15);
-    const tint = lerpColor(auraOuterTint, auraInnerTint, t * 0.68);
-    palette[1 + i] = lerpColor(matte, tint, gammaT * maxAuraAlpha);
-  }
-
-  // 65..128: Иллюстративный корпус (тёплый 2.5D градиент как на референсе)
-  const deepBody = lerpColor(colors.borderDarkRgb, [24, 10, 18], 0.38);
+  // 1..80: Иллюстративный корпус (тёплый 2.5D градиент как на референсе)
+  const deepBody = lerpColor(colors.borderDarkRgb, [24, 10, 18], 0.36);
   const warmAccent = lerpColor(colors.accentRgb, [255, 96, 68], 0.24);
   const coralHighlight = lerpColor(warmAccent, colors.shimmerRgb, 0.56);
-  for (let i = 0; i < 64; i++) {
-    const t = i / 63;
+  for (let i = 0; i < 80; i++) {
+    const t = i / 79;
     let rgb;
     if (t <= 0.30) {
       rgb = lerpColor(deepBody, colors.borderDarkRgb, t / 0.30);
@@ -545,15 +534,15 @@ function buildIcon256Palette(hostMatteRgb, colors) {
     } else {
       rgb = lerpColor(coralHighlight, [255, 244, 236], (t - 0.90) / 0.10);
     }
-    palette[65 + i] = rgb;
+    palette[1 + i] = rgb;
   }
 
-  // 129..192: Иллюстративное 24K золото лент, банта, монет и частиц
-  const goldDeep = lerpColor(colors.highlightRgb, [64, 32, 6], 0.72);
+  // 81..160: Иллюстративное 24K золото лент, банта и монет
+  const goldDeep = lerpColor(colors.highlightRgb, [64, 32, 6], 0.70);
   const goldMid = lerpColor(colors.highlightRgb, [246, 174, 36], 0.46);
   const goldBright = lerpColor(goldMid, [255, 236, 168], 0.62);
-  for (let i = 0; i < 64; i++) {
-    const t = i / 63;
+  for (let i = 0; i < 80; i++) {
+    const t = i / 79;
     let rgb;
     if (t <= 0.30) {
       rgb = lerpColor(goldDeep, goldMid, t / 0.30);
@@ -562,49 +551,50 @@ function buildIcon256Palette(hostMatteRgb, colors) {
     } else {
       rgb = lerpColor(goldBright, pureWhite, (t - 0.74) / 0.26);
     }
-    palette[129 + i] = rgb;
+    palette[81 + i] = rgb;
   }
 
-  // 193..224: Полутона антиалиасинга 4×4 SSAA (корпус<->ореол, золото<->ореол, корпус<->золото)
-  const auraMidRgb = palette[28];
-  for (let i = 0; i < 11; i++) {
-    const mix = (i + 1) / 12;
-    palette[193 + i] = lerpColor(auraMidRgb, warmAccent, mix);
+  // 161..208: Тёпло-золотые полутона сглаживания контура и стыков корпус<->золото (без тёмных пикселей фона!)
+  const rimGlowGold = lerpColor(colors.highlightRgb, [255, 226, 148], 0.44);
+  for (let i = 0; i < 18; i++) {
+    const mix = (i + 1) / 19;
+    const bodyRef = lerpColor(colors.borderDarkRgb, coralHighlight, (i % 6) / 5);
+    palette[161 + i] = lerpColor(bodyRef, rimGlowGold, 0.22 + mix * 0.54);
   }
-  for (let i = 0; i < 11; i++) {
-    const mix = (i + 1) / 12;
-    palette[204 + i] = lerpColor(auraMidRgb, goldMid, mix);
+  for (let i = 0; i < 14; i++) {
+    const mix = (i + 1) / 15;
+    palette[179 + i] = lerpColor(goldMid, [255, 244, 204], mix * 0.76);
   }
-  for (let i = 0; i < 10; i++) {
-    const row = Math.floor(i / 2) / 4;
+  for (let i = 0; i < 16; i++) {
+    const row = Math.floor(i / 2) / 7;
     const mix = (i % 2 === 0) ? 0.35 : 0.68;
-    palette[215 + i] = lerpColor(
+    palette[193 + i] = lerpColor(
       lerpColor(colors.borderDarkRgb, coralHighlight, row),
       lerpColor(goldDeep, goldBright, row),
       mix
     );
   }
 
-  // 225..244: Тёплая платина и шампань для кристалла
-  const champDeep = lerpColor([88, 74, 98], colors.borderDarkRgb, 0.25);
-  const champLight = lerpColor([244, 234, 224], colors.shimmerRgb, 0.40);
-  for (let i = 0; i < 20; i++) {
-    const t = i / 19;
-    palette[225 + i] = t < 0.48
-      ? lerpColor(champDeep, champLight, t / 0.48)
-      : lerpColor(champLight, pureWhite, (t - 0.48) / 0.52);
+  // 209..232: Чистые яркие золотисто-кремовые микро-искры и пылинки вокруг иконки
+  const sparkStart = lerpColor(colors.highlightRgb, [244, 168, 52], 0.42);
+  const sparkMid = lerpColor(colors.highlightRgb, [255, 232, 162], 0.58);
+  for (let i = 0; i < 24; i++) {
+    const t = i / 23;
+    palette[209 + i] = t < 0.55
+      ? lerpColor(sparkStart, sparkMid, t / 0.55)
+      : lerpColor(sparkMid, [255, 252, 238], (t - 0.55) / 0.45);
   }
 
-  // 245..255: Изумрудные и сапфировые инкрустации короны
-  for (let i = 0; i < 6; i++) {
-    const t = i / 5;
-    palette[245 + i] = t < 0.5
+  // 233..255: Изумрудные и сапфировые инкрустации короны
+  for (let i = 0; i < 12; i++) {
+    const t = i / 11;
+    palette[233 + i] = t < 0.5
       ? lerpColor([14, 78, 128], [44, 188, 242], t / 0.5)
       : lerpColor([44, 188, 242], [234, 252, 255], (t - 0.5) / 0.5);
   }
-  for (let i = 0; i < 5; i++) {
-    const t = i / 4;
-    palette[251 + i] = t < 0.5
+  for (let i = 0; i < 11; i++) {
+    const t = i / 10;
+    palette[245 + i] = t < 0.5
       ? lerpColor([12, 72, 46], [32, 192, 118], t / 0.5)
       : lerpColor([32, 192, 118], [232, 255, 242], (t - 0.5) / 0.5);
   }
@@ -639,12 +629,11 @@ function createExactRgb24Mapper(palette) {
 }
 
 function sampleIconRamp(palette, kind, t) {
-  let start = 65;
-  let count = 64;
-  if (kind === 'gold') { start = 129; count = 64; }
-  else if (kind === 'plat') { start = 225; count = 20; }
-  else if (kind === 'cyan') { start = 245; count = 6; }
-  else if (kind === 'emerald') { start = 251; count = 5; }
+  let start = 1;
+  let count = 80;
+  if (kind === 'gold') { start = 81; count = 80; }
+  else if (kind === 'cyan') { start = 233; count = 12; }
+  else if (kind === 'emerald') { start = 245; count = 11; }
 
   const pos = clamp01(t) * (count - 1);
   const i0 = Math.floor(pos);
@@ -662,26 +651,25 @@ function sdRoundedBox2D(px, py, hw, hh, r) {
 }
 
 /**
- * 1. Иллюстративный 2.5D Подарок (строго по стилю референса: фиксированный ракурс без 3D-вращения,
- *    тёплый кораллово-рубиновый корпус, сатиновые золотые ленты и пышный 2.5D бант сверху).
+ * 1. Иллюстративный 2.5D Подарок (по пропорциям и стилю референса: компактный корпус,
+ *    тёплый дышащий отсвет ореола на гранях, золотые ленты и пышный 2.5D бант сверху).
  */
-function eval25DGiftIconRgb(x, y, sheenPos, lift01, palette) {
+function eval25DGiftIconRgb(x, y, sheenPos, breath01, palette) {
   const diag = (x * 0.72 + y * 0.46 - sheenPos) / 20.0;
-  const sheen = Math.exp(-(diag * diag)) * 0.18;
+  const sheen = Math.exp(-(diag * diag)) * 0.19;
+  const auraRimBoost = breath01 * 0.11;
 
   // A. Пышный иллюстративный золотой бант над центром крышки (0, -20.0)
   if (y >= -39.5 && y <= -8.0 && Math.abs(x) <= 28.0) {
-    // Центральный узелок банта
     const dKnot = sdRoundedBox2D(x, y + 19.6, 5.4, 4.7, 2.5);
     if (dKnot <= 0) {
       const kx = x / 5.4;
       const ky = (y + 19.6) / 4.7;
       const dome = clamp01(0.58 - kx * 0.24 - ky * 0.36);
       const spec = Math.exp(-((kx + 0.28) * (kx + 0.28) + (ky + 0.34) * (ky + 0.34)) * 5.0) * 0.28;
-      return sampleIconRamp(palette, 'gold', 0.34 + dome * 0.44 + spec + sheen * 0.5);
+      return sampleIconRamp(palette, 'gold', 0.35 + dome * 0.44 + spec + sheen * 0.5 + auraRimBoost * 0.6);
     }
 
-    // Две симметричные объёмные петли банта с тёмно-золотой внутренней складкой
     for (let side = -1; side <= 1; side += 2) {
       const lx = x - side * 12.2;
       const ly = y + 25.0;
@@ -698,11 +686,10 @@ function eval25DGiftIconRgb(x, y, sheenPos, lift01, palette) {
         }
         const archLight = clamp01(0.54 - ry * 0.40 - side * rx * 0.14);
         const rimSpec = rLoop > 0.72 && ry < -0.15 ? 0.16 : 0;
-        return sampleIconRamp(palette, 'gold', 0.26 + archLight * 0.48 + rimSpec + sheen * 0.8);
+        return sampleIconRamp(palette, 'gold', 0.26 + archLight * 0.48 + rimSpec + sheen * 0.8 + auraRimBoost * 0.7);
       }
     }
 
-    // Короткие фигурные кончики ленты банта, лежащие на крышке спереди
     for (let side = -1; side <= 1; side += 2) {
       const tx = (x - side * 6.8) * side;
       const ty = y + 14.0;
@@ -732,20 +719,19 @@ function eval25DGiftIconRgb(x, y, sheenPos, lift01, palette) {
     const bowAO = Math.exp(-((x * x) / 145.0 + ((y + 18.8) * (y + 18.8)) / 62.0)) * 0.24;
     const onCrossRibbon = Math.abs(isoU) <= 0.24 || Math.abs(isoV) <= 0.24;
     const topTilt = clamp01(0.56 - x / (lw * 2.8) - (y - lidCenterY) / (lh * 3.0));
-    const frontEdgeRim = (dLidTop > -0.07 && y > lidCenterY) ? 0.10 : 0;
+    const outerRim = dLidTop > -0.10 ? (0.08 + auraRimBoost * 0.6) : 0;
 
     if (onCrossRibbon) {
-      return sampleIconRamp(palette, 'gold', clamp01(0.46 + topTilt * 0.34 - bowAO + sheen * 0.9));
+      return sampleIconRamp(palette, 'gold', clamp01(0.46 + topTilt * 0.34 - bowAO + sheen * 0.9 + auraRimBoost * 0.5));
     }
-    return sampleIconRamp(palette, 'body', clamp01(0.52 + topTilt * 0.28 + frontEdgeRim - bowAO + sheen * 0.35));
+    return sampleIconRamp(palette, 'body', clamp01(0.52 + topTilt * 0.28 + outerRim - bowAO + sheen * 0.35 + auraRimBoost * 0.4));
   }
 
-  // Сглаженная координата |x| для мягкого скругления центрального вертикального ребра
   const absX = Math.abs(x);
   const smoothAbsX = Math.max(0, Math.sqrt(x * x + 2.2) - 0.9);
   const lidSkirtH = 8.8;
 
-  // C. Боковой бортик крышки (нависающий над коробкой)
+  // C. Боковой бортик крышки
   if (absX <= lw) {
     const yFrontEdge = lidCenterY + (1 - smoothAbsX / lw) * lh;
     const outerRound = absX > lw - 1.8 ? (absX - (lw - 1.8)) * 0.85 : 0;
@@ -757,17 +743,18 @@ function eval25DGiftIconRgb(x, y, sheenPos, lift01, palette) {
       const onRibbon = Math.abs(absX - 16.5) <= 4.1;
       const ridgeBevel = absX < 1.5 ? (1 - absX / 1.5) * 0.12 : 0;
       const topLip = (y - ySkirtTop) < 1.3 ? 0.09 : 0;
+      const sideEdgeGlow = absX > lw - 4.0 ? ((absX - (lw - 4.0)) / 4.0) * auraRimBoost : 0;
 
       if (onRibbon) {
         const baseGold = isLeft ? 0.58 : 0.38;
-        return sampleIconRamp(palette, 'gold', clamp01(baseGold + topLip + sheen));
+        return sampleIconRamp(palette, 'gold', clamp01(baseGold + topLip + sheen + auraRimBoost * 0.5));
       }
       const baseBody = isLeft ? 0.56 : 0.33;
-      return sampleIconRamp(palette, 'body', clamp01(baseBody + ridgeBevel + topLip + sheen * 0.35));
+      return sampleIconRamp(palette, 'body', clamp01(baseBody + ridgeBevel + topLip + sideEdgeGlow + sheen * 0.35));
     }
   }
 
-  // D. Основной корпус коробки под крышкой (с мягкой падающей тенью от козырька крышки)
+  // D. Основной корпус коробки под крышкой
   const bw = 30.2;
   if (absX <= bw) {
     const yUnderLid = lidCenterY + (1 - smoothAbsX / lw) * lh + lidSkirtH - 0.3;
@@ -781,7 +768,8 @@ function eval25DGiftIconRgb(x, y, sheenPos, lift01, palette) {
       const vGrad = clamp01(underDist / 28.0);
       const ridgeBevel = absX < 1.6 ? (1 - absX / 1.6) * 0.13 : 0;
       const onRibbon = Math.abs(absX - 15.1) <= 3.9;
-      const warmBounce = vGrad > 0.75 ? (vGrad - 0.75) * 0.16 * lift01 : 0;
+      const warmBounce = (vGrad > 0.68 ? (vGrad - 0.68) * 0.32 : 0) * (0.45 + 0.55 * breath01);
+      const sideRim = absX > bw - 4.2 ? ((absX - (bw - 4.2)) / 4.2) * auraRimBoost : 0;
 
       if (onRibbon) {
         const gBase = isLeft ? (0.56 - vGrad * 0.12) : (0.37 - vGrad * 0.10);
@@ -789,7 +777,7 @@ function eval25DGiftIconRgb(x, y, sheenPos, lift01, palette) {
       }
 
       const bBase = isLeft ? (0.58 - vGrad * 0.15) : (0.32 - vGrad * 0.11);
-      return sampleIconRamp(palette, 'body', clamp01(bBase + ridgeBevel - underLidShadow + warmBounce + sheen * 0.3));
+      return sampleIconRamp(palette, 'body', clamp01(bBase + ridgeBevel - underLidShadow + warmBounce + sideRim + sheen * 0.3));
     }
   }
 
@@ -799,49 +787,46 @@ function eval25DGiftIconRgb(x, y, sheenPos, lift01, palette) {
 /**
  * 2. Иллюстративный 2.5D Сундук (в едином плоском векторном стиле без вращения).
  */
-function eval25DChestIconRgb(x, y, sheenPos, lift01, palette) {
+function eval25DChestIconRgb(x, y, sheenPos, breath01, palette) {
   const diag = (x * 0.72 + y * 0.44 - sheenPos) / 22.0;
   const sheen = Math.exp(-(diag * diag)) * 0.20;
   const absX = Math.abs(x);
+  const rimBoost = breath01 * 0.10;
 
-  // Золотой щиток замка спереди по центру
   const dLock = sdRoundedBox2D(x, y - 2.5, 7.2, 8.6, 2.8);
   if (dLock <= 0) {
     const khCircle = x * x + (y - 1.2) * (y - 1.2) <= 3.2;
     const khSlot = absX <= 1.3 && y >= 1.2 && y <= 5.8;
     if (khCircle || khSlot) return sampleIconRamp(palette, 'body', 0.08);
     const lockDome = clamp01(0.62 - x / 18.0 - (y - 2.5) / 22.0);
-    return sampleIconRamp(palette, 'gold', clamp01(0.34 + lockDome * 0.48 + sheen));
+    return sampleIconRamp(palette, 'gold', clamp01(0.34 + lockDome * 0.48 + sheen + rimBoost * 0.6));
   }
 
-  // Куполообразная крышка сундука
   const dLid = sdRoundedBox2D(x, y + 12.5, 33.5, 15.5, 11.5);
   if (dLid <= 0 && y <= 1.2) {
     const arch = clamp01((1.2 - y) / 26.0);
     const hTilt = clamp01(0.55 - x / 72.0);
     const isGoldBand = absX >= 27.5 || Math.abs(absX - 13.5) <= 3.2 || y >= -1.8 || dLid > -2.6;
     if (isGoldBand) {
-      return sampleIconRamp(palette, 'gold', clamp01(0.32 + arch * 0.30 + hTilt * 0.22 + sheen));
+      return sampleIconRamp(palette, 'gold', clamp01(0.32 + arch * 0.30 + hTilt * 0.22 + sheen + rimBoost * 0.6));
     }
-    return sampleIconRamp(palette, 'body', clamp01(0.30 + Math.sin(arch * Math.PI) * 0.34 + hTilt * 0.18));
+    return sampleIconRamp(palette, 'body', clamp01(0.30 + Math.sin(arch * Math.PI) * 0.34 + hTilt * 0.18 + rimBoost * 0.4));
   }
 
-  // Тёплая светящаяся щель сокровищ под крышкой
   if (absX <= 31.5 && y > 0.8 && y < 3.4) {
-    return sampleIconRamp(palette, 'gold', 0.72 + 0.24 * lift01);
+    return sampleIconRamp(palette, 'gold', 0.72 + 0.26 * breath01);
   }
 
-  // Нижний корпус сундука
   const dBase = sdRoundedBox2D(x, y - 15.8, 32.5, 13.5, 4.5);
   if (dBase <= 0 && y >= 2.8) {
     const vProg = clamp01((y - 2.8) / 25.0);
     const hTilt = clamp01(0.56 - x / 70.0);
     const isGoldFrame = absX >= 26.8 || Math.abs(absX - 13.5) <= 3.1 || y >= 24.8 || y <= 5.4;
     if (isGoldFrame) {
-      return sampleIconRamp(palette, 'gold', clamp01(0.30 + (1 - vProg) * 0.24 + hTilt * 0.24 + sheen));
+      return sampleIconRamp(palette, 'gold', clamp01(0.30 + (1 - vProg) * 0.24 + hTilt * 0.24 + sheen + rimBoost * 0.6));
     }
     const plankGroove = Math.abs(y - 15.2) < 0.8 ? 0.12 : 0;
-    return sampleIconRamp(palette, 'body', clamp01(0.30 + (1 - vProg) * 0.24 + hTilt * 0.20 - plankGroove));
+    return sampleIconRamp(palette, 'body', clamp01(0.30 + (1 - vProg) * 0.24 + hTilt * 0.20 - plankGroove + rimBoost * 0.4));
   }
 
   return null;
@@ -850,12 +835,12 @@ function eval25DChestIconRgb(x, y, sheenPos, lift01, palette) {
 /**
  * 3. Иллюстративная 2.5D Корона (фронтальный UI-значок с мягким объёмом и самоцветами).
  */
-function eval25DCrownIconRgb(x, y, sheenPos, lift01, palette) {
+function eval25DCrownIconRgb(x, y, sheenPos, breath01, palette) {
   const diag = (x * 0.76 + y * 0.36 - sheenPos) / 22.0;
   const sheen = Math.exp(-(diag * diag)) * 0.22;
   const absX = Math.abs(x);
+  const rimBoost = breath01 * 0.10;
 
-  // Золотые жемчужины на вершинах 3 главных зубцов
   const tips = [
     { cx: 0, cy: -26.5, r: 4.8 },
     { cx: -27.5, cy: -17.5, r: 4.2 },
@@ -868,34 +853,31 @@ function eval25DCrownIconRgb(x, y, sheenPos, lift01, palette) {
     const rSq = dx * dx + dy * dy;
     if (rSq <= 1.0) {
       const dome = clamp01(0.62 - dx * 0.28 - dy * 0.36);
-      return sampleIconRamp(palette, 'gold', 0.38 + dome * 0.50 + sheen * 0.5);
+      return sampleIconRamp(palette, 'gold', 0.38 + dome * 0.50 + sheen * 0.5 + rimBoost * 0.6);
     }
   }
 
-  // Золотой нижний обруч короны с тремя самоцветами
   const dBand = sdRoundedBox2D(x, y - 19.5, 29.5, 7.2, 3.6);
   if (dBand <= 0) {
-    // Центральный рубин и боковые сапфир/изумруд
     if (sdRoundedBox2D(x, y - 19.5, 4.4, 4.4, 2.0) <= 0) {
-      return sampleIconRamp(palette, 'body', 0.45 + 0.35 * lift01);
+      return sampleIconRamp(palette, 'body', 0.45 + 0.36 * breath01);
     }
     if (sdRoundedBox2D(x + 16.5, y - 19.5, 3.5, 3.5, 1.7) <= 0) {
-      return sampleIconRamp(palette, 'emerald', 0.42 + 0.35 * lift01);
+      return sampleIconRamp(palette, 'emerald', 0.42 + 0.36 * breath01);
     }
     if (sdRoundedBox2D(x - 16.5, y - 19.5, 3.5, 3.5, 1.7) <= 0) {
-      return sampleIconRamp(palette, 'cyan', 0.42 + 0.35 * lift01);
+      return sampleIconRamp(palette, 'cyan', 0.42 + 0.36 * breath01);
     }
     const cyl = clamp01(0.58 - x / 68.0);
     const rim = Math.abs(y - 19.5) > 4.8 ? 0.12 : 0;
-    return sampleIconRamp(palette, 'gold', clamp01(0.30 + cyl * 0.38 + rim + sheen));
+    return sampleIconRamp(palette, 'gold', clamp01(0.30 + cyl * 0.38 + rim + sheen + rimBoost * 0.5));
   }
 
-  // Передняя золотая корона (3 зубца с плавными вырезами)
   if (y <= 14.5 && y >= -23.5) {
     const prog = clamp01((14.5 - y) / 38.0);
     const maxW = 28.0 + prog * 5.2;
     if (absX <= maxW) {
-      const u = x / maxW; // -1..1
+      const u = x / maxW;
       const centerPeak = -23.0 + Math.abs(u) * 52.0;
       const sidePeak = -14.5 + Math.abs(Math.abs(u) - 0.86) * 54.0;
       const crownTopY = Math.min(centerPeak, sidePeak, 6.5);
@@ -904,14 +886,13 @@ function eval25DCrownIconRgb(x, y, sheenPos, lift01, palette) {
         const cyl = clamp01(0.56 - x / 72.0);
         const ridge = absX < 1.6 ? 0.14 : 0;
         const bevel = (y - crownTopY) < 2.2 ? 0.14 : 0;
-        return sampleIconRamp(palette, 'gold', clamp01(0.28 + cyl * 0.40 + ridge + bevel + sheen));
+        return sampleIconRamp(palette, 'gold', clamp01(0.28 + cyl * 0.40 + ridge + bevel + sheen + rimBoost * 0.6));
       }
 
-      // Бархатная шапочка короны в глубине между зубцами
       const velvetDomeY = -12.5 + (x * x) / 62.0;
       if (y >= velvetDomeY && absX <= 25.0) {
         const vLit = clamp01(0.55 - x / 60.0 - (y + 6.0) / 36.0);
-        return sampleIconRamp(palette, 'body', clamp01(0.24 + vLit * 0.44));
+        return sampleIconRamp(palette, 'body', clamp01(0.24 + vLit * 0.44 + rimBoost * 0.4));
       }
     }
   }
@@ -920,62 +901,9 @@ function eval25DCrownIconRgb(x, y, sheenPos, lift01, palette) {
 }
 
 /**
- * 4. Иллюстративный 2.5D Кристалл (чистая геометрическая огранка без вращения).
+ * 4. Иллюстративные 2.5D Монеты (пара золотых VIP-монет со звездой без 3D-вращения).
  */
-function eval25DDiamondIconRgb(x, y, sheenPos, lift01, palette) {
-  const yTop = -24.5;
-  const yGirdle = -5.5;
-  const yTip = 30.5;
-  if (y < yTop || y > yTip) return null;
-
-  const diag = (x * 0.68 + y * 0.48 - sheenPos) / 18.0;
-  const sheen = Math.exp(-(diag * diag)) * 0.28;
-  const absX = Math.abs(x);
-
-  if (y <= yGirdle) {
-    const t = (y - yTop) / (yGirdle - yTop); // 0..1
-    const halfW = 17.5 + t * 17.5; // 17.5 -> 35.0
-    if (absX > halfW) return null;
-
-    const tableHalfW = 17.5 * (1 - t * 0.22);
-    if (absX <= tableHalfW) {
-      // Центральная площадка (table): тёплый рубиново-золотой перелив
-      const tblGrad = clamp01(0.54 - x / 48.0 - (y - yTop) / 32.0);
-      const cBody = sampleIconRamp(palette, 'body', 0.48 + tblGrad * 0.34 + sheen);
-      const cPlat = sampleIconRamp(palette, 'plat', 0.50 + tblGrad * 0.42 + sheen);
-      return lerpColor(cBody, cPlat, 0.32 + 0.14 * lift01);
-    }
-    // Боковые коронные грани
-    if (x < 0) {
-      return sampleIconRamp(palette, 'plat', clamp01(0.58 + (1 - t) * 0.24 + sheen));
-    }
-    return sampleIconRamp(palette, 'gold', clamp01(0.46 + (1 - t) * 0.26 + sheen));
-  }
-
-  // Нижний павильон из 4 чётких клиновидных граней
-  const t = (y - yGirdle) / (yTip - yGirdle); // 0..1
-  const halfW = 35.0 * (1 - t);
-  if (absX > halfW) return null;
-
-  const innerSplit = halfW * 0.44;
-  const girdleGlow = t < 0.07 ? 0.14 : 0;
-
-  if (absX <= innerSplit) {
-    if (x < 0) {
-      return sampleIconRamp(palette, 'body', clamp01(0.54 - t * 0.16 + girdleGlow + sheen));
-    }
-    return sampleIconRamp(palette, 'body', clamp01(0.32 - t * 0.10 + girdleGlow + sheen * 0.7));
-  }
-  if (x < 0) {
-    return sampleIconRamp(palette, 'gold', clamp01(0.58 - t * 0.20 + girdleGlow + sheen));
-  }
-  return sampleIconRamp(palette, 'body', clamp01(0.22 + (1 - t) * 0.18 + sheen * 0.5));
-}
-
-/**
- * 5. Иллюстративные 2.5D Монеты (пара золотых VIP-монет со звездой без 3D-вращения).
- */
-function evalSingle25DCoin(px, py, cx, cy, R, rimW, sheen, occluder, palette) {
+function evalSingle25DCoin(px, py, cx, cy, R, rimW, sheen, occluder, rimBoost, palette) {
   const dx = px - cx;
   const dy = (py - cy) / 0.92;
   const r = Math.sqrt(dx * dx + dy * dy);
@@ -988,11 +916,10 @@ function evalSingle25DCoin(px, py, cx, cy, R, rimW, sheen, occluder, palette) {
     if (od < 1.0) shadow = (1 - od) * 0.36;
   }
 
-  // Боковой золотой гурт снизу-справа для аккуратной 2.5D толщины
   const dRim = Math.sqrt((px - (cx + 2.2)) * (px - (cx + 2.2)) + ((py - (cy + 3.2)) / 0.92) * ((py - (cy + 3.2)) / 0.92));
   if (r > R && dRim <= R) {
     const reed = 0.5 + 0.5 * Math.cos((px - cx) * 1.2);
-    return sampleIconRamp(palette, 'gold', clamp01(0.18 + reed * 0.14 - shadow));
+    return sampleIconRamp(palette, 'gold', clamp01(0.18 + reed * 0.14 - shadow + rimBoost * 0.5));
   }
 
   if (r > R) return null;
@@ -1001,55 +928,56 @@ function evalSingle25DCoin(px, py, cx, cy, R, rimW, sheen, occluder, palette) {
   const ny = dy / R;
   const tilt = clamp01(0.56 - nx * 0.28 - ny * 0.34);
 
-  // Внешний выпуклый кант монеты
   if (r >= R - rimW) {
     const groove = r < R - rimW + 1.3 ? 0.16 : 0;
-    return sampleIconRamp(palette, 'gold', clamp01(0.36 + tilt * 0.42 - groove + sheen - shadow));
+    return sampleIconRamp(palette, 'gold', clamp01(0.36 + tilt * 0.42 - groove + sheen + rimBoost * 0.6 - shadow));
   }
 
-  // Центральная 4-лучевая VIP-звезда на реверсе
   const stR = (R - rimW) * 0.64;
   const st = 1 - (Math.pow(Math.abs(dx) / stR, 0.58) + Math.pow(Math.abs(dy) / stR, 0.58));
   if (st > 0.08) {
-    return sampleIconRamp(palette, 'gold', clamp01(0.52 + tilt * 0.32 + (st / 0.55) * 0.18 + sheen - shadow));
+    return sampleIconRamp(palette, 'gold', clamp01(0.52 + tilt * 0.32 + (st / 0.55) * 0.18 + sheen + rimBoost * 0.5 - shadow));
   }
 
   return sampleIconRamp(palette, 'gold', clamp01(0.28 + tilt * 0.34 + sheen * 0.7 - shadow));
 }
 
-function eval25DCoinsIconRgb(x, y, sheenPos, lift01, palette) {
+function eval25DCoinsIconRgb(x, y, sheenPos, breath01, palette) {
   const diag = (x * 0.72 + y * 0.46 - sheenPos) / 22.0;
   const sheen = Math.exp(-(diag * diag)) * 0.22;
+  const rimBoost = breath01 * 0.10;
 
   const front = { cx: -6.5, cy: 6.5, R: 25.5, rim: 4.8 };
-  const frontRgb = evalSingle25DCoin(x, y, front.cx, front.cy, front.R, front.rim, sheen, null, palette);
+  const frontRgb = evalSingle25DCoin(x, y, front.cx, front.cy, front.R, front.rim, sheen, null, rimBoost, palette);
   if (frontRgb) return frontRgb;
 
-  const backShift = -0.8 * lift01;
-  return evalSingle25DCoin(x, y, 13.5, -11.0 + backShift, 21.0, 4.2, sheen * 0.8, front, palette);
+  const backShift = -0.9 * breath01;
+  return evalSingle25DCoin(x, y, 13.5, -11.0 + backShift, 21.0, 4.2, sheen * 0.8, front, rimBoost, palette);
 }
 
-// Частицы вокруг иконки в точном стиле референса и шкалы (4-лучевые искорки слева + мягкое боке вокруг)
+// Деликатные микро-искры и ювелирные пылинки возле иконки строго по референсу (без крупных пятен и без тёмной обводки)
 const ICON_AMBIENT_PARTICLES = [
-  { x: 22.0, y: 16.5, r: 5.4, phase: 0.06, star: true,  str: 0.96 },
-  { x: 11.5, y: 56.0, r: 4.2, phase: 0.52, star: true,  str: 0.88 },
-  { x: 89.5, y: 21.5, r: 2.3, phase: 0.34, star: false, str: 0.76 },
-  { x: 97.0, y: 60.5, r: 3.8, phase: 0.78, star: false, str: 0.44 },
-  { x: 21.5, y: 88.5, r: 2.0, phase: 0.66, star: false, str: 0.62 },
-  { x: 88.0, y: 85.5, r: 3.4, phase: 0.22, star: true,  str: 0.72 }
+  { x: 28.0, y: 21.5, r: 3.4, phase: 0.06, star: true,  str: 0.96 },
+  { x: 19.5, y: 54.5, r: 2.4, phase: 0.52, star: true,  str: 0.86 },
+  { x: 82.5, y: 23.5, r: 1.5, phase: 0.32, star: false, str: 0.80 },
+  { x: 89.5, y: 49.5, r: 1.4, phase: 0.76, star: false, str: 0.74 },
+  { x: 81.5, y: 81.0, r: 1.9, phase: 0.22, star: true,  str: 0.76 },
+  { x: 27.0, y: 82.0, r: 1.4, phase: 0.68, star: false, str: 0.72 },
+  { x: 46.5, y: 16.0, r: 1.3, phase: 0.42, star: false, str: 0.68 }
 ];
 
-function generateLootboxIcon112x112Gif(hostMatteRgb, colors, anim) {
+function generateLootboxIcon112x112Gif(colors, anim) {
   const W = 112;
   const H = 112;
+  const ICON_SCALE = 0.84; // Компактная посадка по референсу с запасом пространства под дышащий glow вокруг иконки
+  const invIconScale = 1 / ICON_SCALE;
   const tau = Math.PI * 2;
   const frameCount = anim.iconFrames || 72;
   const delayCs = anim.iconDelayCs || LOOTBOX_FRAME_DELAY_CS;
   const iconKind = anim.iconKind || 'lootbox';
   const floatAmp = typeof anim.floatPx === 'number' ? anim.floatPx : 2.0;
-  const glowSwing = typeof anim.glowSwing === 'number' ? anim.glowSwing : 0.24;
 
-  const palette = buildIcon256Palette(hostMatteRgb, colors);
+  const palette = buildIcon256Palette(colors);
   const mapExactRgb = createExactRgb24Mapper(palette);
 
   const encoder = new PureGifEncoder(W, H, palette, {
@@ -1059,89 +987,65 @@ function generateLootboxIcon112x112Gif(hostMatteRgb, colors, anim) {
   });
 
   const pixels = new Uint8Array(W * H);
-  const auraBuf = new Float32Array(W * H);
   const sparkBuf = new Float32Array(W * H);
-  const subGrid = [-0.375, -0.125, 0.125, 0.375]; // 4×4 SSAA (16 субпикселей на пиксель!)
+  const subGrid = [-0.375, -0.125, 0.125, 0.375]; // 4×4 SSAA (16 субпикселей на пиксель)
 
   const evalShapeFn = iconKind === 'chest'
     ? eval25DChestIconRgb
     : (iconKind === 'crown'
       ? eval25DCrownIconRgb
-      : (iconKind === 'diamond'
-        ? eval25DDiamondIconRgb
-        : (iconKind === 'coins' ? eval25DCoinsIconRgb : eval25DGiftIconRgb)));
+      : (iconKind === 'coins' ? eval25DCoinsIconRgb : eval25DGiftIconRgb));
+
+  const baseRimGold = lerpColor(colors.highlightRgb, [255, 224, 146], 0.42);
+  const peakRimGold = lerpColor(colors.highlightRgb, [255, 244, 196], 0.66);
 
   for (let f = 0; f < frameCount; f++) {
-    const phase = f / frameCount;
-    const theta = phase * tau;
+    const theta = (f / frameCount) * tau;
 
-    // Синергия минимального парения и дыхания свечения: на вершине подъёма ореол наиболее тёплый и полный
-    const sinT = Math.sin(theta);
-    const lift01 = 0.5 + 0.5 * sinT;
-    const floatY = -floatAmp * sinT;
-    const glowBreath = (1 - glowSwing * 0.5) + glowSwing * lift01;
-    const sheenPos = -46 + Math.sin(theta * 0.5) * 46;
+    // Фаза 0 -> 1 -> 0 синхронизирована с CSS @keyframes ghLbGlow (0%,100% -> 50%)
+    const breath01 = 0.5 - 0.5 * Math.cos(theta);
+    const floatY = (0.5 - breath01) * (floatAmp * 2.0);
+    const sheenPos = -44 + Math.sin(theta) * 44;
+    const rimGoldRgb = lerpColor(baseRimGold, peakRimGold, breath01);
 
     const cx = 56.0;
     const iconCy = 57.5 + floatY;
-    const auraCy = 56.5 + floatY * 0.45;
-    const auraR = 52.5;
-    const invAuraR = 1 / auraR;
 
     pixels.fill(0);
-    auraBuf.fill(0);
     sparkBuf.fill(0);
 
-    // 1. Аналитическое радиальное свечение позади иконки (строго внутри круга r < 52.5, без квадратных краёв)
-    for (let y = 0; y < H; y++) {
-      const dy = (y - auraCy) * invAuraR;
-      const dySq = dy * dy;
-      const row = y * W;
-      for (let x = 0; x < W; x++) {
-        const dx = (x - cx) * invAuraR;
-        const rSq = dx * dx + dySq;
-        if (rSq >= 1.0) continue;
-        const r = Math.sqrt(rSq);
-        const falloff = Math.pow(1 - r, 2.25);
-        auraBuf[row + x] = falloff * glowBreath;
-      }
-    }
-
-    // 2. Частицы вокруг иконки в стиле референса и шкалы
+    // 1. Деликатные микро-искры и золотистые пылинки вокруг иконки (строго без тёмного фонового ореола)
     for (let p = 0; p < ICON_AMBIENT_PARTICLES.length; p++) {
       const pt = ICON_AMBIENT_PARTICLES[p];
       const wave = 0.5 - 0.5 * Math.cos(theta - pt.phase * tau);
-      const env = 0.24 + 0.76 * Math.pow(wave, 1.4);
-      const pxCenter = pt.x + Math.sin(theta + pt.phase * tau) * 0.85;
-      const pyCenter = pt.y + floatY * 0.35 + Math.cos(theta + pt.phase * tau) * 0.85;
-      const curR = pt.r * (0.80 + 0.20 * wave);
-      const haloR = curR * 2.2;
+      const env = 0.28 + 0.72 * Math.pow(wave, 1.35);
+      const pxCenter = pt.x + Math.sin(theta + pt.phase * tau) * 0.75;
+      const pyCenter = pt.y + floatY * 0.35 + Math.cos(theta + pt.phase * tau) * 0.75;
+      const curR = pt.r * (0.82 + 0.18 * wave);
 
-      const x0 = Math.max(0, Math.floor(pxCenter - haloR - 1));
-      const x1 = Math.min(W - 1, Math.ceil(pxCenter + haloR + 1));
-      const y0 = Math.max(0, Math.floor(pyCenter - haloR - 1));
-      const y1 = Math.min(H - 1, Math.ceil(pyCenter + haloR + 1));
+      const x0 = Math.max(0, Math.floor(pxCenter - curR - 1));
+      const x1 = Math.min(W - 1, Math.ceil(pxCenter + curR + 1));
+      const y0 = Math.max(0, Math.floor(pyCenter - curR - 1));
+      const y1 = Math.min(H - 1, Math.ceil(pyCenter + curR + 1));
 
       for (let py = y0; py <= y1; py++) {
         const fdy = py - pyCenter;
         const row = py * W;
         for (let px = x0; px <= x1; px++) {
           const fdx = px - pxCenter;
-          const dist = Math.sqrt(fdx * fdx + fdy * fdy);
-          if (dist >= haloR) continue;
-
-          const hU = 1 - dist / haloR;
-          auraBuf[row + px] = Math.min(1.0, auraBuf[row + px] + hU * hU * env * pt.str * 0.32);
-
           let core = 0;
+
           if (pt.star) {
             const ax = Math.abs(fdx) / curR;
-            const ay = Math.abs(fdy) / (curR * 1.06);
-            const st = 1 - (Math.pow(ax, 0.56) + Math.pow(ay, 0.56));
-            if (st > 0) core = clamp01(st / 0.52) * env * pt.str;
-          } else if (dist < curR) {
-            const cU = 1 - dist / curR;
-            core = cU * cU * (3 - 2 * cU) * env * pt.str;
+            const ay = Math.abs(fdy) / (curR * 1.08);
+            const st = 1 - (Math.pow(ax, 0.50) + Math.pow(ay, 0.50));
+            if (st > 0) core = clamp01(st / 0.54) * env * pt.str;
+          } else {
+            const dist = Math.sqrt(fdx * fdx + fdy * fdy);
+            if (dist < curR) {
+              const cU = 1 - dist / curR;
+              core = cU * (1.25 - 0.25 * cU) * env * pt.str;
+            }
           }
 
           if (core > sparkBuf[row + px]) {
@@ -1151,14 +1055,13 @@ function generateLootboxIcon112x112Gif(hostMatteRgb, colors, anim) {
       }
     }
 
-    // 3. Композитинг 4×4 SSAA векторной 2.5D иконки поверх гладкого ореола и частиц
+    // 2. Рендер 4×4 SSAA 2.5D-иконки с тёплым контурным rim-сглаживанием и чистой прозрачностью вокруг
     for (let y = 0; y < H; y++) {
       const row = y * W;
-      const inIconBoxY = y >= 13 && y <= 99;
+      const inIconBoxY = y >= 18 && y <= 96;
 
       for (let x = 0; x < W; x++) {
         const idx = row + x;
-        const aVal = clamp01(auraBuf[idx]);
         const sVal = sparkBuf[idx];
 
         let hits = 0;
@@ -1166,12 +1069,12 @@ function generateLootboxIcon112x112Gif(hostMatteRgb, colors, anim) {
         let gAcc = 0;
         let bAcc = 0;
 
-        if (inIconBoxY && x >= 15 && x <= 97) {
+        if (inIconBoxY && x >= 20 && x <= 92) {
           for (let syi = 0; syi < 4; syi++) {
-            const ly = (y + subGrid[syi]) - iconCy;
+            const ly = ((y + subGrid[syi]) - iconCy) * invIconScale;
             for (let sxi = 0; sxi < 4; sxi++) {
-              const lx = (x + subGrid[sxi]) - cx;
-              const rgb = evalShapeFn(lx, ly, sheenPos, lift01, palette);
+              const lx = ((x + subGrid[sxi]) - cx) * invIconScale;
+              const rgb = evalShapeFn(lx, ly, sheenPos, breath01, palette);
               if (rgb) {
                 hits++;
                 rAcc += rgb[0];
@@ -1182,14 +1085,10 @@ function generateLootboxIcon112x112Gif(hostMatteRgb, colors, anim) {
           }
         }
 
-        if (hits === 0) {
-          if (sVal > 0.14) {
-            const spT = clamp01(0.42 + ((sVal - 0.14) / 0.86) * 0.58);
-            pixels[idx] = 129 + Math.min(63, Math.round(spT * 63));
-          } else if (aVal >= 0.007) {
-            const aLinear = Math.pow(aVal, 1 / 1.15) * 64;
-            const aSlot = clamp(Math.round(aLinear) - 1, 0, 63);
-            pixels[idx] = 1 + aSlot;
+        if (hits < 6) {
+          if (sVal >= 0.28) {
+            const spT = clamp01((sVal - 0.28) / 0.72);
+            pixels[idx] = 209 + Math.min(23, Math.round(spT * 23));
           } else {
             pixels[idx] = 0;
           }
@@ -1203,12 +1102,12 @@ function generateLootboxIcon112x112Gif(hostMatteRgb, colors, anim) {
         if (hits === 16) {
           pixels[idx] = mapExactRgb(Math.round(iconR), Math.round(iconG), Math.round(iconB));
         } else {
+          // Мягкий золотой контурный отсвет вместо смешивания с тёмным фоном пресета (чисто на белой инверсии!)
           const cov = hits / 16;
-          const bgSlot = aVal >= 0.007 ? (1 + clamp(Math.round(Math.pow(aVal, 1 / 1.15) * 64) - 1, 0, 63)) : 1;
-          const bgRgb = palette[bgSlot];
-          const outR = Math.round(iconR * cov + bgRgb[0] * (1 - cov));
-          const outG = Math.round(iconG * cov + bgRgb[1] * (1 - cov));
-          const outB = Math.round(iconB * cov + bgRgb[2] * (1 - cov));
+          const rimMix = (1 - cov) * (0.42 + 0.30 * breath01);
+          const outR = Math.round(iconR * (1 - rimMix) + rimGoldRgb[0] * rimMix);
+          const outG = Math.round(iconG * (1 - rimMix) + rimGoldRgb[1] * rimMix);
+          const outB = Math.round(iconB * (1 - rimMix) + rimGoldRgb[2] * rimMix);
           pixels[idx] = mapExactRgb(outR, outG, outB);
         }
       }
@@ -1258,7 +1157,7 @@ function sanitizeStepsArray(rawSteps) {
 
 function saveLootboxState() {
   writeSectionState('lootbox', {
-    schemaVer: 5,
+    schemaVer: 6,
     subtype: 'bokeh',
     iconKind: stateLootbox.iconKind,
     layoutMode: stateLootbox.layoutMode,
@@ -1374,11 +1273,13 @@ function loadLootboxState() {
   const activePreset = LOOTBOX_PRESETS[stateLootbox.presetKey] || LOOTBOX_PRESETS.n1bet;
   seedDefaultCdnUrls(stateLootbox.cdnUrls, activePreset);
 }
+
 /* =========================================================================
    3. ПАЛИТРА БЛОКА (BASE + DARK MODE) И СБОРКА ТАБЛИЧНОГО EMAIL / INBOX HTML
    ========================================================================= */
 
 let activeCycleBadgeText = '';
+let activeIconCycleSec = '3.6';
 
 function buildSingleLootboxSurfacePalette(params) {
   const {
@@ -1450,6 +1351,14 @@ function buildSingleLootboxSurfacePalette(params) {
     ? deriveSolidTintHex(rawAccentHex, '#FFFFFF', 0.45)
     : deriveSolidTintHex(rawAccentHex, '#FFE4CC', 0.56);
 
+  // Мягкий настоящий alpha radial-gradient вокруг иконки (как на референсе и без тёмного круга на белом фоне)
+  const glowCoreRgb = lerpColor(highlightRgb, [255, 236, 178], 0.34);
+  const glowMidRgb = lerpColor(highlightRgb, accentRgb, 0.36);
+  const glowOuterRgb = lerpColor(highlightRgb, accentRgb, 0.68);
+  const iconGlowGradient = isLightSurface
+    ? `radial-gradient(circle at 50% 52%, ${rgbaString(glowCoreRgb, 0.34)} 0%, ${rgbaString(glowMidRgb, 0.18)} 38%, ${rgbaString(glowOuterRgb, 0.06)} 58%, ${rgbaString(glowOuterRgb, 0)} 76%)`
+    : `radial-gradient(circle at 50% 52%, ${rgbaString(glowCoreRgb, 0.52)} 0%, ${rgbaString(glowMidRgb, 0.30)} 38%, ${rgbaString(glowOuterRgb, 0.13)} 58%, ${rgbaString(glowOuterRgb, 0)} 76%)`;
+
   return {
     cardBgHex,
     panelBgHex,
@@ -1472,6 +1381,7 @@ function buildSingleLootboxSurfacePalette(params) {
     barGoldRgb,
     accentRgb,
     targetNodeRingHex,
+    iconGlowGradient,
     goldNodeGlow: rgbaString(highlightRgb, isLightSurface ? 0.28 : 0.50),
     accentNodeGlow: rgbaString(accentRgb, isLightSurface ? 0.34 : 0.68),
     accentTextGlow: rgbaString(accentRgb, isLightSurface ? 0.14 : 0.42),
@@ -1565,13 +1475,26 @@ function computeLootboxColorTokens() {
   };
 }
 
-function buildLootboxNativeDarkStyle(nativeDark, isCardMode) {
-  if (!nativeDark) return '';
+function buildLootboxStyleBlock(nativeDark, isCardMode, includeNativeDark = true) {
+  const glowSwingPct = stateLootbox.motionMode === 'soft'
+    ? '78%'
+    : (stateLootbox.motionMode === 'lively' ? '66%' : '72%');
+
+  const keyframesCss = `  @keyframes ghLbGlow {
+    0%, 100% { background-size: ${glowSwingPct} ${glowSwingPct}; }
+    50% { background-size: 100% 100%; }
+  }`;
+
+  if (!includeNativeDark || !nativeDark) {
+    return `<style>\n${keyframesCss}\n</style>`;
+  }
+
   const cardRule = isCardMode
     ? `\n    .gh-lb-surf { background-color: ${nativeDark.cardBgHex} !important; border-color: ${nativeDark.cardBorderHex} !important; }`
     : '';
 
   return `<style>
+${keyframesCss}
   @media (prefers-color-scheme: dark) {${cardRule}
     .gh-lb-panel { background-color: ${nativeDark.panelBgHex} !important; border-color: ${nativeDark.panelBorderHex} !important; }
     .gh-lb-title { color: ${nativeDark.titleHex} !important; }
@@ -1594,17 +1517,20 @@ function evalLootboxBarRgbAt(t, pal) {
 }
 
 /**
- * Сплошная капсульная шкала для 3, 4, 5 или 6 ступеней без разрывов:
- * - На 5–6 ступенях крайние концы подложки выровнены строго под левым краем кикера DEPOSITS (margin: 4px),
- *   а на 3–4 ступенях пропорционально поджаты (16px / 10px), чтобы шкала выглядела сбалансированно.
+ * Сплошная капсульная шкала для 3, 4, 5 или 6 ступеней с полным заполнением от левого края
+ * (до 1-го чекпоинта) и до самого правого края (после последнего чекпоинта при достижении финала).
  */
 function buildLootboxTrackRowHtml(stepsCount, targetIdx, pal, lockSurface, hasNativeDark, isCompactInbox) {
   const colPct = (100 / stepsCount).toFixed(2);
   const barH = isCompactInbox ? 4 : 5;
   const endCapMargin = stepsCount === 3 ? 16 : (stepsCount === 4 ? 10 : 4);
-  const denom = Math.max(1, targetIdx);
   const recessCss = surfaceBgStyle(pal.trackRecessHex, lockSurface);
   const recessClsAttr = hasNativeDark ? ' class="gh-lb-recess"' : '';
+
+  const fillPastLast = FILL_TAIL_AFTER_FINAL_NODE && targetIdx >= stepsCount - 1;
+  const fillEndPos = fillPastLast ? (stepsCount - 0.5) : targetIdx;
+  const fillSpan = Math.max(0.5, fillEndPos + 0.5);
+  const posToU = (pos) => clamp01((pos + 0.5) / fillSpan);
 
   const cellsHtml = [];
 
@@ -1614,41 +1540,48 @@ function buildLootboxTrackRowHtml(stepsCount, targetIdx, pal, lockSurface, hasNa
     const isTarget = idx === targetIdx;
     const isReached = idx < targetIdx;
 
-    const cNodeRgb = evalLootboxBarRgbAt(idx <= targetIdx ? idx / denom : 1, pal);
+    const uNode = idx <= targetIdx ? posToU(idx) : 1;
+    const cNodeRgb = evalLootboxBarRgbAt(uNode, pal);
     const cNodeHex = rgbToHex(cNodeRgb);
 
     let leftDivHtml;
     let cLeftBehind;
-    if (isFirst) {
-      cLeftBehind = pal.trackRecessHex;
-      leftDivHtml = `<div${recessClsAttr} style="height: ${barH}px; margin-left: ${endCapMargin}px; ${recessCss} border-radius: 999px 0 0 999px; font-size: 0; line-height: 0;">&nbsp;</div>`;
-    } else if (idx <= targetIdx) {
-      const t0 = (idx - 0.5) / denom;
-      const t1 = idx / denom;
-      const c0 = rgbToHex(evalLootboxBarRgbAt(t0, pal));
-      const cMid = rgbToHex(evalLootboxBarRgbAt((t0 + t1) * 0.5, pal));
+    if (idx <= targetIdx) {
+      const u0 = posToU(idx - 0.5);
+      const u1 = uNode;
+      const c0 = rgbToHex(evalLootboxBarRgbAt(u0, pal));
+      const cMid = rgbToHex(evalLootboxBarRgbAt((u0 + u1) * 0.5, pal));
+      const leftCapStyle = isFirst
+        ? `margin-left: ${endCapMargin}px; border-radius: 999px 0 0 999px; `
+        : '';
       cLeftBehind = cNodeHex;
-      leftDivHtml = `<div style="height: ${barH}px; background-color: ${cMid}; background-image: linear-gradient(90deg, ${c0} 0%, ${cNodeHex} 100%); font-size: 0; line-height: 0;">&nbsp;</div>`;
+      leftDivHtml = `<div style="height: ${barH}px; ${leftCapStyle}background-color: ${cMid}; background-image: linear-gradient(90deg, ${c0} 0%, ${cNodeHex} 100%); font-size: 0; line-height: 0;">&nbsp;</div>`;
     } else {
+      const leftCapStyle = isFirst
+        ? `margin-left: ${endCapMargin}px; border-radius: 999px 0 0 999px; `
+        : '';
       cLeftBehind = pal.trackRecessHex;
-      leftDivHtml = `<div${recessClsAttr} style="height: ${barH}px; ${recessCss} font-size: 0; line-height: 0;">&nbsp;</div>`;
+      leftDivHtml = `<div${recessClsAttr} style="height: ${barH}px; ${leftCapStyle}${recessCss} font-size: 0; line-height: 0;">&nbsp;</div>`;
     }
 
     let rightDivHtml;
     let cRightBehind;
-    if (isLast) {
-      cRightBehind = pal.trackRecessHex;
-      rightDivHtml = `<div${recessClsAttr} style="height: ${barH}px; margin-right: ${endCapMargin}px; ${recessCss} border-radius: 0 999px 999px 0; font-size: 0; line-height: 0;">&nbsp;</div>`;
-    } else if (idx < targetIdx) {
-      const t0 = idx / denom;
-      const t1 = (idx + 0.5) / denom;
-      const c1 = rgbToHex(evalLootboxBarRgbAt(t1, pal));
-      const cMid = rgbToHex(evalLootboxBarRgbAt((t0 + t1) * 0.5, pal));
+    if (idx < targetIdx || (isLast && fillPastLast)) {
+      const u0 = uNode;
+      const u1 = posToU(idx + 0.5);
+      const c1 = rgbToHex(evalLootboxBarRgbAt(u1, pal));
+      const cMid = rgbToHex(evalLootboxBarRgbAt((u0 + u1) * 0.5, pal));
+      const rightCapStyle = isLast
+        ? `margin-right: ${endCapMargin}px; border-radius: 0 999px 999px 0; `
+        : '';
       cRightBehind = cNodeHex;
-      rightDivHtml = `<div style="height: ${barH}px; background-color: ${cMid}; background-image: linear-gradient(90deg, ${cNodeHex} 0%, ${c1} 100%); font-size: 0; line-height: 0;">&nbsp;</div>`;
+      rightDivHtml = `<div style="height: ${barH}px; ${rightCapStyle}background-color: ${cMid}; background-image: linear-gradient(90deg, ${cNodeHex} 0%, ${c1} 100%); font-size: 0; line-height: 0;">&nbsp;</div>`;
     } else {
+      const rightCapStyle = isLast
+        ? `margin-right: ${endCapMargin}px; border-radius: 0 999px 999px 0; `
+        : '';
       cRightBehind = pal.trackRecessHex;
-      rightDivHtml = `<div${recessClsAttr} style="height: ${barH}px; ${recessCss} font-size: 0; line-height: 0;">&nbsp;</div>`;
+      rightDivHtml = `<div${recessClsAttr} style="height: ${barH}px; ${rightCapStyle}${recessCss} font-size: 0; line-height: 0;">&nbsp;</div>`;
     }
 
     const nodeW = isTarget ? (isCompactInbox ? 10 : 12) : (isCompactInbox ? 8 : 10);
@@ -1671,7 +1604,6 @@ function buildLootboxTrackRowHtml(stepsCount, targetIdx, pal, lockSurface, hasNa
             <tr>${cellsHtml.join('')}</tr>
           </table>`;
 }
-
 function buildLootboxEmailHtml(forPreview = false) {
   const tokens = computeLootboxColorTokens();
   const isCardMode = tokens.isCardMode;
@@ -1716,12 +1648,18 @@ function buildLootboxEmailHtml(forPreview = false) {
   const stepClsAttr = hasNativeDark ? ' class="gh-lb-step"' : '';
   const subClsAttr = hasNativeDark ? ' class="gh-lb-sub"' : '';
 
-  // Выверенный масштаб иконки и текста по референсу: 56px + 10px отступ + оптическая посадка текста на +3px
-  const iconPx = isCompactInbox ? 48 : 56;
-  const iconGapPx = isCompactInbox ? 8 : 10;
-  const textOpticalTopPad = isCompactInbox ? '2px' : '3px';
+  // Пропорции по референсу: контейнер 60×60px (50×50px в Inbox) с мягким дышащим радиальным glow вокруг прозрачной GIF-иконки
+  const iconPx = isCompactInbox ? 50 : 60;
+  const iconGapPx = isCompactInbox ? 8 : 9;
+  const textOpticalTopPad = isCompactInbox ? '1px' : '2px';
   const headlineSize = isCompactInbox ? '15.5px' : '18px';
   const subCopySize = isCompactInbox ? '13px' : '14.5px';
+
+  const glowAnimRule = isInboxExport
+    ? ''
+    : ` animation: ghLbGlow ${activeIconCycleSec}s ease-in-out infinite;`;
+  const iconGlowWrapOpen = `<div style="display: block; width: ${iconPx}px; min-width: ${iconPx}px; max-width: ${iconPx}px; height: ${iconPx}px; border-radius: 999px; background-image: ${pal.iconGlowGradient}; background-repeat: no-repeat; background-position: center center; background-size: 100% 100%;${glowAnimRule}">`;
+  const iconGlowWrapClose = '</div>';
 
   const iconLinkOpen = safeHref
     ? `<a href="${safeHref}"${forPreview ? ' onclick="return false;"' : ''} style="display: inline-block; text-decoration: none; border: 0;">`
@@ -1775,10 +1713,10 @@ function buildLootboxEmailHtml(forPreview = false) {
 
   const panelStyle = `background-color: ${pal.panelBgHex};${bgImageRule} border: 1px solid ${pal.panelBorderHex}; border-radius: 14px; box-shadow: ${pal.panelInsetShadow}; padding: ${isCompactInbox ? '10px 11px 11px 11px' : '13px 14px 14px 14px'}; margin-bottom: ${isCompactInbox ? '8px' : '10px'};`;
 
-  const headerTable = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; border-collapse: collapse; margin-bottom: ${isCompactInbox ? '10px' : '12px'};">
+  const headerTable = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; border-collapse: collapse; margin-bottom: ${isCompactInbox ? '8px' : '10px'};">
           <tr>
             <td width="${iconPx}" valign="middle" style="width: ${iconPx}px; box-sizing: content-box; padding: 0 ${iconGapPx}px 0 0; vertical-align: middle; font-size: 0; line-height: 0;">
-              ${iconLinkOpen}<img src="${iconGifUrl}" alt="${iconMeta.alt}" width="${iconPx}" height="${iconPx}" style="display: block; width: ${iconPx}px; min-width: ${iconPx}px; max-width: ${iconPx}px; height: ${iconPx}px; border: 0;" />${iconLinkClose}
+              ${iconGlowWrapOpen}${iconLinkOpen}<img src="${iconGifUrl}" alt="${iconMeta.alt}" width="${iconPx}" height="${iconPx}" style="display: block; width: ${iconPx}px; min-width: ${iconPx}px; max-width: ${iconPx}px; height: ${iconPx}px; border: 0;" />${iconLinkClose}${iconGlowWrapClose}
             </td>
             <td valign="middle" style="padding: ${textOpticalTopPad} 0 0 0; vertical-align: middle;">
               <div${titleClsAttr} style="font-size: ${headlineSize}; font-weight: 700; color: ${pal.titleHex}; line-height: 1.24; letter-spacing: -0.1px; margin-bottom: ${isCompactInbox ? '3px' : '4px'};">${safeHeadline}</div>
@@ -1831,13 +1769,14 @@ ${indentBlock(innerBody, 6)}
 </table>`;
   }
 
-  if (forPreview) return coreTable;
+  if (forPreview) {
+    const previewStyle = buildLootboxStyleBlock(null, isCardMode, false);
+    return `${previewStyle}\n${coreTable}`;
+  }
   if (isInboxExport) return formatHtmlForInbox(coreTable);
 
-  const nativeDarkStyleBlock = buildLootboxNativeDarkStyle(tokens.nativeDark, isCardMode);
-  const innerPayload = nativeDarkStyleBlock
-    ? `${nativeDarkStyleBlock}\n${coreTable}`
-    : coreTable;
+  const emailStyleBlock = buildLootboxStyleBlock(tokens.nativeDark, isCardMode, hasNativeDark);
+  const innerPayload = `${emailStyleBlock}\n${coreTable}`;
 
   if (effectiveWrap === 'trtd') {
     return `<!-- ШКАЛА НАГРАД: ЗОЛОТОЕ БОКЕ (С <tr><td>) -->
@@ -1870,10 +1809,6 @@ function rebuildLootboxGifsAndRender() {
       highlightRgb: hexToRgb(stateLootbox.highlightColor)
     };
 
-    const hostMatteHex = tokens.isCardMode
-      ? tokens.base.cardBgHex
-      : stateLootbox.previewEmailBg;
-    const hostMatteRgb = hexToRgb(hostMatteHex);
     const panelBgRgb = hexToRgb(tokens.base.panelBgHex);
 
     const profile = getSpeedProfile(stateLootbox.speedKey);
@@ -1892,16 +1827,16 @@ function rebuildLootboxGifsAndRender() {
 
     const iconMeta = ICON_META[stateLootbox.iconKind] || ICON_META.lootbox;
 
-    // 1. Генерация 2.5D иконки со свечением (при превышении 96 КБ поджимаем число кадров, удерживая 17–20 FPS)
-    let iconBytes = generateLootboxIcon112x112Gif(hostMatteRgb, colors, anim);
+    // 1. Генерация прозрачной 2.5D-иконки (без запекания фона пресета — чисто на любом фоне и при светлой инверсии!)
+    let iconBytes = generateLootboxIcon112x112Gif(colors, anim);
     while (iconBytes.byteLength > 96 * 1024 && anim.iconFrames > 28) {
       const ratio = Math.min(0.85, (90 * 1024) / iconBytes.byteLength);
       anim.iconFrames = Math.max(28, Math.floor(anim.iconFrames * ratio));
       anim.iconDelayCs = 6;
-      iconBytes = generateLootboxIcon112x112Gif(hostMatteRgb, colors, anim);
+      iconBytes = generateLootboxIcon112x112Gif(colors, anim);
     }
 
-    // 2. Генерация чистого UI-градиента панели (сначала подбор компактной сетки 4:1 на 20 FPS без потери кадров!)
+    // 2. Генерация чистого UI-градиента панели (сначала подбор компактной сетки 4:1 на 20 FPS без потери кадров)
     const BG_DIM_LADDER = [
       { w: BG_META.width, h: BG_META.height },
       { w: 240, h: 60 },
@@ -1925,9 +1860,10 @@ function rebuildLootboxGifsAndRender() {
 
     const actualFps = Math.round(100 / anim.bgDelayCs);
     const actualBgSec = ((anim.bgFrames * anim.bgDelayCs) / 100).toFixed(1);
+    activeIconCycleSec = ((anim.iconFrames * anim.iconDelayCs) / 100).toFixed(2);
     activeCycleBadgeText = `${actualBgSec}с · ${actualFps} FPS`;
 
-    const iconCssDims = stateLootbox.channelMode === 'inbox' ? '112×112 → 48×48' : '112×112 → 56×56';
+    const iconCssDims = stateLootbox.channelMode === 'inbox' ? '112×112 → 50×50' : '112×112 → 60×60';
     const bgDimsLabel = `${chosenBgDims.w}×${chosenBgDims.h} (${actualFps} FPS UI)`;
 
     stateLootbox.assets.icon = createManagedGifAsset(
@@ -1968,7 +1904,6 @@ function renderLootboxAssetCards() {
   const iconMeta = ICON_META[stateLootbox.iconKind] || ICON_META.lootbox;
   const tokens = computeLootboxColorTokens();
   const panelHex = tokens.base.panelBgHex;
-  const iconPreviewBgHex = tokens.isCardMode ? tokens.base.cardBgHex : stateLootbox.previewEmailBg;
 
   const iconBorderCls = iconAsset.isOverLimit ? 'border-[#F59E0B]/40' : 'border-[#1B1D26]';
   const bgBorderCls = bgAsset.isOverLimit ? 'border-[#F59E0B]/40' : 'border-[#1B1D26]';
@@ -1977,8 +1912,8 @@ function renderLootboxAssetCards() {
     <div class="space-y-2.5">
       <div class="bg-[#090A0D] border ${iconBorderCls} rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
         <div class="flex items-center gap-3 sm:w-64 shrink-0">
-          <div class="w-11 h-11 rounded-lg border border-[#242735] flex items-center justify-center shrink-0 overflow-hidden" style="background-color: ${escapeHtmlText(iconPreviewBgHex)};">
-            <img src="${iconAsset.dataUrl}" alt="${escapeHtmlText(iconAsset.filename)}" class="w-9 h-9 object-contain" />
+          <div class="checkerboard w-11 h-11 rounded-lg border border-[#242735] flex items-center justify-center shrink-0 overflow-hidden" style="background-image: ${escapeHtmlText(tokens.base.iconGlowGradient)}; background-repeat: no-repeat; background-position: center center; background-size: 100% 100%;">
+            <img src="${iconAsset.dataUrl}" alt="${escapeHtmlText(iconAsset.filename)}" class="w-10 h-10 object-contain" />
           </div>
           <div class="min-w-0">
             <div class="text-xs font-medium text-white mono truncate">${escapeHtmlText(iconAsset.filename)}</div>
@@ -2096,6 +2031,27 @@ function updateLootboxUiViews(rebuildAssetCards = false) {
 /* =========================================================================
    5. СИНХРОНИЗАЦИЯ КОНТРОЛОВ, ВЫПАДАЮЩЕГО МЕНЮ ПРЕСЕТОВ И СОБЫТИЙ
    ========================================================================= */
+
+/**
+ * Автоматически убирает удалённую опцию «Кристалл» (diamond) из DOM и перестраивает сетку кнопок с 5 на 4 колонки.
+ */
+function syncLootboxIconSelectorDom() {
+  const diamondBtn = document.querySelector('.lb-icon-btn[data-lb-icon="diamond"]');
+  if (!diamondBtn) return;
+  const gridWrap = diamondBtn.parentElement;
+  diamondBtn.remove();
+  if (gridWrap) {
+    gridWrap.classList.remove('grid-cols-5');
+    gridWrap.classList.add('grid-cols-4');
+    const tipEl = gridWrap.previousElementSibling && gridWrap.previousElementSibling.querySelector('.tip');
+    if (tipEl) {
+      tipEl.setAttribute(
+        'data-tip',
+        'Четыре иллюстративные 2.5D-иконки (112×112 → 60×60px Retina 2x, 20 FPS) с чистой прозрачностью, мягким дышащим свечением, микро-частицами и деликатным парением без 3D-вращения.'
+      );
+    }
+  }
+}
 
 function applyLootboxPresetSelection(selectedKey) {
   if (!LOOTBOX_PRESETS[selectedKey]) return;
@@ -2411,9 +2367,6 @@ function bindLootboxEvents() {
       stateLootbox.previewEmailBg = sanitizeHex(btn.getAttribute('data-lb-testbg'), '#1A1A22');
       syncLootboxControlsFromState();
       updateLootboxUiViews(false);
-      if (stateLootbox.layoutMode === 'open') {
-        debouncedRebuildLootboxGifs();
-      }
     });
   });
 
@@ -2424,9 +2377,6 @@ function bindLootboxEvents() {
       stateLootbox.previewEmailBg = sanitizeHex(e.target.value, '#1A1A22');
       syncLootboxControlsFromState();
       updateLootboxUiViews(false);
-      if (stateLootbox.layoutMode === 'open') {
-        debouncedRebuildLootboxGifs();
-      }
     });
   }
 
@@ -2471,6 +2421,7 @@ export const lootboxTab = {
   },
 
   init() {
+    syncLootboxIconSelectorDom();
     loadLootboxState();
     initLootboxPresetDropdown();
     syncLootboxControlsFromState();
@@ -2480,6 +2431,7 @@ export const lootboxTab = {
 
   activate(sub) {
     debouncedRebuildLootboxGifs.cancel();
+    syncLootboxIconSelectorDom();
     const nextSub = sanitizeEnum(sub, VALID_SUBTYPES, 'bokeh');
     const missingAssets = !stateLootbox.assets.icon || !stateLootbox.assets.bg;
     const changed = stateLootbox.subtype !== nextSub || missingAssets;
