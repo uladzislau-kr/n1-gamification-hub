@@ -226,34 +226,36 @@
           </div>
         </div>
 
-        <!-- Group 2: Progress Bar -->
+        <!-- Group 2: Status & Progress Bar -->
         <div>
           <div class="px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#555869]">
-            Прогресс-бар
+            Статус-бар
           </div>
           <div class="space-y-0.5">
-            <button type="button" data-nav-module="progress" data-nav-sub="wave" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
-              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <line x1="3" y1="12" x2="21" y2="12"></line>
-                <polyline points="14 7 19 12 14 17"></polyline>
-              </svg>
-              <span>Бегущий импульс</span>
-            </button>
-
-            <button type="button" data-nav-module="progress" data-nav-sub="tip" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
-              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <line x1="3" y1="12" x2="15" y2="12"></line>
-                <circle cx="18" cy="12" r="3"></circle>
-              </svg>
-              <span>Свечение острия</span>
-            </button>
-
-            <button type="button" data-nav-module="progress" data-nav-sub="plasma" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
+            <button type="button" data-nav-module="progress" data-nav-sub="bokeh" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
               <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M3 9.5c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 2.2-1.2 3-1.5"></path>
-                <path d="M3 14.5c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 2.2-1.2 3-1.5"></path>
+                <circle cx="9.5" cy="10.5" r="4.5"></circle>
+                <circle cx="16.5" cy="15" r="3.5"></circle>
+                <circle cx="16.5" cy="6.5" r="1.6"></circle>
               </svg>
-              <span>Энергопоток</span>
+              <span>Мягкое боке</span>
+            </button>
+
+            <button type="button" data-nav-module="progress" data-nav-sub="sparks" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11 4l1.6 4.4L17 10l-4.4 1.6L11 16l-1.6-4.4L5 10l4.4-1.6L11 4z"></path>
+                <circle cx="18.5" cy="6.5" r="1.2"></circle>
+                <circle cx="17.5" cy="18" r="1.5"></circle>
+              </svg>
+              <span>Звёздная пыль</span>
+            </button>
+
+            <button type="button" data-nav-module="progress" data-nav-sub="aura" class="sidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 9.5c3-2.5 6-2.5 9 0s6 2.5 9 0"></path>
+                <path d="M3 14.5c3-2.5 6-2.5 9 0s6 2.5 9 0"></path>
+              </svg>
+              <span>Сатиновая аура</span>
             </button>
           </div>
         </div>
@@ -624,14 +626,14 @@
       </section>
     </main>
 
-    <!-- ===================== MODULE 2: PROGRESS BAR ===================== -->
+    <!-- ===================== MODULE 2: STATUS & PROGRESS BAR ===================== -->
     <main id="workspaceProgress" class="hidden max-w-[920px] mx-auto px-4 sm:px-8 py-7 space-y-5">
 
       <!-- Top Bar: Current Subtype Title + Brand Preset Dropdown -->
       <div class="flex flex-wrap items-center justify-between gap-3 pb-1 relative z-20">
         <div>
-          <div class="text-[11px] font-medium text-[#6C7082]">Прогресс-бар</div>
-          <h1 id="progressPageTitle" class="text-lg font-semibold text-white tracking-tight">Бегущий импульс</h1>
+          <div class="text-[11px] font-medium text-[#6C7082]">Статус-бар</div>
+          <h1 id="progressPageTitle" class="text-lg font-semibold text-white tracking-tight">Мягкое боке</h1>
         </div>
 
         <div id="pbPresetMount"></div>
@@ -640,89 +642,226 @@
       <!-- STEP 1: SETTINGS (UNIFIED STRUCTURED CARD) -->
       <section class="bg-[#101116] border border-[#1C1E26] rounded-[14px] p-5 space-y-5">
         <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2.5">
-            <h2 class="text-[13px] font-semibold text-white">Настройки</h2>
-            <span id="pbPercentBadge" class="mono text-[11px] px-2 py-0.5 rounded-md bg-[#161922] border border-[#232735] text-[#D4D7E3]">29%</span>
-          </div>
           <div class="flex items-center gap-2">
-            <span id="pbAutoHeightInfo" class="mono text-[11px] text-[#6C7082]">6px</span>
-            <span class="text-[#262936]">•</span>
-            <span id="pbDurationLabel" class="mono text-[11px] text-[#6C7082]">4.2с</span>
+            <h2 class="text-[13px] font-semibold text-white">Настройки</h2>
+            <span id="pbIconBadge" class="mono text-[11px] px-2 py-0.5 rounded-md bg-[#161922] border border-[#232735] text-[#D4D7E3]">Кубок</span>
+            <span id="pbPercentBadge" class="mono text-[11px] px-2 py-0.5 rounded-md bg-[#161922] border border-[#232735] text-[#D4D7E3]">5/7 · 71%</span>
           </div>
+          <span id="pbDurationLabel" class="mono text-[11px] text-[#6C7082]">4.8с · 20 FPS</span>
         </div>
 
-        <!-- Row 1: Label, Current Mission, Max Missions -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
+        <!-- Row 1: 2.5D Icon (or None), Layout Mode (Card / Open) & Float Amplitude -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+          <div class="sm:col-span-6">
             <div class="flex items-center gap-1.5 mb-1.5">
-              <label for="pbLabelInput" class="text-xs text-[#9CA0B0]">Текст метки</label>
-              <span class="tip" data-tip="Например: Mission, Day, Stage, Level, Миссия.">?</span>
+              <span class="text-xs text-[#9CA0B0]">2.5D-иконка</span>
+              <span class="tip" data-tip="Четыре иллюстративные 2.5D-иконки (112×112 → 56×56px Retina 2x, 20 FPS, 4×4 SSAA) с чистой прозрачностью, мягким радиальным свечением и микро-искрами. «Нет» — лаконичный статус-бар всего с 1 фоновым GIF.">?</span>
             </div>
-            <input type="text" id="pbLabelInput" value="Mission" maxlength="32" placeholder="Mission" class="w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white font-medium focus:outline-none focus:border-[#3B82F6]" />
-          </div>
-
-          <div>
-            <div class="flex items-center justify-between text-xs mb-1.5">
-              <label for="pbCurrentRange" class="text-[#9CA0B0]">Текущая миссия</label>
-              <input type="number" id="pbCurrentNum" min="0" max="7" value="2" class="mono w-12 py-0.5 text-[11px] text-center rounded bg-[#090A0D] border border-[#1F212B] text-white focus:outline-none focus:border-[#3B82F6]" />
-            </div>
-            <div class="h-9 flex items-center">
-              <input type="range" id="pbCurrentRange" min="0" max="7" step="1" value="2" class="w-full cursor-pointer" />
+            <div class="grid grid-cols-5 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-pb-icon="trophy" class="pb-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Кубок</button>
+              <button type="button" data-pb-icon="bolt" class="pb-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Молния</button>
+              <button type="button" data-pb-icon="crown" class="pb-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Корона</button>
+              <button type="button" data-pb-icon="shield" class="pb-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Щит</button>
+              <button type="button" data-pb-icon="none" class="pb-icon-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Нет</button>
             </div>
           </div>
 
-          <div>
-            <div class="flex items-center justify-between text-xs mb-1.5">
-              <label for="pbMaxRange" class="text-[#9CA0B0]">Макс. миссий</label>
-              <input type="number" id="pbMaxNum" min="1" max="30" value="7" class="mono w-12 py-0.5 text-[11px] text-center rounded bg-[#090A0D] border border-[#1F212B] text-white focus:outline-none focus:border-[#3B82F6]" />
+          <div class="sm:col-span-3">
+            <div class="flex items-center gap-1.5 mb-1.5">
+              <span class="text-xs text-[#9CA0B0]">Вид блока</span>
+              <span class="tip" data-tip="«Карточка» — автономная скруглённая панель проекта с тонкой рамкой и фоновой атмосферой. «Открытый» — прозрачная компоновка с деликатными линиями прямо поверх фона письма или Inbox.">?</span>
             </div>
-            <div class="h-9 flex items-center">
-              <input type="range" id="pbMaxRange" min="1" max="30" step="1" value="7" class="w-full cursor-pointer" />
+            <div class="grid grid-cols-2 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-pb-layout="card" class="pb-layout-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Карточка</button>
+              <button type="button" data-pb-layout="open" class="pb-layout-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Открытый</button>
+            </div>
+          </div>
+
+          <div id="pbMotionCol" class="sm:col-span-3 transition-opacity">
+            <label class="block text-xs text-[#9CA0B0] mb-1.5">Парение иконки</label>
+            <div class="grid grid-cols-3 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-pb-motion="soft" class="pb-motion-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Мягко</button>
+              <button type="button" data-pb-motion="normal" class="pb-motion-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Стандарт</button>
+              <button type="button" data-pb-motion="lively" class="pb-motion-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Бодро</button>
             </div>
           </div>
         </div>
 
-        <!-- Row 2: Colors, Bottom Padding & Speed -->
+        <!-- Row 2: Progress Values & Right Capsule Badge -->
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 pt-4 border-t border-[#181A22]">
-          <!-- Text Color -->
           <div class="sm:col-span-3">
-            <label for="pbTextHex" class="block text-xs text-[#9CA0B0] mb-1.5">Цвет надписи</label>
-            <div class="h-9 flex items-center justify-between gap-2 px-3 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
-              <input type="color" id="pbTextPicker" value="#FF3B24" class="w-5 h-5" />
-              <input type="text" id="pbTextHex" value="#FF3B24" maxlength="7" class="mono w-full text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
-            </div>
-          </div>
-
-          <!-- Bar & Animation Color + Mini Auto Palette -->
-          <div class="sm:col-span-3">
-            <div class="flex items-center justify-between mb-1.5">
-              <label for="pbBarHex" class="text-xs text-[#9CA0B0]">Шкала и анимация</label>
-            </div>
-            <div class="h-9 flex items-center justify-between gap-2 px-3 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
-              <input type="color" id="pbBarPicker" value="#FF230A" class="w-5 h-5 shrink-0" />
-              <div id="pbAutoPaletteBar" class="h-1.5 flex-1 rounded-full"></div>
-              <input type="text" id="pbBarHex" value="#FF230A" maxlength="7" class="mono w-[64px] text-xs bg-transparent text-white focus:outline-none uppercase text-right shrink-0" />
-            </div>
-          </div>
-
-          <!-- Bottom Padding -->
-          <div class="sm:col-span-2">
             <div class="flex items-center justify-between text-xs mb-1.5">
-              <span class="text-[#9CA0B0]">Отступ</span>
-              <span id="pbBottomPadLabel" class="mono text-[11px] text-[#6C7082]">12px</span>
+              <label for="pbCurrentRange" class="text-[#9CA0B0]">Текущий этап</label>
+              <input type="number" id="pbCurrentNum" min="0" max="100" value="5" class="mono w-12 py-0.5 text-[11px] text-center rounded bg-[#090A0D] border border-[#1F212B] text-white focus:outline-none focus:border-[#3B82F6]" />
             </div>
             <div class="h-9 flex items-center">
-              <input type="range" id="pbBottomPadRange" min="0" max="36" step="2" value="12" class="w-full cursor-pointer" />
+              <input type="range" id="pbCurrentRange" min="0" max="7" step="1" value="5" class="w-full cursor-pointer" />
             </div>
           </div>
 
-          <!-- Speed -->
+          <div class="sm:col-span-3">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <label for="pbMaxRange" class="text-[#9CA0B0]">Всего этапов</label>
+              <input type="number" id="pbMaxNum" min="1" max="100" value="7" class="mono w-12 py-0.5 text-[11px] text-center rounded bg-[#090A0D] border border-[#1F212B] text-white focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+            <div class="h-9 flex items-center">
+              <input type="range" id="pbMaxRange" min="1" max="100" step="1" value="7" class="w-full cursor-pointer" />
+            </div>
+          </div>
+
+          <div class="sm:col-span-4">
+            <div class="flex items-center gap-1.5 mb-1.5">
+              <span class="text-xs text-[#9CA0B0]">Правый бейдж</span>
+              <span class="tip" data-tip="Капсула справа от заголовка: авто-процент («71%»), дробь («5 / 7»), произвольный текст (например «GOLD») или полностью скрыть.">?</span>
+            </div>
+            <div class="grid grid-cols-4 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-pb-badge="percent" class="pb-badge-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">%</button>
+              <button type="button" data-pb-badge="fraction" class="pb-badge-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">5 / 7</button>
+              <button type="button" data-pb-badge="custom" class="pb-badge-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Свой</button>
+              <button type="button" data-pb-badge="none" class="pb-badge-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Скрыть</button>
+            </div>
+          </div>
+
+          <div id="pbCustomBadgeWrap" class="sm:col-span-2 transition-opacity">
+            <label for="pbBadgeTextInput" class="block text-xs text-[#9CA0B0] mb-1.5">Текст</label>
+            <input type="text" id="pbBadgeTextInput" value="GOLD" maxlength="14" placeholder="GOLD" class="mono w-full h-9 px-2.5 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white font-semibold focus:outline-none focus:border-[#3B82F6] disabled:opacity-40 disabled:cursor-not-allowed" />
+          </div>
+        </div>
+
+        <!-- Row 3: Status Texts & Optional Link -->
+        <div class="pt-4 border-t border-[#181A22] space-y-3.5">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs text-[#9CA0B0]">Тексты статуса</span>
+            <span class="tip" data-tip="При изменении ползунков этапов числа в стандартных фразах («Stage 5 of 7», «2 stages left...») обновляются автоматически. Также поддерживаются токены {cur}, {max}, {left}, {pct}.">?</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
+            <div class="sm:col-span-4">
+              <label for="pbKickerInput" class="block text-[11px] text-[#7D8194] mb-1">Надзаголовок (опционально)</label>
+              <input type="text" id="pbKickerInput" value="MISSION PROGRESS" maxlength="36" placeholder="MISSION PROGRESS (пусто = скрыть)" class="w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white font-medium focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+
+            <div class="sm:col-span-8">
+              <label for="pbHeadlineInput" class="block text-[11px] text-[#7D8194] mb-1">Главный статус</label>
+              <input type="text" id="pbHeadlineInput" value="Stage 5 of 7" maxlength="64" placeholder="Stage 5 of 7" class="w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-white font-semibold focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+
+            <div class="sm:col-span-7">
+              <label for="pbSubInput" class="block text-[11px] text-[#7D8194] mb-1">Подпись под шкалой / следующая цель (опционально)</label>
+              <input type="text" id="pbSubInput" value="2 stages left to unlock VIP Reward" maxlength="100" placeholder="2 stages left to unlock VIP Reward (пусто = скрыть)" class="w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-[#D4D7E3] focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+
+            <div class="sm:col-span-5">
+              <div class="flex items-center gap-1.5 mb-1">
+                <label for="pbHrefInput" class="text-[11px] text-[#7D8194]">Ссылка на иконке / бейдже (опционально)</label>
+                <span class="tip tip-right" data-tip="Например ?fast-deposit=modal для Inbox или https://... для Email. Оставьте пустым, если ссылка не требуется.">?</span>
+              </div>
+              <input type="text" id="pbHrefInput" value="" maxlength="240" placeholder="?fast-deposit=modal (пусто = без ссылки)" class="mono w-full h-9 px-3 text-xs rounded-lg bg-[#090A0D] border border-[#1F212B] text-[#D4D7E3] focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 4: Background Intensity, Bar Height, Animation Speed & Bottom Padding -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 pt-4 border-t border-[#181A22]">
+          <div class="sm:col-span-4">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <div class="flex items-center gap-1.5">
+                <label for="pbBgIntensityRange" class="text-[#9CA0B0]">Насыщенность фона</label>
+                <span class="tip" data-tip="Регулирует заметность фонового боке, звёздной пыли или сатиновой ауры на втором плане блока (100% — деликатный баланс).">?</span>
+              </div>
+              <span id="pbBgIntensityLabel" class="mono text-[11px] text-[#6C7082]">100%</span>
+            </div>
+            <div class="h-9 flex items-center">
+              <input type="range" id="pbBgIntensityRange" min="40" max="150" step="5" value="100" class="w-full cursor-pointer" />
+            </div>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block text-xs text-[#9CA0B0] mb-1.5">Шкала</label>
+            <div class="grid grid-cols-3 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <button type="button" data-pb-barh="6" class="pb-barh-btn rounded-[6px] text-[11px] font-medium transition cursor-pointer">6px</button>
+              <button type="button" data-pb-barh="8" class="pb-barh-btn rounded-[6px] text-[11px] font-medium transition cursor-pointer">8px</button>
+              <button type="button" data-pb-barh="10" class="pb-barh-btn rounded-[6px] text-[11px] font-medium transition cursor-pointer">10px</button>
+            </div>
+          </div>
+
           <div class="sm:col-span-4">
             <label class="block text-xs text-[#9CA0B0] mb-1.5">Скорость</label>
             <div class="grid grid-cols-3 p-0.5 h-9 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
-              <button type="button" data-pb-frames="84" data-pb-speed="Спокойно" class="pb-dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Спокойно</button>
-              <button type="button" data-pb-frames="60" data-pb-speed="Умеренно" class="pb-dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Умеренно</button>
-              <button type="button" data-pb-frames="42" data-pb-speed="Динамично" class="pb-dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Динамично</button>
+              <button type="button" data-pb-speed="calm" class="pb-dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Спокойно</button>
+              <button type="button" data-pb-speed="mid" class="pb-dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Умеренно</button>
+              <button type="button" data-pb-speed="fast" class="pb-dur-btn rounded-[6px] text-[11.5px] font-medium transition cursor-pointer">Динамично</button>
+            </div>
+          </div>
+
+          <div class="sm:col-span-2">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="text-[#9CA0B0]">Отступ</span>
+              <input type="number" id="pbBottomPadNum" min="0" max="48" value="16" class="mono w-10 py-0.5 text-[11px] text-center rounded bg-[#090A0D] border border-[#1F212B] text-white focus:outline-none focus:border-[#3B82F6]" />
+            </div>
+            <div class="h-9 flex items-center">
+              <input type="range" id="pbBottomPadRange" min="0" max="48" step="2" value="16" class="w-full cursor-pointer" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 5: Unified Color Palette -->
+        <div class="pt-4 border-t border-[#181A22]">
+          <div class="text-xs text-[#9CA0B0] mb-3">Цвета</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="pbAccentHex" class="text-xs text-[#C4C7D4] truncate">Акцент / Шкала</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="pbAccentPicker" value="#FF230A" class="w-5 h-5" />
+                <input type="text" id="pbAccentHex" value="#FF230A" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="pbShimmerHex" class="text-xs text-[#C4C7D4] truncate">Блик и сияние</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="pbShimmerPicker" value="#FFD2CC" class="w-5 h-5" />
+                <input type="text" id="pbShimmerHex" value="#FFD2CC" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="pbDarkHex" class="text-xs text-[#C4C7D4] truncate">Тень иконки</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="pbDarkPicker" value="#7A0B00" class="w-5 h-5" />
+                <input type="text" id="pbDarkHex" value="#7A0B00" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <!-- Read-only Project Card Background -->
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#07080B] border border-[#171922]" title="Фон карточки задаётся пресетом проекта под родительское письмо">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <svg class="w-3 h-3 text-[#5E6275] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+                <label for="pbCardBgHex" class="text-xs text-[#7D8194] truncate">Фон карточки</label>
+                <span class="tip" data-tip="Наследуется от выбранного проекта и используется для карточки статуса, бейджа и утопленного трека под Dark Mode.">?</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="pbCardBgPicker" value="#22242E" disabled class="w-5 h-5 opacity-80 pointer-events-none" />
+                <input type="text" id="pbCardBgHex" value="#22242E" maxlength="7" readonly tabindex="-1" class="mono w-[68px] text-xs bg-transparent text-[#8A8E9E] focus:outline-none uppercase text-right cursor-default select-all" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="pbTitleColorHex" class="text-xs text-[#C4C7D4] truncate">Заголовок</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="pbTitleColorPicker" value="#FFFFFF" class="w-5 h-5" />
+                <input type="text" id="pbTitleColorHex" value="#FFFFFF" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
+              <label for="pbHighlightHex" class="text-xs text-[#C4C7D4] truncate">Золото / Бейдж</label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="color" id="pbHighlightPicker" value="#FFC857" class="w-5 h-5" />
+                <input type="text" id="pbHighlightHex" value="#FFC857" maxlength="7" class="mono w-[68px] text-xs bg-transparent text-white focus:outline-none uppercase text-right" />
+              </div>
             </div>
           </div>
         </div>
@@ -733,7 +872,7 @@
         <div class="px-5 py-3 border-b border-[#1C1E26] flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2.5">
             <h2 class="text-[13px] font-semibold text-white">Превью</h2>
-            <span class="tip" data-tip="Переключатель «Обычная / Dark» проверяет контраст подложки трека и текста в обычной и Dark-палитре выбранного проекта.">?</span>
+            <span class="tip" data-tip="Переключатель «Обычная / Dark» проверяет блок со стандартным тёмным фоном письма и со светлой инверсией Gmail Dark Mode (фоновый GIF на hard-light сохраняет тёплый цвет частиц без тёмных пятен).">?</span>
             <div class="inline-grid grid-cols-2 p-0.5 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
               <button type="button" data-pb-prevtheme="base" class="pb-prevtheme-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer">Обычная</button>
               <button type="button" data-pb-prevtheme="dark" class="pb-prevtheme-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer">Dark</button>
@@ -750,16 +889,16 @@
         </div>
 
         <div id="pbEmailOuterBg" class="email-preview-canvas p-5 sm:p-8 transition-colors duration-150" style="background-color: #1A1A22;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 560px; margin: 0 auto;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 520px; margin: 0 auto;">
             <tr>
               <td style="padding: 0 0 14px 0;">
                 <div class="relative rounded-xl overflow-hidden bg-[#161722] border border-white/5">
                   <img src="https://userimg-assets.customeriomail.com/images/client-env-105062/01M84DBMT4J0KCSSR62GZR3JXS.jpg"
                        class="fluid-preview-img"
                        onerror="this.style.display='none'; document.getElementById('pbFallbackHero').style.display='flex';"
-                       width="560"
+                       width="520"
                        alt="VIP Spin Week"
-                       style="display: block; width: 100%; max-width: 560px; height: auto; border-radius: 12px; border: 0;" />
+                       style="display: block; width: 100%; max-width: 520px; height: auto; border-radius: 12px; border: 0;" />
                   <div id="pbFallbackHero" style="display: none;" class="p-6 items-center justify-between">
                     <div>
                       <div class="text-xs font-bold tracking-widest text-[#9CA0B0] uppercase">VIP SPIN WEEK</div>
@@ -778,7 +917,7 @@
             <tr id="pbContextCopyRow">
               <td align="left" style="font-family: 'Roboto', 'Segoe UI', sans-serif; color: #b0b1ba; font-size: 13px; line-height: 1.55;">
                 <div style="margin-bottom: 8px;">
-                  <span id="pbDemoMissionTitle">Mission 2</span> is calling, and another <span style="color: #ffffff; font-weight: 700;">Diamond Spin</span> is up for grabs!
+                  <span id="pbDemoMissionTitle">Stage 5</span> is active, and another <span style="color: #ffffff; font-weight: 700;">Diamond Spin</span> is up for grabs!
                 </div>
                 <div>
                   Make <span style="color: #ffffff; font-weight: 700;">5+ deposits of 80 €/$ or more</span>, activate code <span id="pbDemoPromoHighlight" style="color: #ff3324; font-weight: 700;">DIAMONDWEEK</span>, and unlock your next shot at prizes worth up to <span style="color: #ffffff; font-weight: 700;">200,000 €/$</span>!
@@ -794,7 +933,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2">
             <h2 class="text-[13px] font-semibold text-white">GIF-файлы</h2>
-            <span class="tip" data-tip="Один универсальный GIF подходит под любой процент выполнения миссии (1–100%). Загрузите его в Customer.io и вставьте CDN-ссылку в карточку ниже.">?</span>
+            <span class="tip" data-tip="Один набор GIF подходит под любой процент и количество этапов (сама шкала — чистый векторный HTML/CSS без растяжения). Загрузите GIF в Customer.io и вставьте CDN-ссылки ниже.">?</span>
           </div>
           <span id="pbAssetDesc" class="text-[11px] text-[#6C7082] mono"></span>
         </div>
@@ -807,7 +946,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2.5">
             <h2 class="text-[13px] font-semibold text-white">HTML-код</h2>
-            <span class="tip" data-tip="Email — обычный HTML для шаблона письма («Без <tr><td>» внутрь ячейки или «С <tr><td>» отдельной строкой). Inbox — однострочный экранированный HTML (JSON-escaped) для вебхуков Customer.io.">?</span>
+            <span class="tip" data-tip="Email — табличный HTML для шаблона письма («Без <tr><td>» внутрь ячейки или «С <tr><td>» отдельной строкой). Inbox — однострочный экранированный HTML (JSON-escaped) для вебхуков Customer.io.">?</span>
             <div class="inline-grid grid-cols-2 p-0.5 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
               <button type="button" data-pb-channel="email" class="pb-channel-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer">Email</button>
               <button type="button" data-pb-channel="inbox" class="pb-channel-btn px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition cursor-pointer">Inbox</button>
@@ -818,7 +957,7 @@
             <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#090A0D] border border-[#1B1D26] text-xs text-[#9CA0B0] hover:text-white cursor-pointer select-none">
               <input type="checkbox" id="pbIncludeDemoCopyChk" class="rounded accent-[#3B82F6] cursor-pointer" />
               <span>Демо-текст</span>
-              <span class="tip tip-right" data-tip="Добавляет абзац описания миссии под прогресс-баром прямо внутрь экспортируемого HTML-кода.">?</span>
+              <span class="tip tip-right" data-tip="Добавляет абзац описания миссии под статус-баром прямо внутрь экспортируемого HTML-кода.">?</span>
             </label>
 
             <div id="pbWrapGroup" class="inline-grid grid-cols-2 p-0.5 rounded-lg bg-[#090A0D] border border-[#1B1D26]">
@@ -832,7 +971,7 @@
 
             <span id="pbUrlWarning" class="hidden items-center gap-1.5 px-2.5 h-8 rounded-lg bg-[#F59E0B]/10 border border-[#F59E0B]/25 text-[#F59E0B] text-[11px] font-medium select-none">
               <span>Не указан CDN URL</span>
-              <span class="tip tip-right" data-tip="В HTML-коде остались плейсхолдеры URL_GIF_... Загрузите GIF в Customer.io и вставьте ссылку выше (либо пропишите её в presets.js).">?</span>
+              <span class="tip tip-right" data-tip="В HTML-коде остались плейсхолдеры URL_GIF_... Загрузите GIF в Customer.io и вставьте ссылки выше (либо пропишите их в presets.js).">?</span>
             </span>
 
             <button type="button" id="pbCopyHtmlBtn" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 h-8 rounded-lg bg-[#F4F4F6] hover:bg-white text-[#09090B] font-semibold text-xs transition cursor-pointer">
