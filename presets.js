@@ -890,7 +890,8 @@ export function deriveSolidTintHex(baseHex, tintHex, amount = 0.10) {
 export function surfaceBgStyle(hex, lockDarkSurface = false) {
   const clean = String(hex || '#1A1A2E').toUpperCase();
   return lockDarkSurface
-    ? `background-color: ${clean}; background-image: linear-gradient(${clean}, ${clean});` : `background-color: ${clean};`;
+    ? `background-color: ${clean}; background-image: linear-gradient(${clean}, ${clean});`
+    : `background-color: ${clean};`;
 }
 
 /**
@@ -1164,4 +1165,132 @@ export function mountPresetDropdown(config) {
     <div class="flex items-center gap-2">
       <span class="text-[11px] text-[#6C7082] select-none">Проект:</span>
       <div class="relative">
-        <button type="button" data-preset-trigger aria-expanded="false" class="h-9 min-w-[205px] px-3 rounded
+        <button type="button" data-preset-trigger aria-expanded="false" class="h-9 min-w-[205px] px-3 rounded-lg bg-[#101116] hover:bg-[#151720] border border-[#242736] text-xs font-medium text-white flex items-center justify-between gap-2.5 shadow-sm transition cursor-pointer">
+          <span class="flex items-center gap-2 min-w-0">
+            <span data-trigger-dot class="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-white/15" style="background-color: #FCB853;"></span>
+            <span data-trigger-label class="truncate">Spirit</span>
+            <span data-trigger-custom class="hidden px-1.5 py-0.5 rounded text-[10px] font-normal bg-[#1C1F2B] text-[#9CA0B0]">свой тон</span>
+          </span>
+          <span class="flex items-center gap-1.5 shrink-0">
+            <span data-trigger-surf class="w-3 h-3 rounded-[4px] border border-white/15" style="background-color: #1A1A2E;" title="Фон блока из пресета"></span>
+            <svg data-trigger-chevron class="w-3.5 h-3.5 text-[#7D8194] transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </span>
+        </button>
+
+        <div data-preset-popover class="gh-preset-popover hidden absolute right-0 top-[calc(100%+6px)] w-[308px] sm:w-[336px] max-h-[72vh] overflow-y-auto rounded-xl bg-[#101219] border border-[#252838] shadow-[0_18px_44px_rgba(0,0,0,0.78)] p-2 z-50">
+          <div class="px-2 pb-1.5 flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.06em] text-[#5E6275]">
+            <span>Пресеты проектов (${PROJECT_PRESET_KEYS.length})</span>
+            <span>Фон</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1">
+            ${projectButtonsHtml}
+          </div>
+          ${festiveOptionHtml}
+        </div>
+      </div>
+    </div>`;
+
+  const triggerBtn = rootEl.querySelector('[data-preset-trigger]');
+  const popoverEl = rootEl.querySelector('[data-preset-popover]');
+  const dotEl = rootEl.querySelector('[data-trigger-dot]');
+  const labelEl = rootEl.querySelector('[data-trigger-label]');
+  const customBadgeEl = rootEl.querySelector('[data-trigger-custom]');
+  const surfEl = rootEl.querySelector('[data-trigger-surf]');
+  const chevronEl = rootEl.querySelector('[data-trigger-chevron]');
+  const festiveSurfEl = rootEl.querySelector('[data-festive-surf-preview]');
+
+  const instance = {
+    rootEl,
+    isOpen: false,
+    open() {
+      closeAllPresetDropdowns(rootEl);
+      instance.isOpen = true;
+      popoverEl.classList.remove('hidden');
+      triggerBtn.setAttribute('aria-expanded', 'true');
+      if (chevronEl) chevronEl.style.transform = 'rotate(180deg)';
+    },
+    close() {
+      instance.isOpen = false;
+      popoverEl.classList.add('hidden');
+      triggerBtn.setAttribute('aria-expanded', 'false');
+      if (chevronEl) chevronEl.style.transform = 'rotate(0deg)';
+    },
+    update() {
+      const st = config.getState();
+      const resolved = resolvePresetTheme(
+        config.presetsMap,
+        st.presetKey,
+        st.baseProjectKey
+      );
+
+      if (dotEl) {
+        if (resolved.activeKey === 'festive' && !st.isCustom) {
+          dotEl.style.background = 'linear-gradient(135deg, #EF4444 0%, #FFD166 100%)';
+        } else {
+          dotEl.style.background = '';
+          dotEl.style.backgroundColor = st.accentHex || resolved.dotColor;
+        }
+      }
+
+      if (labelEl) {
+        labelEl.textContent = resolved.activeKey === 'festive'
+          ? `Festive · ${resolved.baseProjectName}`
+          : resolved.name;
+      }
+
+      if (customBadgeEl) {
+        customBadgeEl.classList.toggle('hidden', !st.isCustom);
+      }
+
+      const currentSurf = st.surfaceHex || resolved.cardBgColor || resolved.previewEmailBg;
+      if (surfEl) {
+        surfEl.style.backgroundColor = currentSurf;
+        surfEl.title = `Фон блока (${resolved.baseProjectName}): ${currentSurf}`;
+      }
+      if (festiveSurfEl) {
+        festiveSurfEl.style.backgroundColor = resolved.cardBgColor || currentSurf;
+        festiveSurfEl.title = `Наследуемый фон (${resolved.baseProjectName}): ${resolved.cardBgColor || currentSurf}`;
+      }
+
+      rootEl.querySelectorAll('.gh-preset-opt').forEach(optBtn => {
+        const optKey = optBtn.getAttribute('data-preset-option');
+        const isSelected = optKey === resolved.activeKey;
+        const isBaseForFestive = resolved.activeKey === 'festive' && optKey === resolved.baseProjectKey;
+
+        if (isSelected) {
+          optBtn.className = `${optKey === 'festive' ? 'w-full' : ''} gh-preset-opt group flex items-center justify-between gap-2 px-2.5 ${optKey === 'festive' ? 'py-2' : 'py-1.5'} rounded-lg text-left text-xs font-medium border border-[#3B82F6]/60 bg-[#181D2C] text-white transition cursor-pointer`;
+        } else if (isBaseForFestive) {
+          optBtn.className = 'gh-preset-opt group flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs font-medium border border-[#2B3042] bg-[#141620] text-[#D4D7E3] transition cursor-pointer';
+        } else {
+          optBtn.className = `${optKey === 'festive' ? 'w-full' : ''} gh-preset-opt group flex items-center justify-between gap-2 px-2.5 ${optKey === 'festive' ? 'py-2' : 'py-1.5'} rounded-lg text-left text-xs font-medium border border-transparent bg-transparent hover:bg-[#161822] hover:border-[#222534] text-[#A8ACB8] hover:text-white transition cursor-pointer`;
+        }
+      });
+    }
+  };
+
+  triggerBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (instance.isOpen) {
+      instance.close();
+    } else {
+      instance.open();
+    }
+  });
+
+  rootEl.querySelectorAll('.gh-preset-opt').forEach(optBtn => {
+    optBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const chosenKey = optBtn.getAttribute('data-preset-option');
+      instance.close();
+      if (chosenKey && typeof config.onSelect === 'function') {
+        config.onSelect(chosenKey);
+      }
+    });
+  });
+
+  mountedDropdownInstances.push(instance);
+  instance.update();
+  return instance;
+}
