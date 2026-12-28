@@ -149,7 +149,7 @@ const stateProgress = {
   iconKind: 'trophy',
   layoutMode: 'card',
   motionMode: 'normal',
-  badgeMode: 'percent',
+  badgeMode: 'fraction',
   customBadgeText: 'GOLD',
   barHeight: 8,
   bgIntensity: 100,
@@ -1305,7 +1305,7 @@ function loadProgressState() {
     stateProgress.iconKind = sanitizeEnum(saved.iconKind, VALID_ICONS, 'trophy');
     stateProgress.layoutMode = sanitizeEnum(saved.layoutMode, VALID_LAYOUTS, 'card');
     stateProgress.motionMode = sanitizeEnum(saved.motionMode, VALID_MOTIONS, 'normal');
-    stateProgress.badgeMode = sanitizeEnum(saved.badgeMode, VALID_BADGE_MODES, 'percent');
+    stateProgress.badgeMode = sanitizeEnum(saved.badgeMode, VALID_BADGE_MODES, 'fraction');
     stateProgress.customBadgeText = sanitizeStr(saved.customBadgeText, 14, 'GOLD');
     stateProgress.barHeight = sanitizeEnum(parseInt(saved.barHeight, 10), VALID_BAR_HEIGHTS, 8);
     stateProgress.bgIntensity = sanitizeInt(saved.bgIntensity, 40, 150, 100);
@@ -2414,7 +2414,7 @@ function bindProgressEvents() {
 
   document.querySelectorAll('.pb-badge-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      stateProgress.badgeMode = sanitizeEnum(btn.getAttribute('data-pb-badge'), VALID_BADGE_MODES, 'percent');
+      stateProgress.badgeMode = sanitizeEnum(btn.getAttribute('data-pb-badge'), VALID_BADGE_MODES, 'fraction');
       syncProgressControlsFromState();
       updateProgressUiViews(false);
     });
